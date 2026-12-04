@@ -11,3 +11,4 @@ embedding:
   base_url: http://localhost:11434/v1
   api_key: ollama                         # 本地 Ollama 无需真实 key
   model: bge-m3                           # 可换成 qwen3-embedding 等
+  request_timeout: 3                     # 单次请求超时（秒）；卡住时尽快转 BM25 降级

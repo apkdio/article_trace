@@ -56,6 +56,8 @@ def get_vector_store() -> Chroma:
         model=_chroma_cfg["embedding"]["model"],
         base_url=_chroma_cfg["embedding"]["base_url"],
         api_key=_chroma_cfg["embedding"]["api_key"],
+        # 请求超时：embedding 端卡住时尽快抛错，交给 hybrid_retriever 降级到 BM25
+        request_timeout=_chroma_cfg["embedding"].get("request_timeout", 3),
     )
     return Chroma(
         collection_name=_get_collection_name(),
