@@ -7,6 +7,9 @@ base_url / api_key / model，或用环境变量覆盖（见 tools/config_tool.py
 """
 
 import os
+import threading
+import time
+import urllib.request
 
 from langchain_openai import ChatOpenAI, OpenAIEmbeddings
 
@@ -24,6 +27,69 @@ _DEFAULT_BASE_URL = _llm_cfg.get("base_url") or "http://localhost:11434/v1"
 _DEFAULT_API_KEY = _llm_cfg.get("api_key") or "ollama"
 _DEFAULT_CHAT_MODEL = _llm_cfg.get("model") or "qwen2.5:7b"
 _DEFAULT_EMBED_MODEL = os.environ.get("LLM_EMBED_MODEL", "bge-m3")
+
+
+# ---------------------------------------------------------------------------
+# LLM 可用性：配置齐全 + 端点可达
+# ---------------------------------------------------------------------------
+
+# 探活只判断「通不通」，超时压短，别拖慢首条回答
+_PROBE_TIMEOUT = 1.5
+_OK_TTL = 30.0      # 可用状态缓存：不必每条消息都探
+_FAIL_TTL = 10.0    # 不可用缓存更短，恢复后尽快放行
+
+_status_lock = threading.Lock()
+_status_cache = {"at": 0.0, "enabled": False, "reason": ""}
+
+
+def _config_gap() -> str:
+    """配置校验：返回缺失项（空串表示已配置）。
+
+    只看 yaml 原值，不认代码里的兜底默认——否则「没配」永远会被默认值掩盖。
+    """
+    if not (_llm_cfg.get("base_url") or "").strip():
+        return "llm.base_url 未配置"
+    if not (_llm_cfg.get("model") or "").strip():
+        return "llm.model 未配置"
+    return ""
+
+
+def _probe() -> tuple[bool, str]:
+    """探活：GET {base_url}/models，2xx 即视为可达（OpenAI 兼容端点通用）。"""
+    url = _DEFAULT_BASE_URL.rstrip("/") + "/models"
+    req = urllib.request.Request(url)
+    if _DEFAULT_API_KEY:
+        req.add_header("Authorization", f"Bearer {_DEFAULT_API_KEY}")
+    try:
+        with urllib.request.urlopen(req, timeout=_PROBE_TIMEOUT) as resp:
+            return (200 <= resp.status < 300), f"HTTP {resp.status}"
+    except Exception as e:
+        return False, str(e)
+
+
+def llm_status(force: bool = False) -> dict:
+    """LLM 是否可用（已配置且端点可达），结果按状态缓存。
+
+    问答/会话据此决定是否提供服务；检索与站内搜索不依赖 LLM，不受影响。
+    """
+    now = time.time()
+    if not force:
+        with _status_lock:
+            ttl = _OK_TTL if _status_cache["enabled"] else _FAIL_TTL
+            if now - _status_cache["at"] < ttl:
+                return {"enabled": _status_cache["enabled"], "reason": _status_cache["reason"]}
+
+    gap = _config_gap()
+    if gap:
+        enabled, reason = False, gap
+    else:
+        enabled, reason = _probe()
+
+    with _status_lock:
+        _status_cache.update(at=now, enabled=enabled, reason=reason)
+    if not enabled:
+        logger.warning("[LLM] unavailable: %s", reason)
+    return {"enabled": enabled, "reason": reason}
 
 
 def get_chat_model(

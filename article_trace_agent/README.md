@@ -157,6 +157,8 @@ uv pip install -r requirements.txt  # 安装依赖
 **环境变量 > yaml > 内置默认值**；embedding 未单独指定时跟随 `LLM_*`，因此单端点只填 `LLM_BASE_URL` 即可。
 Docker 部署下这些变量由 `.env` 透传到 agent 容器，见根目录 `.env.example`。
 
+问答（`Ask`）与会话接口依赖生成模型：agent 按需自查 **`llm.base_url` / `llm.model` 是否已配置**，并 `GET {base_url}/models` 探活（结果缓存：可用 30s、不可用 10s）。任一不满足时这些接口直接返回「AI 助手未启用」，且**不创建会话、不落任何消息**；站内搜索与检索不依赖 LLM，不受影响。探活要求端点为 OpenAI 兼容并实现 `/models`。
+
 另有两个服务侧变量：`AGENT_SHARED_KEY`（Java→agent 共享密钥，走 gRPC metadata `x-agent-key`）——**单向判断**：
 agent 侧配了就校验、没配就不校验；所以**先配 Java 侧、再配 agent 侧**，反过来（agent 已配而客户端不带密钥）
 所有 RPC 会被 `UNAUTHENTICATED` 拒。
@@ -222,3 +224,4 @@ sequenceDiagram
 - [x] 多会话管理（ListSessions / GetSessionMessages / DeleteSession + Ask 回传 session_id）
 - [x] 输出信任边界（参考资料定界 / 引用来源校验 / LLM 失败不落库 / retrieval_only 不回正文）
 - [x] ListIds 对账接口 + 共享密钥鉴权（`x-agent-key`）+ 可配监听地址
+- [x] LLM 可用性门禁（配置 + `/models` 探活；不可用时问答/会话回未启用且不建会话）

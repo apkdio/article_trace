@@ -7,10 +7,12 @@ import grpc
 import article_agent_pb2 as pb
 import article_agent_pb2_grpc as pb_grpc
 
+from tools.article_agent import LLM_DISABLED_TEXT
 from tools.article_agent import ask_stream as core_ask_stream
 from tools.article_agent import search_articles as core_search_articles
 from tools.config_tool import load_config
 from tools.context_store import delete_session, ensure_session_id, get_messages, list_sessions
+from tools.llm_tool import llm_status
 from tools.log_tool import get_logger
 from tools.vector_store import (
     chunk_count,
@@ -172,6 +174,9 @@ class ArticleAgentServicer(pb_grpc.ArticleAgentServiceServicer):
 
     @_guard(pb.ListSessionsReply)
     def ListSessions(self, request, context):
+        # 问答/会话能力依赖 LLM：未配置或不可达时整体视为未启用，不让前端拿到「空历史」
+        if not llm_status()["enabled"]:
+            return pb.ListSessionsReply(ok=False, message=LLM_DISABLED_TEXT)
         sessions = list_sessions(list(request.session_ids) or None)
         summaries = [
             pb.SessionSummary(
@@ -186,6 +191,8 @@ class ArticleAgentServicer(pb_grpc.ArticleAgentServiceServicer):
 
     @_guard(pb.GetSessionMessagesReply)
     def GetSessionMessages(self, request, context):
+        if not llm_status()["enabled"]:
+            return pb.GetSessionMessagesReply(ok=False, message=LLM_DISABLED_TEXT)
         # 会话 ID 必须是合法 UUID：非法/空一律归一成随机 id，读不到任何数据（防路径穿越）
         msgs = get_messages(ensure_session_id(request.session_id), request.limit)
         out = [
@@ -200,6 +207,8 @@ class ArticleAgentServicer(pb_grpc.ArticleAgentServiceServicer):
 
     @_guard(pb.DeleteSessionReply)
     def DeleteSession(self, request, context):
+        if not llm_status()["enabled"]:
+            return pb.DeleteSessionReply(ok=False, message=LLM_DISABLED_TEXT)
         # 幂等：会话不存在也返回成功；会话 ID 归一成合法 UUID，避免越权删除
         delete_session(ensure_session_id(request.session_id))
         return pb.DeleteSessionReply(ok=True, message="")
@@ -214,7 +223,7 @@ class ArticleAgentServicer(pb_grpc.ArticleAgentServiceServicer):
         agent_cfg = load_config("agent")
         chroma_cfg = load_config("chroma")
         return pb.HealthReply(
-            ok=True,
+            ok=llm_status()["enabled"],
             article_count=info.get("article_count", 0),
             chunk_count=info.get("chunk_count", 0),
             chat_model=agent_cfg.get("llm", {}).get("model", ""),

@@ -11,7 +11,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from tools.config_tool import load_config
 from tools.context_store import append_message, ensure_session_id, get_recent
-from tools.llm_tool import chat_once, stream_chat
+from tools.llm_tool import chat_once, llm_status, stream_chat
 from tools.log_tool import digest, get_logger
 from tools.prompts_tool import load_main_prompts
 
@@ -50,6 +50,8 @@ _CITE_RE = re.compile(r"《([^》]+)》")
 
 # LLM 输出不可信：生成失败/引用了不存在的来源时统一回这句，且不落会话历史
 _LLM_FAIL_TEXT = "抱歉，本次回答生成失败，请稍后重试。"
+# LLM 未配置/不可达：整块问答能力视为未启用（与 Java 侧「AI 助手未启用」文案一致）
+LLM_DISABLED_TEXT = "AI 助手未启用"
 
 
 def _section(tag: str, text: str) -> str:
@@ -150,6 +152,12 @@ def ask(query: str, session_id=None, category_id=None, top_k=None) -> dict:
     返回：
         {"answer": str, "articles": [{"id","title","category_name","snippet","score"}]}
     """
+    if not _behavior.get("retrieval_only", False):
+        status = llm_status()
+        if not status["enabled"]:
+            logger.info("[Ask] LLM 不可用，拒绝服务: %s", status["reason"])
+            return {"answer": LLM_DISABLED_TEXT, "articles": []}
+
     q = (query or "").strip()
     if not q:
         return {"answer": "请告诉我你想找什么文章～", "articles": []}
@@ -233,6 +241,14 @@ def ask_stream(query: str, session_id=None, category_id=None, top_k=None):
         {"articles": [], "delta": "片段", "session_id": "..."}         # 后续：LLM 增量
     session_id 为空/非法时自动生成 UUID（首条回传，供前端保存复用）。
     """
+    # LLM 不可用时问答整体不可用：直接丢弃，不建会话、不落任何消息（检索/搜索不受影响）
+    if not _behavior.get("retrieval_only", False):
+        status = llm_status()
+        if not status["enabled"]:
+            logger.info("[AskStream] LLM 不可用，拒绝服务: %s", status["reason"])
+            yield {"articles": [], "delta": "", "session_id": "", "ok": False, "message": LLM_DISABLED_TEXT}
+            return
+
     session_id = ensure_session_id(session_id)
     q = (query or "").strip()
     if not q:
