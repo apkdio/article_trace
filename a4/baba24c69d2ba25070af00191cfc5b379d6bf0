@@ -1,0 +1,21 @@
+article_trace_agent/config/chroma.yaml
+  s_9910039e2528d5::t_75b51606492d7d 14
+article_trace_agent/tools/vector_store.py
+  s_9910039e2528d5::t_7262941d8de530 59-60
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "a4baba24c69d2ba25070af00191cfc5b379d6bf0",
+  "prompts": {},
+  "sessions": {
+    "s_9910039e2528d5": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_iqc76wqjrqs7",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
