@@ -159,6 +159,8 @@ Docker 部署下这些变量由 `.env` 透传到 agent 容器，见根目录 `.e
 
 问答（`Ask`）与会话接口依赖生成模型：agent 按需自查 **`llm.base_url` / `llm.model` 是否已配置**，并 `GET {base_url}/models` 探活（结果缓存：可用 30s、不可用 10s）。任一不满足时这些接口直接返回「AI 助手未启用」，且**不创建会话、不落任何消息**；站内搜索与检索不依赖 LLM，不受影响。探活要求端点为 OpenAI 兼容并实现 `/models`。
 
+不需要 LLM 的部署（只开站内搜索）：把 `config/agent.yaml` 的 `llm:` 整段删掉，门禁会立刻判「未配置」、零网络探活；注意**环境变量置空不生效**（覆盖逻辑会跳过空值），只能改 yaml。
+
 另有两个服务侧变量：`AGENT_SHARED_KEY`（Java→agent 共享密钥，走 gRPC metadata `x-agent-key`）——**单向判断**：
 agent 侧配了就校验、没配就不校验；所以**先配 Java 侧、再配 agent 侧**，反过来（agent 已配而客户端不带密钥）
 所有 RPC 会被 `UNAUTHENTICATED` 拒。

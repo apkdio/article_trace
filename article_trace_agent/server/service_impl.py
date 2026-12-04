@@ -222,10 +222,12 @@ class ArticleAgentServicer(pb_grpc.ArticleAgentServiceServicer):
         info = list_collections_info()
         agent_cfg = load_config("agent")
         chroma_cfg = load_config("chroma")
+        available = llm_status()["enabled"]
         return pb.HealthReply(
-            ok=llm_status()["enabled"],
+            ok=available,
             article_count=info.get("article_count", 0),
             chunk_count=info.get("chunk_count", 0),
-            chat_model=agent_cfg.get("llm", {}).get("model", ""),
+            # 不可用时不报模型名，免得运维误判问答可用
+            chat_model=agent_cfg.get("llm", {}).get("model", "") if available else "",
             embedding_model=chroma_cfg.get("embedding", {}).get("model", ""),
         )
