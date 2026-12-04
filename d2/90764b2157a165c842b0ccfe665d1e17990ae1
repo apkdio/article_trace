@@ -1,0 +1,21 @@
+article_trace_front/src/utils/request.js
+  s_ab74ea15e793d1::t_b22183bacaea81 41-43
+article_trace_front/README.md
+  s_ab74ea15e793d1::t_b118ea02145034 131
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "d290764b2157a165c842b0ccfe665d1e17990ae1",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "auto"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
