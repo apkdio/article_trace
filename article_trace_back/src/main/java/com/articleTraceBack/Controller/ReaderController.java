@@ -4,7 +4,6 @@ import com.articleTraceBack.config.SiteFeatureProperties;
 
 import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.Service.ReaderService;
-import com.articleTraceBack.Service.SearchService;
 import com.articleTraceBack.Service.UserService;
 import com.articleTraceBack.Utils.AhoCorasickUtil;
 import com.articleTraceBack.exception.BusinessException;
@@ -27,21 +26,19 @@ public class ReaderController {
     private final ArticleService articleService;
     private final ReaderService readerService;
     private final UserService userService;
-    private final SearchService searchService;
     private final SiteFeatureProperties siteFeatures;
     @Value("${spring.application.admin.defaultUser}")
     private String masterUserName;
 
     public ReaderController(ArticleService articleService, ReaderService readerService, UserService userService,
-                            SearchService searchService, SiteFeatureProperties siteFeatures) {
+                            SiteFeatureProperties siteFeatures) {
         this.articleService = articleService;
         this.readerService = readerService;
         this.userService = userService;
-        this.searchService = searchService;
         this.siteFeatures = siteFeatures;
     }
 
-    /** 公开文章分页（分类 / 关键词 / 作者筛选，仅已发布） */
+    /** 公开文章分页（分类 / 关键词 / 作者筛选，仅已发布）；带关键词时由 service 决定混合召回还是标题匹配 */
     @GetMapping("/getArticles")
     public Result<PageBean<Article>> getArticles(
             @RequestParam(defaultValue = "1") int pageNum,
@@ -55,29 +52,8 @@ public class ReaderController {
         if (searchType != null && search == null) {
             searchType = null;
         }
-        int totalArticles = articleService.findAllArticlesCountInPublic(categoryId, 1, search, searchType, nickName);
-        int pageTotal = PageUtil.pageTotal(totalArticles, pageSize);
-        if (pageTotal == 0) {
-            // 空结果不是错误：返回空页，前端渲染空状态
-            return Result.success(new PageBean<>(0, List.of()));
-        }
-        if (pageNum > pageTotal) {
-            pageNum = pageTotal;
-        }
-        PageBean<Article> allArticles = articleService.findAllArticlesInPublic(pageNum,
-                pageSize, categoryId, 1, search, searchType, nickName);
-        allArticles.setTotal(totalArticles);
-        return Result.success(allArticles);
-    }
-
-    /** 站内搜索：agent 可用走混合召回，否则按标题匹配；mode 告诉前端当前是哪种，便于提示 */
-    @GetMapping("/search")
-    public Result<SearchResult> search(
-            @RequestParam(defaultValue = "") String keyword,
-            @RequestParam(required = false) Integer categoryId,
-            @RequestParam(defaultValue = "1") int pageNum,
-            @RequestParam(defaultValue = "10") int pageSize) {
-        return Result.success(searchService.search(keyword, categoryId, pageNum, pageSize));
+        return Result.success(articleService.findAllArticlesInPublic(pageNum,
+                pageSize, categoryId, 1, search, searchType, nickName));
     }
 
     /** 公开文章详情（未发布不可见） */

@@ -90,26 +90,8 @@ public interface ArticleMapper extends BaseMapper<Article> {
             "or (#{searchType} =1 and u.nickname like concat('%',#{search},'%')))")
     int findAllArticlesCountInPublic(Integer categoryId, Integer state, String search, Integer searchType, String nickName);
 
-    /** 标题匹配（搜索降级路径）：只取列表字段，不读正文对象 */
-    @Select("select a.id, a.title, a.views, a.create_time, " +
-            "IFNULL(c.category_name,'未分类') as categoryName, u.nickname as createUserName " +
-            "from article a left join user u on a.create_user = u.id " +
-            "left join category c on a.category_id = c.id " +
-            "where a.state = 1 " +
-            "and (#{categoryId} is null or a.category_id = #{categoryId}) " +
-            "and a.title like concat('%',#{search},'%') " +
-            "order by a.views desc, a.create_time desc " +
-            "limit #{offset},#{pageSize}")
-    List<Article> searchPublishedByTitle(@Param("search") String search, @Param("categoryId") Integer categoryId,
-                                        @Param("offset") int offset, @Param("pageSize") int pageSize);
-
-    @Select("select count(*) from article a where a.state = 1 " +
-            "and (#{categoryId} is null or a.category_id = #{categoryId}) " +
-            "and a.title like concat('%',#{search},'%')")
-    int countPublishedByTitle(@Param("search") String search, @Param("categoryId") Integer categoryId);
-
     /** 按 id 批量回表（混合召回后）：只取已发布文章的列表字段，顺序由调用方按召回结果重排 */
-    @Select("<script>select a.id, a.title, a.views, a.create_time, " +
+    @Select("<script>select a.id, a.title, a.cover_img, a.category_id, a.views, a.create_time, " +
             "IFNULL(c.category_name,'未分类') as categoryName, u.nickname as createUserName " +
             "from article a left join user u on a.create_user = u.id " +
             "left join category c on a.category_id = c.id " +

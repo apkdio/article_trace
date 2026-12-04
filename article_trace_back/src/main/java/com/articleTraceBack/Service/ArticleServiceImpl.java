@@ -19,6 +19,8 @@ import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.pojo.Article;
 import com.articleTraceBack.pojo.ArticleSnapshot;
 import com.articleTraceBack.pojo.PageBean;
+import com.articleTraceBack.Service.Support.AgentRecall;
+import com.articleTraceBack.rpc.gen.MatchedArticle;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import lombok.extern.slf4j.Slf4j;
@@ -44,6 +46,7 @@ public class ArticleServiceImpl implements ArticleService {
     private final ArticleMapper articleMapper;
     private final RustFsUtil rustFsUtil;
     private final SensitiveWordHolder sensitiveWordHolder;
+    private final AgentRecall agentRecall;
     @Qualifier("stringRedisTemplateArticle")
     private final StringRedisTemplate stringRedisTemplateArticle;
     @Value("${spring.data.redis.viewKey}")
@@ -55,14 +58,20 @@ public class ArticleServiceImpl implements ArticleService {
 
     private static final long HOT_ARTICLES_TTL_MINUTES = 5;
 
+    /** 公开列表的检索模式：混合召回 / 标题匹配 */
+    private static final String MODE_HYBRID = "hybrid";
+    private static final String MODE_TITLE = "title";
+    private static final int MAX_SEARCH_KEYWORD_LENGTH = 50;
+
 
     public ArticleServiceImpl(ArticleMapper articleMapper, RustFsUtil rustFsUtil,
                               @Qualifier("stringRedisTemplateArticle") StringRedisTemplate stringRedisTemplateArticle,
-                              SensitiveWordHolder sensitiveWordHolder) {
+                              SensitiveWordHolder sensitiveWordHolder, AgentRecall agentRecall) {
         this.sensitiveWordHolder = sensitiveWordHolder;
         this.articleMapper = articleMapper;
         this.rustFsUtil = rustFsUtil;
         this.stringRedisTemplateArticle = stringRedisTemplateArticle;
+        this.agentRecall = agentRecall;
     }
     @Override
     public List<AhoCorasickUtil.Match> containsSensitive(String content) {
@@ -339,16 +348,104 @@ public class ArticleServiceImpl implements ArticleService {
     @Override
     public PageBean<Article> findAllArticlesInPublic(int pageNum, int pageSize, Integer categoryId,
                                                      Integer state, String search, Integer searchType, String nickName) {
-        PageBean<Article> pageBean = new PageBean<>();
+        String query = normalizeSearchKeyword(search);
+        // 带词但没指定类型时按标题处理：否则 SQL 的 searchType 为 null 会把整页放过去、等于没搜
+        Integer type = searchType != null ? searchType : (query.isEmpty() ? null : 0);
+        // 只有「按标题且没有作者过滤」才走召回：作者页与昵称检索保持 SQL
+        boolean recallEligible = !query.isEmpty() && nickName == null && Objects.equals(type, 0);
+        if (!recallEligible) {
+            return queryPublicArticles(pageNum, pageSize, categoryId, state, query, type, nickName);
+        }
+        List<MatchedArticle> hits = agentRecall.recall(query, categoryId);
+        if (hits != null) {
+            return fromRecall(hits, pageNum, pageSize, categoryId);
+        }
+        PageBean<Article> fallback = queryPublicArticles(pageNum, pageSize, categoryId, state, query, type, nickName);
+        fallback.setMode(MODE_TITLE);
+        return fallback;
+    }
+
+    /** 无关键词、作者检索或召回不可用时的 SQL 列表；total 与页码收敛都在这里算 */
+    private PageBean<Article> queryPublicArticles(int pageNum, int pageSize, Integer categoryId, Integer state,
+                                                  String search, Integer searchType, String nickName) {
+        int total = findAllArticlesCountInPublic(categoryId, state, search, searchType, nickName);
+        if (total == 0) {
+            return new PageBean<>(0, List.of());
+        }
+        int pageTotal = PageUtil.pageTotal(total, pageSize);
+        if (pageNum > pageTotal) {
+            pageNum = pageTotal;
+        }
         int offset = PageUtil.offset(pageNum, pageSize);
         List<Article> allArticles = articleMapper.findAllArticlesInPublic
                 (pageNum, pageSize, categoryId, state, offset, search, searchType, nickName);
-        for (Article article : allArticles) {
-            // 截断标记由提取器给出：按 length() 复判在正文含 emoji（非 BMP）时会漏掉省略号
-            TextExtractor.Summary summary = TextExtractor.summarize
-                    (rustFsUtil.getContent(article.getContent()), 100);
-            article.setContent(summary.truncated() ? summary.text() + "..." : summary.text());
-            if (!Objects.equals(article.getCoverImg(), "")) {
+        fillPublicFields(allArticles, true);
+        // 公开列表同理：命中词只给审核方
+        Article.hideSensitiveDetail(allArticles);
+        PageBean<Article> pageBean = new PageBean<>();
+        pageBean.setTotal(total);
+        pageBean.setItems(allArticles);
+        return pageBean;
+    }
+
+    /** 召回结果回表：只取已发布文章，按召回顺序重排，分页在内存里做 */
+    private PageBean<Article> fromRecall(List<MatchedArticle> hits, int pageNum, int pageSize, Integer categoryId) {
+        Map<Integer, MatchedArticle> hitById = new LinkedHashMap<>();
+        for (MatchedArticle hit : hits) {
+            int id = (int) hit.getId();
+            if (id > 0) {
+                hitById.putIfAbsent(id, hit);
+            }
+        }
+        if (hitById.isEmpty()) {
+            PageBean<Article> empty = new PageBean<>(0, List.of());
+            empty.setMode(MODE_HYBRID);
+            return empty;
+        }
+        Map<Integer, Article> rowById = new HashMap<>();
+        for (Article row : articleMapper.findPublishedSummariesByIds(new ArrayList<>(hitById.keySet()))) {
+            // 索引可能落后于库：分类条件回表再兜一次
+            if (categoryId != null && !Objects.equals(row.getCategoryId(), categoryId)) {
+                continue;
+            }
+            rowById.put(row.getId(), row);
+        }
+        List<Article> ordered = new ArrayList<>(rowById.size());
+        for (Map.Entry<Integer, MatchedArticle> entry : hitById.entrySet()) {
+            Article row = rowById.get(entry.getKey());
+            if (row == null) {
+                continue;
+            }
+            String snippet = entry.getValue().getSnippet();
+            row.setContent(snippet == null ? "" : snippet.trim());
+            ordered.add(row);
+        }
+        // 摘要直接用召回片段，不再读对象存储；封面仍走预签名
+        fillPublicFields(ordered, false);
+        Article.hideSensitiveDetail(ordered);
+        PageBean<Article> pageBean = new PageBean<>();
+        pageBean.setMode(MODE_HYBRID);
+        pageBean.setTotal(ordered.size());
+        pageBean.setItems(slice(ordered, pageNum, pageSize));
+        return pageBean;
+    }
+
+    private List<Article> slice(List<Article> articles, int pageNum, int pageSize) {
+        int from = Math.min(PageUtil.offset(pageNum, pageSize), articles.size());
+        int to = Math.min(from + pageSize, articles.size());
+        return new ArrayList<>(articles.subList(from, to));
+    }
+
+    /** 列表展示字段：摘要（可选读正文）、封面预签名、浏览量兜底 */
+    private void fillPublicFields(List<Article> articles, boolean readContent) {
+        for (Article article : articles) {
+            if (readContent) {
+                // 截断标记由提取器给出：按 length() 复判在正文含 emoji（非 BMP）时会漏掉省略号
+                TextExtractor.Summary summary = TextExtractor.summarize
+                        (rustFsUtil.getContent(article.getContent()), 100);
+                article.setContent(summary.truncated() ? summary.text() + "..." : summary.text());
+            }
+            if (article.getCoverImg() != null && !article.getCoverImg().isEmpty()) {
                 article.setCoverImgSrc(rustFsUtil.getPciUrl(article.getCoverImg()));
                 article.setCoverThumbSrc(rustFsUtil.getThumbUrl(article.getCoverImg()));
             } else {
@@ -357,10 +454,15 @@ public class ArticleServiceImpl implements ArticleService {
             Long v = article.getViews();
             article.setViews(v != null ? v : 0L);
         }
-        // 公开列表同理：命中词只给审核方
-        Article.hideSensitiveDetail(allArticles);
-        pageBean.setItems(allArticles);
-        return pageBean;
+    }
+
+    /** 关键词归一化：召回与标题 SQL 共用，避免首尾空白影响 LIKE */
+    private String normalizeSearchKeyword(String keyword) {
+        if (keyword == null) {
+            return "";
+        }
+        String q = keyword.trim().replaceAll("\\s+", " ");
+        return q.length() > MAX_SEARCH_KEYWORD_LENGTH ? q.substring(0, MAX_SEARCH_KEYWORD_LENGTH) : q;
     }
 
     /** 站长后台：全站文章分页（联查分类与作者） */
