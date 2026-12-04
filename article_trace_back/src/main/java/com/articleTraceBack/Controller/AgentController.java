@@ -97,7 +97,7 @@ public class AgentController {
         }
         ListSessionsReply reply = agentClient.listSessions(sessionIds);
         if (!reply.getOk()) {
-            throw new BusinessException("获取会话列表失败：" + reply.getMessage());
+            throw new BusinessException(agentFailureText("获取会话列表失败", reply.getMessage()));
         }
         List<AgentSession> sessions = new ArrayList<>();
         for (SessionSummary s : reply.getSessionsList()) {
@@ -125,7 +125,7 @@ public class AgentController {
         }
         GetSessionMessagesReply reply = agentClient.getSessionMessages(sessionId, limit);
         if (!reply.getOk()) {
-            throw new BusinessException("获取会话消息失败：" + reply.getMessage());
+            throw new BusinessException(agentFailureText("获取会话消息失败", reply.getMessage()));
         }
         List<AgentChatMessage> messages = new ArrayList<>();
         for (ChatMessage m : reply.getMessagesList()) {
@@ -150,10 +150,21 @@ public class AgentController {
         }
         DeleteSessionReply reply = agentClient.deleteSession(sessionId);
         if (!reply.getOk()) {
-            throw new BusinessException("删除会话失败：" + reply.getMessage());
+            throw new BusinessException(agentFailureText("删除会话失败", reply.getMessage()));
         }
         agentSessionService.forget(userId, sessionId);
         return Result.success();
+    }
+
+    /** agent 明确回「未启用」时原样透出，别再拼成「获取会话列表失败：AI 助手未启用」 */
+    static String agentFailureText(String prefix, String agentMessage) {
+        if (agentMessage == null || agentMessage.isBlank()) {
+            return prefix;
+        }
+        if (agentMessage.contains("未启用")) {
+            return agentMessage;
+        }
+        return prefix + "：" + agentMessage;
     }
 
     /** agent 健康与入库统计（未启用时只回 enabled=false） */
