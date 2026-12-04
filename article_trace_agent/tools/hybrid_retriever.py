@@ -51,12 +51,31 @@ class HybridRetriever:
         返回：
             [(doc, rrf_score, meta), ...]，按 RRF 分数降序。
             meta = {"dense_rank", "sparse_rank", "rrf_score"}
-        """
-        if not self._sparse_ready or is_index_dirty():
-            self.ensure_sparse_index(force=is_index_dirty())
 
-        dense_results = self.dense.search(query, filter=filter)
-        sparse_results = self.sparse.search(query, filter=filter)
+        降级：单路失败只退化为另一路，两路都失败才抛错（上层转成 ok=False，由 Java 侧降级）。
+        """
+        dense_ok = sparse_ok = False
+        dense_results: List[Tuple[Document, float]] = []
+        sparse_results: List[Tuple[Document, float]] = []
+
+        try:
+            dense_results = self.dense.search(query, filter=filter)
+            dense_ok = True
+        except Exception as e:
+            logger.warning("[Hybrid] dense retrieval failed, degrade to sparse: %s", e)
+
+        try:
+            if not self._sparse_ready or is_index_dirty():
+                self.ensure_sparse_index(force=is_index_dirty())
+            sparse_results = self.sparse.search(query, filter=filter)
+            sparse_ok = True
+        except Exception as e:
+            logger.warning("[Hybrid] sparse retrieval failed, degrade to dense: %s", e)
+
+        if not (dense_ok or sparse_ok):
+            raise RuntimeError("both dense and sparse retrieval failed")
+
         fused = reciprocal_rank_fusion(dense_results, sparse_results)
-        logger.info("[Hybrid] q=%s → %d fused result(s)", digest(query), len(fused))
+        logger.info("[Hybrid] q=%s → %d fused result(s) (dense_ok=%s sparse_ok=%s)",
+                    digest(query), len(fused), dense_ok, sparse_ok)
         return fused

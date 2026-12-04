@@ -89,7 +89,7 @@ article_trace_agent/
 | `DeleteArticles` | Java → Python | 删除若干篇（下线/删除时） |
 | `SyncArticles` | Java → Python | 全量/增量流式同步（客户端流式） |
 | `Ask` | Java ⇄ Python | 检索 + LLM 流式生成答案（服务端流式，首条回传 `session_id`） |
-| `Search` | Java → Python | **只召回不生成**的站内搜索（BM25 + 向量 + RRF）——契约已定义，本服务尚未实现，调用会返回 `UNIMPLEMENTED`，Java 侧据此降级为标题匹配 |
+| `Search` | Java → Python | **只召回不生成**的站内搜索（BM25 + 向量 + RRF）；索引为空或两路检索都失败时回 `ok=False`，Java 侧据此降级为标题匹配 |
 | `ListSessions` | Java → Python | 列出会话（按更新时间倒序，可按 `session_ids` 过滤） |
 | `GetSessionMessages` | Java → Python | 获取会话历史消息（可限制条数） |
 | `DeleteSession` | Java → Python | 删除会话 |
@@ -102,6 +102,7 @@ article_trace_agent/
 - 入库**幂等**：按 `article.id` 覆盖，重推不产生重复索引。
 - `Article` 消息携带 `category_name / author / cover_url` 等 Java 侧联查好的字段，本服务不回查数据库。
 - `MatchedArticle` 只回**摘要片段**，正文由 Java 按 id 从 RustFS 自取，避免大文本来回传。
+- 站内搜索只召回不生成：单路检索失败退化为另一路（稠密挂了走 BM25，反之亦然）；索引为空或两路都失败回 `ok=False`，由 Java 侧降级为标题匹配。embedding 端点与模型可经 `EMBED_BASE_URL` / `LLM_EMBED_MODEL` 覆盖。
 - 命名空间版本化 `article.agent.v1`，将来不兼容变更走 `v2`。
 
 ---
@@ -212,7 +213,8 @@ sequenceDiagram
 - [x] 文章级向量库：入库 / 删除 / 分块（按 `article.id` 幂等）
 - [x] 双路召回编排 `hybrid_retriever`
 - [x] 问答编排：检索 → 分组 → LLM 生成
-- [x] gRPC server：实现 10 个 RPC 方法
+- [x] gRPC server：实现 11 个 RPC 方法
+- [x] 站内搜索 Search RPC（双路召回 + RRF；索引为空 / 单路失败降级）
 - [x] 配置与系统提示词（agent / rag / chroma / prompts）
 - [x] `requirements.txt` + venv 创建 + stub 生成
 - [x] Java 侧 client + Redis 攒批定时同步（AgentSyncTask：增量 + 全量对账）

@@ -23,7 +23,8 @@ _llm_cfg = _agent_cfg.get("llm", {})
 _behavior = _agent_cfg.get("behavior", {})
 _article_cfg = _rag_cfg.get("article", {})
 
-_MAX_TOP_K = 20          # 单次返回文章数上限，防越界请求
+_MAX_TOP_K = 20          # 问答回填的文章数上限，防越界请求
+_MAX_SEARCH_TOP_K = 50   # 站内搜索上限：Java 侧在内存里分页，需要更大的召回池
 
 _hybrid_retriever = None
 
@@ -92,18 +93,18 @@ def _chunk_snippet(doc) -> str:
     return text[:120]
 
 
-def _clamp_top_k(top_k) -> int:
-    """把 top_k 钳到 [1, _MAX_TOP_K]，防越界取值与异常切片。"""
+def _clamp_top_k(top_k, max_top_k: int = _MAX_TOP_K) -> int:
+    """把 top_k 钳到 [1, max_top_k]，防越界取值与异常切片。"""
     default = _article_cfg.get("top_k", 5)
     if not top_k:
         return default
     try:
-        return max(1, min(int(top_k), _MAX_TOP_K))
+        return max(1, min(int(top_k), max_top_k))
     except (TypeError, ValueError):
         return default
 
 
-def _group_articles(fused, top_k=None) -> list:
+def _group_articles(fused, top_k=None, max_top_k: int = _MAX_TOP_K) -> list:
     """把融合后的 chunk 按 article_id 分组，返回文章列表（按最佳分块分数降序）。"""
     articles = {}
     for doc, score, _meta in fused:
@@ -120,7 +121,7 @@ def _group_articles(fused, top_k=None) -> list:
                 "score": round(float(score), 6),
             }
     ranked = sorted(articles.values(), key=lambda a: a["score"], reverse=True)
-    top_k = _clamp_top_k(top_k)
+    top_k = _clamp_top_k(top_k, max_top_k)
     return ranked[:top_k]
 
 
@@ -140,7 +141,7 @@ def search_articles(query: str, top_k=None, category_id=None) -> list:
     hr = _get_retriever()
     filter_ = {"category_id": {"$eq": int(category_id)}} if category_id else None
     fused = hr.search(query, filter=filter_)
-    return _group_articles(fused, top_k=top_k)
+    return _group_articles(fused, top_k=top_k, max_top_k=_MAX_SEARCH_TOP_K)
 
 
 def ask(query: str, session_id=None, category_id=None, top_k=None) -> dict:

@@ -267,6 +267,11 @@ def list_indexed_ids() -> list:
     return sorted(_indexed_article_ids())
 
 
+def chunk_count() -> int:
+    """当前 collection 的分块数（只 count，不扫元数据；供降级判断用）。"""
+    return get_vector_store()._collection.count()
+
+
 def list_collections_info() -> dict:
     """返回 collection 基本统计（chunk 数、去重文章数）。"""
     store = get_vector_store()

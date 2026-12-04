@@ -8,10 +8,12 @@ import article_agent_pb2 as pb
 import article_agent_pb2_grpc as pb_grpc
 
 from tools.article_agent import ask_stream as core_ask_stream
+from tools.article_agent import search_articles as core_search_articles
 from tools.config_tool import load_config
 from tools.context_store import delete_session, ensure_session_id, get_messages, list_sessions
 from tools.log_tool import get_logger
 from tools.vector_store import (
+    chunk_count,
     delete_articles,
     ingest_article,
     ingest_articles,
@@ -142,6 +144,31 @@ class ArticleAgentServicer(pb_grpc.ArticleAgentServiceServicer):
         except Exception as e:
             logger.error("Ask stream failed: %s", e)
             yield pb.AskStreamChunk(ok=False, message=str(e))
+
+    @_guard(pb.SearchReply)
+    def Search(self, request, context):
+        q = (request.query or "").strip()
+        if not q:
+            return pb.SearchReply(ok=False, message="empty query")
+        hits = core_search_articles(
+            q,
+            top_k=request.top_k or None,
+            category_id=request.category_id or None,
+        )
+        # 索引为空时召回必然为空：回 ok=False，让 Java 侧降级为标题匹配
+        if not hits and chunk_count() == 0:
+            return pb.SearchReply(ok=False, message="index empty")
+        articles = [
+            pb.MatchedArticle(
+                id=a["id"],
+                title=a["title"],
+                category_name=a["category_name"],
+                snippet=a["snippet"],
+                score=a["score"],
+            )
+            for a in hits
+        ]
+        return pb.SearchReply(ok=True, articles=articles, message="")
 
     @_guard(pb.ListSessionsReply)
     def ListSessions(self, request, context):

@@ -365,7 +365,7 @@ agent 是**可选**依赖，由 `rpc.agent.enabled`（默认 `true`）统一控�
 | `DeleteArticles` | Java → agent | 删除若干篇（下线/删除时） |
 | `SyncArticles` | Java → agent | 全量/增量流式同步（客户端流式）。**Java 侧未使用**，对账走 `BatchIngestArticles` + `DeleteArticles` |
 | `Ask` | Java ⇄ agent | 检索 + LLM 流式生成答案（服务端流式） |
-| `Search` | Java → agent | **只召回不生成**的站内搜索（BM25 + 向量 + RRF）。agent 未实现或不可用时，Java 侧降级为标题匹配 |
+| `Search` | Java → agent | **只召回不生成**的站内搜索（BM25 + 向量 + RRF）。agent 关闭 / 超时 / 索引为空时，Java 侧降级为标题匹配 |
 | `ListSessions` | Java → agent | 列出会话（可选按 session_ids 过滤） |
 | `GetSessionMessages` | Java → agent | 获取会话历史消息 |
 | `DeleteSession` | Java → agent | 删除会话 |
