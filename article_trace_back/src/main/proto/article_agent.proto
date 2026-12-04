@@ -37,6 +37,9 @@ service ArticleAgentService {
   // 检索 + LLM 流式生成答案（服务端流式）
   rpc Ask(AskRequest) returns (stream AskStreamChunk);
 
+  // 只召回不生成：站内搜索（BM25 + 向量 + RRF），供公开搜索接口使用
+  rpc Search(SearchRequest) returns (SearchReply);
+
   // 列出会话（按更新时间倒序；可选按 session_ids 过滤）
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsReply);
 
@@ -152,6 +155,22 @@ message AskStreamChunk {
   repeated MatchedArticle articles = 3; // 命中文章（仅第一条携带）
   string delta = 4;                     // LLM 答案增量片段（后续多条）
   string session_id = 5;                // 本次问答所属会话 ID（首条 chunk 携带，供前端保存复用）
+}
+
+
+// =============================================================
+// 站内搜索（只召回，不生成）
+// =============================================================
+message SearchRequest {
+  string query = 1;         // 搜索词（必填）
+  int64  category_id = 2;   // 可选：限定分类（0 表示不限定）
+  int32  top_k = 3;         // 可选：召回篇数，0 用 agent 配置默认
+}
+
+message SearchReply {
+  bool   ok = 1;
+  repeated MatchedArticle articles = 2;  // 按 RRF 分数降序
+  string message = 3;
 }
 
 

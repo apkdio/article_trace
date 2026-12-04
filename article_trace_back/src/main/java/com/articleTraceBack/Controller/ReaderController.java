@@ -4,6 +4,7 @@ import com.articleTraceBack.config.SiteFeatureProperties;
 
 import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.Service.ReaderService;
+import com.articleTraceBack.Service.SearchService;
 import com.articleTraceBack.Service.UserService;
 import com.articleTraceBack.Utils.AhoCorasickUtil;
 import com.articleTraceBack.exception.BusinessException;
@@ -26,15 +27,17 @@ public class ReaderController {
     private final ArticleService articleService;
     private final ReaderService readerService;
     private final UserService userService;
+    private final SearchService searchService;
     private final SiteFeatureProperties siteFeatures;
     @Value("${spring.application.admin.defaultUser}")
     private String masterUserName;
 
     public ReaderController(ArticleService articleService, ReaderService readerService, UserService userService,
-                            SiteFeatureProperties siteFeatures) {
+                            SearchService searchService, SiteFeatureProperties siteFeatures) {
         this.articleService = articleService;
         this.readerService = readerService;
         this.userService = userService;
+        this.searchService = searchService;
         this.siteFeatures = siteFeatures;
     }
 
@@ -65,6 +68,16 @@ public class ReaderController {
                 pageSize, categoryId, 1, search, searchType, nickName);
         allArticles.setTotal(totalArticles);
         return Result.success(allArticles);
+    }
+
+    /** 站内搜索：agent 可用走混合召回，否则按标题匹配；mode 告诉前端当前是哪种，便于提示 */
+    @GetMapping("/search")
+    public Result<SearchResult> search(
+            @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(required = false) Integer categoryId,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        return Result.success(searchService.search(keyword, categoryId, pageNum, pageSize));
     }
 
     /** 公开文章详情（未发布不可见） */

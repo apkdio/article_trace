@@ -67,7 +67,7 @@ article_trace_agent/
 │   └── path_tool.py / config_tool.py / log_tool.py / prompts_tool.py  # 支撑
 ├── server/                    # gRPC 服务
 │   ├── server.py              # 服务入口（python -m server.server）
-│   └── service_impl.py        # 9 个 RPC 方法实现
+│   └── service_impl.py        # 10 个 RPC 方法实现（Search 待实现）
 ├── config/                    # agent / rag / chroma / prompts 配置（YAML，默认本地 Ollama）
 ├── prompts/                   # 系统提示词
 ├── generated/                 # grpc 生成的 *_pb2.py（生成产物，gitignore）
@@ -78,7 +78,7 @@ article_trace_agent/
 
 ---
 
-## 接口契约（10 个 RPC 方法）
+## 接口契约（11 个 RPC 方法）
 
 完整定义见 [proto/article_agent.proto](proto/article_agent.proto)，摘要如下：
 
@@ -89,6 +89,7 @@ article_trace_agent/
 | `DeleteArticles` | Java → Python | 删除若干篇（下线/删除时） |
 | `SyncArticles` | Java → Python | 全量/增量流式同步（客户端流式） |
 | `Ask` | Java ⇄ Python | 检索 + LLM 流式生成答案（服务端流式，首条回传 `session_id`） |
+| `Search` | Java → Python | **只召回不生成**的站内搜索（BM25 + 向量 + RRF）——契约已定义，本服务尚未实现，调用会返回 `UNIMPLEMENTED`，Java 侧据此降级为标题匹配 |
 | `ListSessions` | Java → Python | 列出会话（按更新时间倒序，可按 `session_ids` 过滤） |
 | `GetSessionMessages` | Java → Python | 获取会话历史消息（可限制条数） |
 | `DeleteSession` | Java → Python | 删除会话 |

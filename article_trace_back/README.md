@@ -333,8 +333,24 @@ agent 是**可选**依赖，由 `rpc.agent.enabled`（默认 `true`）统一控�
 | `AgentSyncTask` | 两个定时任务直接返回，不读取/推送 Redis 待处理集合 |
 | `ArticleServiceImpl` | 文章增删改审核时**照常写入** Redis 待同步集合——意向先落队列，agent 关着也照记（删除意向丢一次，索引里就永久留一条幽灵；集合按文章 id 去重，无消费者也不会无界增长） |
 | `AgentSessionService` | 不写会话索引；`clearAll` 仍清掉本地索引残留（不调 RPC） |
+| `SearchService` | 站内搜索降级为**标题匹配**（`/reader/search` 照常可用，响应 `mode=title`） |
 
 > 关闭期间的文章变更照常进同步队列，重新启用后由增量同步消费；即便队列被清掉，全量对账的**幽灵条目清理**（`ListIds`）也能兜回来。
+
+### 站内搜索与降级
+
+`GET /reader/search?keyword=&categoryId=&pageNum=&pageSize=` 有两条路径：
+
+| 条件 | 行为 | `mode` |
+|---|---|---|
+| agent 可用且调用成功 | `Search` 召回（BM25 + 向量 + RRF），按召回顺序回表拼接 | `hybrid` |
+| agent 关闭 / 超时（800 ms）/ 报错 / 熔断中 | 标题 `LIKE` 匹配（仅已发布），按浏览量、发布时间排序 | `title` |
+
+- **降级不是异常**：搜索只读，agent 挂了也返回 200，由 `mode` 告诉前端当前只能按标题匹配。
+- **回表过滤**：agent 索引可能留着已下线文章，按 id 回表时只取 `state=1`，自然丢掉。
+- **熔断**：连续 3 次失败开 30 秒熔断，期间不再等 gRPC 超时；成功一次立即复位。
+- **召回上限**：混合路径取 Top 50 后在内存分页，超出部分不返回；标题路径走 SQL 分页。
+- **为什么兜底只能搜标题**：正文 HTML 存在对象存储里、库里只有对象名（`article.content`），MySQL 没有可匹配的正文文本。
 
 ### 契约方法
 
@@ -345,6 +361,7 @@ agent 是**可选**依赖，由 `rpc.agent.enabled`（默认 `true`）统一控�
 | `DeleteArticles` | Java → agent | 删除若干篇（下线/删除时） |
 | `SyncArticles` | Java → agent | 全量/增量流式同步（客户端流式）。**Java 侧未使用**，对账走 `BatchIngestArticles` + `DeleteArticles` |
 | `Ask` | Java ⇄ agent | 检索 + LLM 流式生成答案（服务端流式） |
+| `Search` | Java → agent | **只召回不生成**的站内搜索（BM25 + 向量 + RRF）。agent 未实现或不可用时，Java 侧降级为标题匹配 |
 | `ListSessions` | Java → agent | 列出会话（可选按 session_ids 过滤） |
 | `GetSessionMessages` | Java → agent | 获取会话历史消息 |
 | `DeleteSession` | Java → agent | 删除会话 |
@@ -841,6 +858,7 @@ CREATE TABLE IF NOT EXISTS `report` (
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/reader/getArticles` | 公开文章分页（分类/搜索/作者） |
+| GET | `/reader/search` | 站内搜索：agent 可用走混合召回，否则标题匹配；响应 `mode` 标明当前模式 |
 | GET | `/reader/article/{id}` | 文章详情 |
 | GET | `/reader/writerInfo` | 作者信息 |
 | GET | `/reader/masterInfo` | 站长信息 |

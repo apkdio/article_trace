@@ -23,6 +23,8 @@ import java.util.concurrent.TimeUnit;
 public class ArticleAgentClient {
 
     private static final long RPC_TIMEOUT_SECONDS = 5L;
+    /** 搜索 deadline：用户点了就要出结果，宁可降级也不让页面等太久 */
+    private static final long SEARCH_TIMEOUT_MILLIS = 800L;
     /** 批量对账类调用（listIds）的 deadline：要遍历整份索引，比常规 RPC 慢 */
     private static final long RECONCILE_TIMEOUT_SECONDS = 60L;
 
@@ -183,6 +185,36 @@ public class ArticleAgentClient {
         } catch (Exception e) {
             log.error("deleteSession rpc failed: {}", sessionId, e);
             return DeleteSessionReply.newBuilder().setOk(false).setMessage(e.getMessage()).build();
+        }
+    }
+
+    /**
+     * 站内搜索（只召回，不生成）。
+     *
+     * <p>deadline 比常规 RPC 短：用户点了搜索就要看到结果，超时后由调用方降级为标题匹配。</p>
+     *
+     * @return 命中文章（按相关性降序）；未启用、超时或失败时返回 null，交给调用方降级
+     */
+    public List<MatchedArticle> search(String query, Integer categoryId, int topK) {
+        if (!enabled || blockingStub == null) {
+            return null;
+        }
+        try {
+            SearchReply reply = blockingStub
+                    .withDeadlineAfter(SEARCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+                    .search(SearchRequest.newBuilder()
+                            .setQuery(query)
+                            .setCategoryId(categoryId == null ? 0 : categoryId)
+                            .setTopK(topK)
+                            .build());
+            if (!reply.getOk()) {
+                log.warn("agent search failed: {}", reply.getMessage());
+                return null;
+            }
+            return reply.getArticlesList();
+        } catch (Exception e) {
+            log.warn("agent search rpc failed: {}", e.getMessage());
+            return null;
         }
     }
 
