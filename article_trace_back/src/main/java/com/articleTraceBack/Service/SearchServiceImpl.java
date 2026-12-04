@@ -58,7 +58,7 @@ public class SearchServiceImpl implements SearchService {
         }
         List<MatchedArticle> hits = searchByAgent(query, categoryId);
         if (hits == null) {
-            return searchByTitle(query, categoryId, page, size);
+            return searchByTitle(keyword, categoryId, pageNum, pageSize);
         }
         return fromHits(hits, page, size);
     }
@@ -122,7 +122,14 @@ public class SearchServiceImpl implements SearchService {
         return new SearchResult(MODE_HYBRID, ordered.size(), slice(ordered, page, size));
     }
 
-    private SearchResult searchByTitle(String query, Integer categoryId, int page, int size) {
+    @Override
+    public SearchResult searchByTitle(String keyword, Integer categoryId, int pageNum, int pageSize) {
+        String query = normalizeKeyword(keyword);
+        if (query.isEmpty()) {
+            return new SearchResult(MODE_TITLE, 0, List.of());
+        }
+        int page = PageUtil.normalizePageNum(pageNum);
+        int size = PageUtil.normalizePageSize(pageSize);
         int total = articleMapper.countPublishedByTitle(query, categoryId);
         if (total == 0) {
             return new SearchResult(MODE_TITLE, 0, List.of());

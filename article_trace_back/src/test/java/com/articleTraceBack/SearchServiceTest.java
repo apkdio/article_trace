@@ -115,6 +115,19 @@ public class SearchServiceTest {
     }
 
     @Test
+    public void titleSearchIsUsableOnItsOwn() {
+        given(articleMapper.countPublishedByTitle(eq("读书"), isNull())).willReturn(1);
+        given(articleMapper.searchPublishedByTitle(eq("读书"), isNull(), eq(0), eq(10)))
+                .willReturn(List.of(row(9, "读书笔记")));
+
+        SearchResult result = searchService.searchByTitle(" 读书 ", null, 1, 10);
+
+        assertEquals(SearchServiceImpl.MODE_TITLE, result.getMode());
+        assertEquals(9, result.getItems().get(0).getId());
+        verifyNoInteractions(agentClient);
+    }
+
+    @Test
     public void blankKeywordSkipsEveryDependency() {
         SearchResult result = searchService.search("   ", null, 1, 10);
 
