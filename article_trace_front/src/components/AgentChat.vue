@@ -19,12 +19,16 @@ const showHistory = ref(false)
 const loadingHistory = ref(false)
 
 // agent 可用性：null=探测中，false=未启用（窗口照常渲染，仅内容区提示）
+// enabled 是 Java 侧总开关，ok 由 agent 上报（问答依赖的 LLM 不可用时为 false）；
+// 只看 enabled 会让「搜索能用、问答没模型」的部署上问答入口亮着却一点就报错
 const agentEnabled = ref(null)
 
 onMounted(async () => {
     try {
         const res = await getAgentHealth()
-        agentEnabled.value = res?.code === 0 && res?.data?.enabled === true
+        agentEnabled.value = res?.code === 0
+            && res?.data?.enabled === true
+            && res?.data?.ok === true
     } catch (e) {
         // 后端不可达 / 未登录等：按未启用处理，避免弹出错误
         agentEnabled.value = false
