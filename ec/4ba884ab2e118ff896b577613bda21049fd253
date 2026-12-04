@@ -1,0 +1,21 @@
+article_trace_agent/server/service_impl.py
+  s_9910039e2528d5::t_c0a56a000ecac6 225,227,230-231
+article_trace_agent/README.md
+  s_9910039e2528d5::t_7f39009f9a3c50 162
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "ec4ba884ab2e118ff896b577613bda21049fd253",
+  "prompts": {},
+  "sessions": {
+    "s_9910039e2528d5": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_iqc76wqjrqs7",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
