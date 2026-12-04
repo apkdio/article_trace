@@ -975,7 +975,9 @@ CREATE TABLE IF NOT EXISTS `report` (
 | GET | `/agent/sessions` | 列出当前用户的会话列表 |
 | GET | `/agent/sessions/{id}/messages` | 获取会话历史消息 |
 | DELETE | `/agent/sessions/{id}` | 删除会话 |
-| GET | `/agent/health` | agent 健康/入库统计 |
+| GET | `/agent/health` | 健康与入库统计；`enabled` 是 Java 总开关，`ok` 是 agent 上报的 LLM 可用性 |
+
+> **问答与搜索是两条能力线**：站内搜索只需要召回，不依赖生成模型；agent 只跑召回时（未配 LLM 或端点不可达），`/agent/health` 返回 `ok=false`，前端据此隐藏问答入口，`/ask` 与会话接口回「AI 助手未启用」且不创建会话，搜索与入库照常。搜索没有独立接口，走 `/reader/getArticles`（见「站内搜索与降级」）。
 
 ## 部署
 
