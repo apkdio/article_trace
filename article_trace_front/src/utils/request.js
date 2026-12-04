@@ -38,7 +38,9 @@ instance.interceptors.response.use(
                     // 编辑器等页面收到后先把未提交内容落草稿，登录完回来还能恢复
                     window.dispatchEvent(new CustomEvent('auth:expired'))
                     const current = router.currentRoute.value
-                    if (current.name !== 'Login') {
+                    // 公开页（门户 / 文章详情）过期只清状态与提示，别把正在看文章的人拽去登录页；
+                    // 要登录的页才去登录页，并带上回跳
+                    if (current.meta?.roles && current.name !== 'Login') {
                         router.push({name: 'Login', query: {redirect: current.fullPath}})
                     }
                 }
