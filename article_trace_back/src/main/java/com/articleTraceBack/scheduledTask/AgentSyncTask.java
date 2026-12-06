@@ -200,8 +200,11 @@ public class AgentSyncTask {
             long start = System.currentTimeMillis();
             BatchIngestReply reply = agentClient.batchIngestArticles(protoArticles);
             if (reply.getOk()) {
-                log.info("agent sync: ingested {} article(s) (batch {}/{})",
-                        protoArticles.size(), i / size + 1, totalBatches);
+                // 带上 agent 回执：幂等跳过时这里会是 skipped=N，运维据此确认重推已收敛
+                String detail = reply.getMessage() == null ? "" : reply.getMessage().trim();
+                log.info("agent sync: ingested {} article(s) (batch {}/{}){}",
+                        protoArticles.size(), i / size + 1, totalBatches,
+                        detail.isEmpty() ? "" : ", " + detail);
                 continue;
             }
             log.warn("agent sync: ingest batch {}/{} failed after {}ms: {}",
