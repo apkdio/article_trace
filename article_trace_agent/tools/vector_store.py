@@ -8,7 +8,9 @@
 - 从 Chroma 重建 BM25 稀疏索引
 """
 
+import hashlib
 import os
+import threading
 import time
 
 from langchain_chroma import Chroma
@@ -28,6 +30,9 @@ _rag_cfg = load_config("rag")
 
 # 索引脏标记：入库/删除后置 True，供双路召回在下次检索前重建稀疏索引
 _index_dirty = False
+
+# 入库串行锁：同一进程内避免「上一批还在跑、下一批又进来」并发写同一篇文章
+_ingest_lock = threading.Lock()
 
 
 def _get_splitter() -> RecursiveCharacterTextSplitter:
@@ -97,12 +102,54 @@ def _clean_article(article: dict) -> dict:
     return art
 
 
+def _content_hash(title: str, content: str) -> str:
+    """版本指纹：清洗后的标题 + 正文。update_time 只到秒，同秒保存靠它兜底。"""
+    return hashlib.md5(f"{title}\n{content}".encode("utf-8")).hexdigest()
+
+
+def _version_fields(art: dict):
+    """版本三元组 (update_time, category_id, content_hash)；art 必须已 _clean_article。"""
+    title = (art.get("title") or "").strip()
+    content = (art.get("content") or "").strip()
+    category_id = int(art["category_id"]) if art.get("category_id") is not None else None
+    return (art.get("update_time") or "", category_id, _content_hash(title, content))
+
+
+def _same_version(existing: dict | None, article: dict) -> bool:
+    """已入库版本与本次推送一致时无需重建；老数据没存哈希，按不一致处理。"""
+    if not existing or not existing.get("content_hash"):
+        return False
+    update_time, category_id, content_hash = _version_fields(_clean_article(article))
+    return (
+        (existing.get("update_time") or "") == update_time
+        and existing.get("category_id") == category_id
+        and existing.get("content_hash") == content_hash
+    )
+
+
+def _existing_versions(store, article_ids: list) -> dict:
+    """一次 $in 查询取回这批文章已入库的版本元数据（同篇各块字段一致，取首块即可）。"""
+    ids = [int(a) for a in article_ids if a is not None]
+    if not ids:
+        return {}
+    data = store._collection.get(where={"article_id": {"$in": ids}}, include=["metadatas"])
+    versions = {}
+    for meta in (data.get("metadatas") or []):
+        if not meta:
+            continue
+        aid = meta.get("article_id")
+        if isinstance(aid, int) and aid not in versions:
+            versions[aid] = meta
+    return versions
+
+
 def _article_to_chunks(article: dict):
     """把一篇文章切成 chunks，返回 (documents, ids)。"""
     art = _clean_article(article)
     article_id = art.get("id")
     title = (art.get("title") or "").strip()
     content = (art.get("content") or "").strip()
+    update_time, category_id, content_hash = _version_fields(art)
 
     texts = _get_splitter().split_text(content) if content else [""]
     docs, ids = [], []
@@ -115,12 +162,13 @@ def _article_to_chunks(article: dict):
             "chunk_index": i,
             "chunk_id": f"{article_id}:{i}",
             "create_time": art.get("create_time") or "",
-            "update_time": art.get("update_time") or "",
+            "update_time": update_time,
+            "content_hash": content_hash,
             "views": int(art.get("views") or 0),
             "author": art.get("author") or "",
         }
-        if art.get("category_id") is not None:
-            meta["category_id"] = int(art["category_id"])
+        if category_id is not None:
+            meta["category_id"] = category_id
         docs.append(Document(page_content=page, metadata=meta))
         ids.append(f"article-{article_id}-{i}")
     return docs, ids
@@ -131,66 +179,93 @@ def _article_to_chunks(article: dict):
 # ---------------------------------------------------------------------------
 
 def ingest_article(article: dict) -> dict:
-    """单篇入库（幂等：先删该文章旧 chunk 再写）。"""
-    art = _clean_article(article)
-    article_id = art.get("id")
-    if article_id is None:
-        return {"status": "error", "article_id": None, "message": "article.id 缺失"}
+    """单篇入库（幂等：版本一致直接跳过，否则先删旧 chunk 再写）。"""
+    with _ingest_lock:
+        art = _clean_article(article)
+        article_id = art.get("id")
+        if article_id is None:
+            return {"status": "error", "article_id": None, "message": "article.id 缺失"}
 
-    start = time.time()
-    docs, ids = _article_to_chunks(art)
-    store = get_vector_store()
+        start = time.time()
+        store = get_vector_store()
+        existing = _existing_versions(store, [int(article_id)])
+        if _same_version(existing.get(int(article_id)), article):
+            logger.info("[Ingest] article_id=%s unchanged, skipped", article_id)
+            return {"status": "ok", "article_id": article_id, "ingested": 0,
+                    "skipped": 1, "chunks": 0, "message": "skipped=1"}
 
-    # 幂等：删除该文章旧 chunk（按 article_id）
-    store._collection.delete(where={"article_id": {"$eq": int(article_id)}})
-    if docs:
-        store.add_documents(docs, ids=ids)
+        docs, ids = _article_to_chunks(art)
 
-    mark_index_dirty()
-    elapsed = round(time.time() - start, 2)
-    logger.info("[Ingest] article_id=%s title=%.20s chunks=%d (%.2fs)",
-                article_id, art.get("title", ""), len(docs), elapsed)
-    return {"status": "ok", "article_id": article_id, "chunks": len(docs), "elapsed": elapsed}
+        # 幂等：删除该文章旧 chunk（按 article_id）
+        store._collection.delete(where={"article_id": {"$eq": int(article_id)}})
+        if docs:
+            store.add_documents(docs, ids=ids)
+
+        mark_index_dirty()
+        elapsed = round(time.time() - start, 2)
+        logger.info("[Ingest] article_id=%s title=%.20s chunks=%d (%.2fs)",
+                    article_id, art.get("title", ""), len(docs), elapsed)
+        return {"status": "ok", "article_id": article_id, "ingested": 1, "skipped": 0,
+                "chunks": len(docs), "elapsed": elapsed, "message": ""}
 
 
 def ingest_articles(articles: list) -> dict:
-    """批量入库（真批量：一次删旧、一次写新、一次 embedding）。
+    """批量入库（真批量：一次删旧、一次写新、一次 embedding；版本一致的跳过）。
 
-    把整批文章先统一切成 chunk 收集起来，再：
-    1. 用一次 $in 删除这批所有文章的旧 chunk（幂等覆盖）；
-    2. 用一次 add_documents 写入全部新 chunk（embedding 一次批量）；
-    3. 只标记一次索引脏。
-    相比逐篇调用 ingest_article，避免重复实例化 Chroma、逐篇触发 embedding。
+    先按 id 一次 $in 查出已入库版本，只对变更的文章切块与重建，
+    避免 Java 侧超时重推时把整批重新 embedding 一遍。
     """
-    all_docs: list = []
-    all_ids: list = []
-    article_ids: list = []
-    failed = 0
-    messages: list = []
-    for art in articles:
-        article_id = art.get("id")
-        if article_id is None:
-            failed += 1
-            messages.append("article.id 缺失")
-            continue
-        try:
-            docs, ids = _article_to_chunks(art)
-            all_docs.extend(docs)
-            all_ids.extend(ids)
-            article_ids.append(int(article_id))
-        except Exception as e:
-            failed += 1
-            messages.append(f"article {article_id} 分块失败: {e}")
+    with _ingest_lock:
+        valid = []
+        failed = 0
+        messages = []
+        for art in articles:
+            if art.get("id") is None:
+                failed += 1
+                messages.append("article.id 缺失")
+                continue
+            valid.append(art)
 
-    ingested = len(article_ids)
-    if article_ids:
-        store = get_vector_store()  # 只取一次
-        store._collection.delete(where={"article_id": {"$in": article_ids}})
-        if all_docs:
-            store.add_documents(all_docs, ids=all_ids)
-        mark_index_dirty()  # 只标记一次
-        logger.info("[Ingest] batch: %d article(s), %d chunk(s)", ingested, len(all_docs))
-    return {"status": "ok", "ingested": ingested, "failed": failed, "message": "; ".join(messages)}
+        store = get_vector_store() if valid else None
+        existing = _existing_versions(store, [int(a["id"]) for a in valid]) if store else {}
+
+        all_docs: list = []
+        all_ids: list = []
+        changed: list = []
+        skipped = 0
+        for art in valid:
+            aid = int(art["id"])
+            if _same_version(existing.get(aid), art):
+                skipped += 1
+                continue
+            try:
+                docs, ids = _article_to_chunks(art)
+                all_docs.extend(docs)
+                all_ids.extend(ids)
+                changed.append(aid)
+            except Exception as e:
+                failed += 1
+                messages.append(f"article {aid} 分块失败: {e}")
+
+        if changed:
+            store._collection.delete(where={"article_id": {"$in": changed}})
+            if all_docs:
+                store.add_documents(all_docs, ids=all_ids)
+            mark_index_dirty()  # 只标记一次
+            logger.info("[Ingest] batch: %d rebuilt, %d skipped, %d chunk(s)",
+                        len(changed), skipped, len(all_docs))
+        elif skipped:
+            logger.info("[Ingest] batch: all %d article(s) unchanged, skipped", skipped)
+
+        if skipped:
+            messages.insert(0, f"skipped={skipped}")
+        return {
+            "status": "ok",
+            "ingested": len(changed),
+            "skipped": skipped,
+            "failed": failed,
+            "message": "; ".join(messages),
+        }
 
 
 def delete_articles(article_ids: list) -> dict:

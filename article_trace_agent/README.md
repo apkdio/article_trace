@@ -99,7 +99,7 @@ article_trace_agent/
 要点：
 
 - **会话管理**：多轮对话历史持久化在 agent 侧（`data/context/*.jsonl`）；Java 侧只维护「用户 ↔ 会话 id」映射（Redis）实现按用户隔离，agent 不感知用户。
-- 入库**幂等**：按 `article.id` 覆盖，重推不产生重复索引。
+- 入库**幂等**：按 `article.id` 覆盖；版本（`update_time` + 分类 + 清洗后正文哈希）一致时直接跳过，超时重推只做确认、不再重新 embedding。
 - `Article` 消息携带 `category_name / author / cover_url` 等 Java 侧联查好的字段，本服务不回查数据库。
 - `MatchedArticle` 只回**摘要片段**，正文由 Java 按 id 从 RustFS 自取，避免大文本来回传。
 - 站内搜索只召回不生成：单路检索失败退化为另一路（稠密挂了走 BM25，反之亦然）；索引为空或两路都失败回 `ok=False`，由 Java 侧降级为标题匹配。embedding 端点与模型可经 `EMBED_BASE_URL` / `LLM_EMBED_MODEL` 覆盖。
@@ -223,6 +223,7 @@ sequenceDiagram
 - [x] `requirements.txt` + venv 创建 + stub 生成
 - [x] Java 侧 client + Redis 攒批定时同步（AgentSyncTask：增量 + 全量对账）
 - [x] 批量入库优化（一次删旧、一次写新、一次 embedding，`ok` 语义对齐失败重试）
+- [x] 入库按版本跳过（`update_time` + 分类 + 正文哈希一致即确认，超时重推不重复 embedding）
 - [x] 多会话管理（ListSessions / GetSessionMessages / DeleteSession + Ask 回传 session_id）
 - [x] 输出信任边界（参考资料定界 / 引用来源校验 / LLM 失败不落库 / retrieval_only 不回正文）
 - [x] ListIds 对账接口 + 共享密钥鉴权（`x-agent-key`）+ 可配监听地址
