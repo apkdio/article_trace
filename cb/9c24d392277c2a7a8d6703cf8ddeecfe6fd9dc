@@ -1,0 +1,23 @@
+docs/ops/n12t-phone.md
+  s_ab74ea15e793d1::t_f5f63e330c0c7a 1-42
+docs/README.md
+  s_ab74ea15e793d1::t_b0143613807abc 1-27
+docs/progress.md
+  s_ab74ea15e793d1::t_9fd67c4f46f14a 1-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "cb9c24d392277c2a7a8d6703cf8ddeecfe6fd9dc",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
