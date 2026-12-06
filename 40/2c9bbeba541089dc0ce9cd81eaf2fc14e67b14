@@ -1,0 +1,28 @@
+article_trace_agent/tools/vector_store.py
+  s_9910039e2528d5::t_9f348f58d79fb4 152,165-166,170-171
+  s_9910039e2528d5::t_4c239306f94719 11,13
+  s_9910039e2528d5::t_ef62c5091e5b76 34-36
+  s_9910039e2528d5::t_575f8f9047258a 182-187,189-195,197,199-209,213,215-216,218-268
+  s_9910039e2528d5::t_53be6b38733b26 105-145
+article_trace_agent/README.md
+  s_9910039e2528d5::t_3cce52f654232e 226
+  s_9910039e2528d5::t_fe9d327107f210 102
+article_trace_agent/tests/test_ingest_idempotency.py
+  s_9910039e2528d5::t_c6957abd23bfeb 1-158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "402c9bbeba541089dc0ce9cd81eaf2fc14e67b14",
+  "prompts": {},
+  "sessions": {
+    "s_9910039e2528d5": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_iqc76wqjrqs7",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
