@@ -44,6 +44,12 @@ public class AgentSyncTask {
     @Qualifier("stringRedisTemplateArticle")
     private final StringRedisTemplate stringRedisTemplateArticle;
 
+    /** 同一任务的并发拦板：调度池不是单线程后，上一轮没跑完时下一轮要直接跳过 */
+    private final java.util.concurrent.atomic.AtomicBoolean syncRunning =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+    private final java.util.concurrent.atomic.AtomicBoolean fullSyncRunning =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+
     @Value("${rpc.agent.enabled:true}")
     private boolean agentEnabled;
     @Value("${rpc.agent.sync.enabled:true}")
@@ -73,7 +79,21 @@ public class AgentSyncTask {
         if (!agentEnabled || !enabled) {
             return;
         }
+        // 调度池已不是单线程：同一任务必须自己拦并发，否则上一轮没跑完下一轮又进来
+        if (!syncRunning.compareAndSet(false, true)) {
+            log.warn("agent sync: previous run still in progress, skip this tick");
+            return;
+        }
         try {
+            doSyncPendingUpdates();
+        } catch (Exception e) {
+            log.error("agent sync task failed", e);
+        } finally {
+            syncRunning.set(false);
+        }
+    }
+
+    private void doSyncPendingUpdates() throws Exception {
             Set<String> ingestIds = stringRedisTemplateArticle.opsForSet().members(ingestKey);
             Set<String> deleteIds = stringRedisTemplateArticle.opsForSet().members(deleteKey);
             if (ingestIds.isEmpty() && deleteIds.isEmpty()) {
@@ -110,9 +130,6 @@ public class AgentSyncTask {
                     log.warn("agent sync: {} id(s) failed, kept for retry", failed.size());
                 }
             }
-        } catch (Exception e) {
-            log.error("agent sync task failed", e);
-        }
     }
 
     /**
@@ -129,7 +146,20 @@ public class AgentSyncTask {
         if (!agentEnabled || !enabled) {
             return;
         }
+        if (!fullSyncRunning.compareAndSet(false, true)) {
+            log.warn("full sync: previous run still in progress, skip this tick");
+            return;
+        }
         try {
+            doFullSync();
+        } catch (Exception e) {
+            log.error("full sync failed", e);
+        } finally {
+            fullSyncRunning.set(false);
+        }
+    }
+
+    private void doFullSync() {
             ListIdsReply indexed = agentClient.listIds();
             if (!indexed.getOk()) {
                 log.warn("full sync: listIds failed, skip ghost cleanup: {}", indexed.getMessage());
@@ -143,9 +173,6 @@ public class AgentSyncTask {
             if (indexed.getOk()) {
                 cleanupGhostIndexes(indexed);
             }
-        } catch (Exception e) {
-            log.error("full sync failed", e);
-        }
     }
 
     /** 全部「已发布」文章的 id（只取 id 列，不需要整行） */

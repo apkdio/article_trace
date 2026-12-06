@@ -17,6 +17,11 @@ profile:
   impersonation-words: ${PROFILE_IMPERSONATION_WORDS:站长,管理员,管理員,官方,客服,认证}
 
 spring:
+  # 定时任务线程池：默认 1 个线程，agent 入库慢时会堵住浏览量回写与邮件重试
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULING_POOL_SIZE:3}
   servlet:
     multipart:
       # 单文件上限同时也是「正文 JSON」的上限：前端把正文装进 Blob 传，带 filename，会按文件部件算；

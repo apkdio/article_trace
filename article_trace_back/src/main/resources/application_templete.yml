@@ -13,6 +13,13 @@ profile:
   impersonation-words: 站长,管理员,管理員,官方,客服,认证
 
 spring:
+  # 定时任务线程池：默认只有 1 个线程，agent 同步一次可能要几十秒（手机端入库），
+  # 会连带把浏览量回写、邮件重试、词库刷新一起堵住。池大小 > 1 后各任务互不影响，
+  # 但同一个任务不能并发跑（AgentSyncTask 用 in-flight 标记拦重复）。
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULING_POOL_SIZE:3}
   servlet:
     multipart:
       # 单文件上限同时也是「正文 JSON」的上限：前端把正文装进 Blob 传，带 filename，会按文件部件算；

@@ -8,8 +8,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.concurrent.Semaphore;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -51,6 +53,16 @@ public class AgentRecallTest {
     @Test
     public void disabledAgentIsNotCalled() {
         given(agentClient.isEnabled()).willReturn(false);
+
+        assertNull(agentRecall.recall("q", null));
+
+        verify(agentClient, never()).search(anyString(), any(), anyInt());
+    }
+
+    @Test
+    public void saturatedPermitsFallBackImmediately() {
+        given(agentClient.isEnabled()).willReturn(true);
+        ReflectionTestUtils.setField(agentRecall, "permits", new Semaphore(0));
 
         assertNull(agentRecall.recall("q", null));
 

@@ -420,6 +420,11 @@ agent 可能跑在手机这类慢设备上，超时与批次全部走配置，�
 超时与真正报错在日志里分开记录（`batchIngestArticles timeout after 30s: N article(s)` / `ingest batch 1/1 failed after 30012ms: ...`），
 便于快速判断是「agent 还在算」还是「agent 报错」。超时后 id 留在队列，下一轮重推时由 agent 侧按文章版本（`update_time` + 分类 + 内容哈希）判定已入库并直接返回成功，重试因此收敛。
 
+调度与并发：
+
+- **调度线程池** `SCHEDULING_POOL_SIZE`（默认 3）：Spring 默认只有 1 个 `@Scheduled` 线程，一次 agent 同步若跑几十秒，会连带把浏览量回写、邮件重试、词库刷新一起堵住。池放大后 `AgentSyncTask` 自己用 in-flight 标记拦同任务并发（上一轮没跑完就跳过本次）。
+- **搜索并发闸门**：`AgentRecall` 最多同时 4 个召回，满了直接降级标题匹配，避免请求在 Tomcat 线程里排队等手机。
+
 ### 客户端封装
 
 `ArticleAgentClient`（`@Component`）统一管理 gRPC Channel 与 stub，所有方法带 deadline 并捕获异常（deadline 全部可配，见上节；`listIds` 走对账类超时）；配置了 `rpc.agent.sharedKey` 时给 stub 挂上 `AgentAuthInterceptor`；`askStream` 返回服务端流式迭代器；`ArticleProtoMapper` 负责 Java `Article` 实体与 proto 消息的双向转换（含状态枚举、时间格式化）。
