@@ -112,6 +112,11 @@ rpc:
     enabled: ${AGENT_ENABLED:true}        # false 时 agent 全部降级，主业务不受影响
     host: ${AGENT_HOST:agent}
     port: ${AGENT_PORT:50051}
+    # 超时（秒/毫秒）：agent 跑在手机等慢设备上时按需调大
+    timeoutSeconds: ${AGENT_TIMEOUT_SECONDS:5}
+    batchIngestTimeoutSeconds: ${AGENT_BATCH_INGEST_TIMEOUT_SECONDS:30}
+    reconcileTimeoutSeconds: ${AGENT_RECONCILE_TIMEOUT_SECONDS:60}
+    searchTimeoutMillis: ${AGENT_SEARCH_TIMEOUT_MS:800}
     # Java→agent 共享密钥：与 agent 容器的 AGENT_SHARED_KEY 同值才启用鉴权，留空不校验
     sharedKey: ${AGENT_SHARED_KEY:}
     sessionKeyPrefix: "agent:session:user:"
@@ -119,7 +124,7 @@ rpc:
       enabled: true
       cron: "0 */5 * * * ?"               # 增量同步：每 5 分钟
       fullSyncCron: "0 0 1 * * ?"         # 全量对账：每天凌晨 1 点
-      batchSize: 100
+      batchSize: ${AGENT_SYNC_BATCH_SIZE:100}
       ingestKey: "agent:ingest:pending"
       deleteKey: "agent:delete:pending"
 

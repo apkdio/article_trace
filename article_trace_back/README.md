@@ -393,7 +393,7 @@ flowchart LR
 ```
 
 - **实时标记**（`ArticleServiceImpl`）：`articleAddOrUpdate` / `updateState` / `deleteById` 成功后，只把文章 id `SADD` 到 Redis（`agent:ingest:pending` 或 `agent:delete:pending`），不查正文、不调 RPC。
-- **增量同步**（`AgentSyncTask.syncPendingUpdates`，每 5 分钟）：读 Redis 待处理 id → 先删后增 → 用 id 查 MySQL 元数据 + 读 RustFS 正文 → 组装完整 proto Article → 按 `batchSize` 分批推送 → 全部成功后清 Redis，失败保留重试。
+- **增量同步**（`AgentSyncTask.syncPendingUpdates`，每 5 分钟）：读 Redis 待处理 id → 先删后增 → 用 id 查 MySQL 元数据 + 读 RustFS 正文 → 组装完整 proto Article → 按 `batchSize` 分批推送 → **按批记录结果**：只把成功的 id 从 Redis 移出，失败的批次保留重试（一批超时不会让前面已入库的再推一遍）。
 - **全量对账**（`AgentSyncTask.fullSync`，每天凌晨 1 点）：兜底机制，查询全部 `state=1` 文章重新推送（agent 侧按 article.id 幂等覆盖），并调 `ListIds` 拿回索引清单，**删掉库里已不是「已发布」的幽灵 id**（已删除/下架的文章不会再被问答命中）。库里一篇已发布都没有时同样走清理。
 - **幂等与冲突**：`markIngestPending` / `markDeletePending` 互相移除对方集合中的同 id，保证「后到操作覆盖先到操作」。
 - **旁路容错**：所有 Redis 写入与 RPC 调用均 try-catch + 日志，agent 不可用不影响主业务。
@@ -403,9 +403,23 @@ flowchart LR
 
 > **BM25 重建说明**：agent 侧采用「脏标记 + 惰性重建」——每批 ingest 只置脏标记，BM25 索引在下次检索前才重建一次，因此 Java 侧分多批推送**不会**导致多次重建。
 
+### 超时与批次（可配）
+
+agent 可能跑在手机这类慢设备上，超时与批次全部走配置，运维不用改代码：
+
+| 配置 | 默认 | 含义 |
+|---|---|---|
+| `rpc.agent.timeoutSeconds`（`AGENT_TIMEOUT_SECONDS`） | 5 | 普通 RPC：删除 / 会话 / 健康 |
+| `rpc.agent.batchIngestTimeoutSeconds`（`AGENT_BATCH_INGEST_TIMEOUT_SECONDS`） | 30 | 批量入库：切块 + embedding + 写索引 |
+| `rpc.agent.reconcileTimeoutSeconds`（`AGENT_RECONCILE_TIMEOUT_SECONDS`） | 60 | 全量对账 `ListIds`（遍历整份索引） |
+| `rpc.agent.searchTimeoutMillis`（`AGENT_SEARCH_TIMEOUT_MS`） | 800 | 站内搜索，超时降级标题匹配 |
+| `rpc.agent.sync.batchSize`（`AGENT_SYNC_BATCH_SIZE`） | 100 | 每批推送文章数，慢设备建议 10~20 |
+
+> 手机实测：embedding 约 15 ms/块、35 篇（144 块）重建约 13 秒。批次设 100 时单批可能超过默认超时，调成 10~20 更稳。
+
 ### 客户端封装
 
-`ArticleAgentClient`（`@Component`）统一管理 gRPC Channel 与 stub，所有方法带 deadline 并捕获异常（`listIds` 是对账类调用，deadline 放宽到 60s）；配置了 `rpc.agent.sharedKey` 时给 stub 挂上 `AgentAuthInterceptor`；`askStream` 返回服务端流式迭代器；`ArticleProtoMapper` 负责 Java `Article` 实体与 proto 消息的双向转换（含状态枚举、时间格式化）。
+`ArticleAgentClient`（`@Component`）统一管理 gRPC Channel 与 stub，所有方法带 deadline 并捕获异常（deadline 全部可配，见上节；`listIds` 走对账类超时）；配置了 `rpc.agent.sharedKey` 时给 stub 挂上 `AgentAuthInterceptor`；`askStream` 返回服务端流式迭代器；`ArticleProtoMapper` 负责 Java `Article` 实体与 proto 消息的双向转换（含状态枚举、时间格式化）。
 
 ### 会话管理（多轮对话）
 

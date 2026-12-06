@@ -92,13 +92,22 @@ public class AgentSyncTask {
             }
 
             // 2. 再处理入库/更新（已发布的文章），按批次上限分批推送
+            // 只把成功的 id 移出队列：一批超时/失败不该让前面已入库的再推一遍
             if (!ingestIds.isEmpty()) {
                 List<Integer> ids = toIntList(ingestIds);
-                if (ingestInBatches(ids)) {
-                    stringRedisTemplateArticle.opsForSet().remove(ingestKey, ingestIds.toArray(new Object[0]));
-                    log.info("agent sync: cleared {} pending ingest id(s)", ids.size());
-                } else {
-                    log.warn("agent sync: ingest partially failed, pending kept for retry");
+                Set<Integer> failed = ingestInBatches(ids);
+                List<String> done = new ArrayList<>();
+                for (Integer id : ids) {
+                    if (!failed.contains(id)) {
+                        done.add(String.valueOf(id));
+                    }
+                }
+                if (!done.isEmpty()) {
+                    stringRedisTemplateArticle.opsForSet().remove(ingestKey, done.toArray(new Object[0]));
+                    log.info("agent sync: cleared {} pending ingest id(s)", done.size());
+                }
+                if (!failed.isEmpty()) {
+                    log.warn("agent sync: {} id(s) failed, kept for retry", failed.size());
                 }
             }
         } catch (Exception e) {
@@ -172,29 +181,41 @@ public class AgentSyncTask {
     }
 
     /**
-     * 按 batchSize 分批构造并推送文章，返回是否全部成功。
+     * 按 batchSize 分批构造并推送文章，返回**失败**的 article id。
+     *
+     * <p>不再返回「整体是否成功」：一批超时不该把同批之前已成功入库的 id 留在队列里重推，
+     * 手机端一次重推就要重新 embedding + 重建 BM25。</p>
      */
-    private boolean ingestInBatches(List<Integer> ids) {
+    private Set<Integer> ingestInBatches(List<Integer> ids) {
         int size = batchSize > 0 ? batchSize : 100;
-        boolean allOk = true;
+        Set<Integer> failed = new HashSet<>();
         int totalBatches = (ids.size() + size - 1) / size;
         for (int i = 0; i < ids.size(); i += size) {
             List<Integer> batch = ids.subList(i, Math.min(i + size, ids.size()));
             List<com.articleTraceBack.rpc.gen.Article> protoArticles = buildProtoArticles(batch);
             if (protoArticles.isEmpty()) {
+                // 整批都构建不出来（已删除 / 已不是已发布）：留在队列里也推不出去，直接视为完成
                 continue;
             }
             BatchIngestReply reply = agentClient.batchIngestArticles(protoArticles);
             if (reply.getOk()) {
                 log.info("agent sync: ingested {} article(s) (batch {}/{})",
                         protoArticles.size(), i / size + 1, totalBatches);
-            } else {
-                log.warn("agent sync: ingest batch {}/{} failed: {}",
-                        i / size + 1, totalBatches, reply.getMessage());
-                allOk = false;
+                continue;
+            }
+            log.warn("agent sync: ingest batch {}/{} failed: {}",
+                    i / size + 1, totalBatches, reply.getMessage());
+            Set<Integer> sent = new HashSet<>();
+            for (com.articleTraceBack.rpc.gen.Article a : protoArticles) {
+                sent.add((int) a.getId());
+            }
+            for (Integer id : batch) {
+                if (sent.contains(id)) {
+                    failed.add(id);
+                }
             }
         }
-        return allOk;
+        return failed;
     }
 
     /**

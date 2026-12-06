@@ -22,11 +22,24 @@ import java.util.concurrent.TimeUnit;
 @Component
 public class ArticleAgentClient {
 
-    private static final long RPC_TIMEOUT_SECONDS = 5L;
-    /** 搜索 deadline：用户点了就要出结果，宁可降级也不让页面等太久 */
-    private static final long SEARCH_TIMEOUT_MILLIS = 800L;
+    /**
+     * 超时全部可配：agent 可能跑在手机这类慢设备上，写死会让运维只能改代码。
+     * 默认值与历史行为保持一致，批量入库单独放宽。
+     */
+    @Value("${rpc.agent.timeoutSeconds:5}")
+    private long timeoutSeconds;
+
+    /** 批量入库：每篇要切块 + embedding + 写索引，慢设备上单批可能到几十秒 */
+    @Value("${rpc.agent.batchIngestTimeoutSeconds:30}")
+    private long batchIngestTimeoutSeconds;
+
     /** 批量对账类调用（listIds）的 deadline：要遍历整份索引，比常规 RPC 慢 */
-    private static final long RECONCILE_TIMEOUT_SECONDS = 60L;
+    @Value("${rpc.agent.reconcileTimeoutSeconds:60}")
+    private long reconcileTimeoutSeconds;
+
+    /** 站内搜索 deadline：用户点了就要出结果，宁可降级也不让页面等太久 */
+    @Value("${rpc.agent.searchTimeoutMillis:800}")
+    private long searchTimeoutMillis;
 
     @Value("${rpc.agent.host:localhost}")
     private String host;
@@ -85,7 +98,7 @@ public class ArticleAgentClient {
         }
         try {
             return blockingStub
-                    .withDeadlineAfter(RPC_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .withDeadlineAfter(batchIngestTimeoutSeconds, TimeUnit.SECONDS)
                     .batchIngestArticles(
                             BatchIngestRequest.newBuilder().addAllArticles(articles).build());
         } catch (Exception e) {
@@ -105,7 +118,7 @@ public class ArticleAgentClient {
         }
         try {
             DeleteReply reply = blockingStub
-                    .withDeadlineAfter(RPC_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .withDeadlineAfter(timeoutSeconds, TimeUnit.SECONDS)
                     .deleteArticles(
                             DeleteRequest.newBuilder().addAllArticleIds(articleIds).build());
             return reply.getOk();
@@ -124,7 +137,7 @@ public class ArticleAgentClient {
         }
         try {
             return blockingStub
-                    .withDeadlineAfter(RPC_TIMEOUT_SECONDS * 6, TimeUnit.SECONDS)
+                    .withDeadlineAfter(timeoutSeconds * 6, TimeUnit.SECONDS)
                     .ask(request);
         } catch (Exception e) {
             log.error("askStream rpc failed", e);
@@ -145,7 +158,7 @@ public class ArticleAgentClient {
                 builder.addAllSessionIds(sessionIds);
             }
             return blockingStub
-                    .withDeadlineAfter(RPC_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .withDeadlineAfter(timeoutSeconds, TimeUnit.SECONDS)
                     .listSessions(builder.build());
         } catch (Exception e) {
             log.error("listSessions rpc failed", e);
@@ -165,7 +178,7 @@ public class ArticleAgentClient {
                 builder.setLimit(limit);
             }
             return blockingStub
-                    .withDeadlineAfter(RPC_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .withDeadlineAfter(timeoutSeconds, TimeUnit.SECONDS)
                     .getSessionMessages(builder.build());
         } catch (Exception e) {
             log.error("getSessionMessages rpc failed: {}", sessionId, e);
@@ -180,7 +193,7 @@ public class ArticleAgentClient {
         }
         try {
             return blockingStub
-                    .withDeadlineAfter(RPC_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .withDeadlineAfter(timeoutSeconds, TimeUnit.SECONDS)
                     .deleteSession(DeleteSessionRequest.newBuilder().setSessionId(sessionId).build());
         } catch (Exception e) {
             log.error("deleteSession rpc failed: {}", sessionId, e);
@@ -201,7 +214,7 @@ public class ArticleAgentClient {
         }
         try {
             SearchReply reply = blockingStub
-                    .withDeadlineAfter(SEARCH_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+                    .withDeadlineAfter(searchTimeoutMillis, TimeUnit.MILLISECONDS)
                     .search(SearchRequest.newBuilder()
                             .setQuery(query)
                             .setCategoryId(categoryId == null ? 0 : categoryId)
@@ -225,7 +238,7 @@ public class ArticleAgentClient {
         }
         try {
             return blockingStub
-                    .withDeadlineAfter(RPC_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .withDeadlineAfter(timeoutSeconds, TimeUnit.SECONDS)
                     .health(HealthRequest.newBuilder().build());
         } catch (Exception e) {
             log.error("health rpc failed", e);
@@ -244,7 +257,7 @@ public class ArticleAgentClient {
         }
         try {
             return blockingStub
-                    .withDeadlineAfter(RECONCILE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                    .withDeadlineAfter(reconcileTimeoutSeconds, TimeUnit.SECONDS)
                     .listIds(ListIdsRequest.newBuilder().build());
         } catch (Exception e) {
             log.error("listIds rpc failed", e);
