@@ -3,6 +3,8 @@ package com.articleTraceBack.rpc;
 import com.articleTraceBack.rpc.gen.*;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
@@ -101,6 +103,16 @@ public class ArticleAgentClient {
                     .withDeadlineAfter(batchIngestTimeoutSeconds, TimeUnit.SECONDS)
                     .batchIngestArticles(
                             BatchIngestRequest.newBuilder().addAllArticles(articles).build());
+        } catch (StatusRuntimeException e) {
+            // 超时与真正报错要分开：超时说明 agent 可能还在算，下一轮重推会由 agent 的版本比对快速确认
+            if (e.getStatus().getCode() == Status.Code.DEADLINE_EXCEEDED) {
+                log.warn("batchIngestArticles timeout after {}s: {} article(s)",
+                        batchIngestTimeoutSeconds, articles.size());
+            } else {
+                log.error("batchIngestArticles rpc failed: {}", e.getStatus(), e);
+            }
+            return BatchIngestReply.newBuilder()
+                    .setOk(false).setMessage(e.getStatus().getCode().name()).build();
         } catch (Exception e) {
             log.error("batchIngestArticles rpc failed", e);
             return BatchIngestReply.newBuilder()

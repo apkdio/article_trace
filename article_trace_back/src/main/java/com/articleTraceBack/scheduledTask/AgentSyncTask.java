@@ -197,14 +197,15 @@ public class AgentSyncTask {
                 // 整批都构建不出来（已删除 / 已不是已发布）：留在队列里也推不出去，直接视为完成
                 continue;
             }
+            long start = System.currentTimeMillis();
             BatchIngestReply reply = agentClient.batchIngestArticles(protoArticles);
             if (reply.getOk()) {
                 log.info("agent sync: ingested {} article(s) (batch {}/{})",
                         protoArticles.size(), i / size + 1, totalBatches);
                 continue;
             }
-            log.warn("agent sync: ingest batch {}/{} failed: {}",
-                    i / size + 1, totalBatches, reply.getMessage());
+            log.warn("agent sync: ingest batch {}/{} failed after {}ms: {}",
+                    i / size + 1, totalBatches, System.currentTimeMillis() - start, reply.getMessage());
             Set<Integer> sent = new HashSet<>();
             for (com.articleTraceBack.rpc.gen.Article a : protoArticles) {
                 sent.add((int) a.getId());

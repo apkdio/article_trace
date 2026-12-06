@@ -417,6 +417,9 @@ agent 可能跑在手机这类慢设备上，超时与批次全部走配置，�
 
 > 手机实测：embedding 约 15 ms/块、35 篇（144 块）重建约 13 秒。批次设 100 时单批可能超过默认超时，调成 10~20 更稳。
 
+超时与真正报错在日志里分开记录（`batchIngestArticles timeout after 30s: N article(s)` / `ingest batch 1/1 failed after 30012ms: ...`），
+便于快速判断是「agent 还在算」还是「agent 报错」。超时后 id 留在队列，下一轮重推时由 agent 侧按文章版本（`update_time` + 分类 + 内容哈希）判定已入库并直接返回成功，重试因此收敛。
+
 ### 客户端封装
 
 `ArticleAgentClient`（`@Component`）统一管理 gRPC Channel 与 stub，所有方法带 deadline 并捕获异常（deadline 全部可配，见上节；`listIds` 走对账类超时）；配置了 `rpc.agent.sharedKey` 时给 stub 挂上 `AgentAuthInterceptor`；`askStream` 返回服务端流式迭代器；`ArticleProtoMapper` 负责 Java `Article` 实体与 proto 消息的双向转换（含状态枚举、时间格式化）。
