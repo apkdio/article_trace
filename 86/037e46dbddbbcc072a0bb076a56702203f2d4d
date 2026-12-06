@@ -1,0 +1,37 @@
+article_trace_back/src/main/java/com/articleTraceBack/scheduledTask/AgentSyncTask.java
+  s_ab74ea15e793d1::t_c698f03271db28 47-52
+  s_ab74ea15e793d1::t_a0ad5f483b2850 82-86,88-96
+  s_ab74ea15e793d1::t_6f044dd4bc95cc 149-152,154-162
+article_trace_back/src/test/java/com/articleTraceBack/AgentRecallTest.java
+  s_ab74ea15e793d1::t_477f7f045cf060 11,14
+  s_ab74ea15e793d1::t_540ce271f168c9 63-71
+.env.example
+  s_ab74ea15e793d1::t_74e067f39b517e 116-117
+article_trace_back/src/main/resources/application_templete.yml
+  s_ab74ea15e793d1::t_7410d6b0d63bc1 16-22
+article_trace_back/src/main/java/com/articleTraceBack/Service/Support/AgentRecall.java
+  s_ab74ea15e793d1::t_cf2b7812c3be19 9
+  s_ab74ea15e793d1::t_0ad5ee265f7640 26-27,31,38,43,46-57
+article_trace_back/README.md
+  s_ab74ea15e793d1::t_a87f055e68f037 423-427
+docker/backend/application-container.yml
+  s_ab74ea15e793d1::t_0f85e3810afab1 20-24
+docker-compose.yml
+  s_ab74ea15e793d1::t_967d3978f793c5 250-251
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "86037e46dbddbbcc072a0bb076a56702203f2d4d",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
