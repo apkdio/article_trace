@@ -54,8 +54,12 @@ file_log_template = logging.Formatter(
     "%(asctime)s - %(name)s - [%(levelname)s] - %(filename)s:%(lineno)d -  %(message)s"
 )
 
-console_log_template = _ColorFormatter(
-    "%(asctime)s - %(name)s - %(levelname)s  -  %(message)s"
+# 只有真正的终端才上色：supervisor 把 stdout 重定向到文件时，颜色码会变成字面量 "[0m"
+_USE_COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+console_log_template = (
+    _ColorFormatter("%(asctime)s - %(name)s - %(levelname)s  -  %(message)s")
+    if _USE_COLOR
+    else logging.Formatter("%(asctime)s - %(name)s - %(levelname)s  -  %(message)s")
 )
 
 
