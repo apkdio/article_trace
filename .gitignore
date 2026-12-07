@@ -41,3 +41,6 @@ Thumbs.db
 .env
 .env.local
 .env.*.local
+
+# 运维文档（本地维护，只放本机与服务器 A，不入库）
+deployment_docs/
