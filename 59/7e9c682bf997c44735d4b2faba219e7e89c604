@@ -1,0 +1,19 @@
+article_trace_agent/tools/log_tool.py
+  s_f674c89650c49b::t_e7073fdcac595f 57-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "597e9c682bf997c44735d4b2faba219e7e89c604",
+  "prompts": {},
+  "sessions": {
+    "s_f674c89650c49b": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_8f9zqjg97k78",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
