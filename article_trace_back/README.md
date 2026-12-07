@@ -379,7 +379,7 @@ flowchart LR
 
 调度与并发：
 
-- **调度线程池** `SCHEDULING_POOL_SIZE`（默认 3）：Spring 默认只有 1 个 `@Scheduled` 线程，一次 agent 同步若跑几十秒，会连带把浏览量回写、邮件重试、词库刷新一起堵住。池放大后 `AgentSyncTask` 自己用 in-flight 标记拦同任务并发（上一轮没跑完就跳过本次）。
+- **调度线程池** `SCHEDULING_POOL_SIZE`（默认 3）：Spring 默认只有 1 个 `@Scheduled` 线程，一次 agent 同步若跑几十秒，会连带把浏览量回写、邮件重试、词库刷新一起堵住。池放大后不同任务可以并行；同一个任务 Spring 是「跑完才排下一次」，不会重叠，`AgentSyncTask` 里的 CAS 标记只是换调度器时的防御。
 - **搜索并发闸门**：`AgentRecall` 最多同时 4 个召回，满了直接降级标题匹配，避免请求在 Tomcat 线程里排队等手机。
 
 ### 客户端封装

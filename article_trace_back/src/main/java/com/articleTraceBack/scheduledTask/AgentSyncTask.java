@@ -79,7 +79,8 @@ public class AgentSyncTask {
         if (!agentEnabled || !enabled) {
             return;
         }
-        // 调度池已不是单线程：同一任务必须自己拦并发，否则上一轮没跑完下一轮又进来
+        // 防御性拦截：Spring 默认在本次执行完才排下一次，正常不会重叠；
+        // 改用 fixedRate 或自定义调度器时，这里的 CAS 能保证同一任务不被并发执行
         if (!syncRunning.compareAndSet(false, true)) {
             log.warn("agent sync: previous run still in progress, skip this tick");
             return;
@@ -93,43 +94,43 @@ public class AgentSyncTask {
         }
     }
 
-    private void doSyncPendingUpdates() throws Exception {
+    private void doSyncPendingUpdates() {
             Set<String> ingestIds = stringRedisTemplateArticle.opsForSet().members(ingestKey);
             Set<String> deleteIds = stringRedisTemplateArticle.opsForSet().members(deleteKey);
-            if (ingestIds.isEmpty() && deleteIds.isEmpty()) {
-                return;
-            }
+        if (deleteIds != null && ingestIds != null && ingestIds.isEmpty() && deleteIds.isEmpty()) {
+            return;
+        }
 
-            // 1. 先处理删除（下架/删除的文章）
-            if (!deleteIds.isEmpty()) {
-                List<Long> ids = toLongList(deleteIds);
-                if (agentClient.deleteArticles(ids)) {
-                    stringRedisTemplateArticle.opsForSet().remove(deleteKey, deleteIds.toArray(new Object[0]));
-                    log.info("agent sync: deleted {} article(s) from knowledge base", ids.size());
-                } else {
-                    log.warn("agent sync: delete failed, {} id(s) kept for retry", ids.size());
-                }
+        // 1. 先处理删除（下架/删除的文章）
+        if (deleteIds != null && !deleteIds.isEmpty()) {
+            List<Long> ids = toLongList(deleteIds);
+            if (agentClient.deleteArticles(ids)) {
+                stringRedisTemplateArticle.opsForSet().remove(deleteKey, deleteIds.toArray(new Object[0]));
+                log.info("agent sync: deleted {} article(s) from knowledge base", ids.size());
+            } else {
+                log.warn("agent sync: delete failed, {} id(s) kept for retry", ids.size());
             }
+        }
 
-            // 2. 再处理入库/更新（已发布的文章），按批次上限分批推送
+        // 2. 再处理入库/更新（已发布的文章），按批次上限分批推送
             // 只把成功的 id 移出队列：一批超时/失败不该让前面已入库的再推一遍
-            if (!ingestIds.isEmpty()) {
-                List<Integer> ids = toIntList(ingestIds);
-                Set<Integer> failed = ingestInBatches(ids);
-                List<String> done = new ArrayList<>();
-                for (Integer id : ids) {
-                    if (!failed.contains(id)) {
-                        done.add(String.valueOf(id));
-                    }
-                }
-                if (!done.isEmpty()) {
-                    stringRedisTemplateArticle.opsForSet().remove(ingestKey, done.toArray(new Object[0]));
-                    log.info("agent sync: cleared {} pending ingest id(s)", done.size());
-                }
-                if (!failed.isEmpty()) {
-                    log.warn("agent sync: {} id(s) failed, kept for retry", failed.size());
+        if (ingestIds != null && !ingestIds.isEmpty()) {
+            List<Integer> ids = toIntList(ingestIds);
+            Set<Integer> failed = ingestInBatches(ids);
+            List<String> done = new ArrayList<>();
+            for (Integer id : ids) {
+                if (!failed.contains(id)) {
+                    done.add(String.valueOf(id));
                 }
             }
+            if (!done.isEmpty()) {
+                stringRedisTemplateArticle.opsForSet().remove(ingestKey, done.toArray(new Object[0]));
+                log.info("agent sync: cleared {} pending ingest id(s)", done.size());
+            }
+            if (!failed.isEmpty()) {
+                log.warn("agent sync: {} id(s) failed, kept for retry", failed.size());
+            }
+        }
     }
 
     /**
@@ -228,7 +229,7 @@ public class AgentSyncTask {
             BatchIngestReply reply = agentClient.batchIngestArticles(protoArticles);
             if (reply.getOk()) {
                 // 带上 agent 回执：幂等跳过时这里会是 skipped=N，运维据此确认重推已收敛
-                String detail = reply.getMessage() == null ? "" : reply.getMessage().trim();
+                String detail = reply.getMessage().trim();
                 log.info("agent sync: ingested {} article(s) (batch {}/{}){}",
                         protoArticles.size(), i / size + 1, totalBatches,
                         detail.isEmpty() ? "" : ", " + detail);
@@ -257,7 +258,7 @@ public class AgentSyncTask {
         if (ids.isEmpty()) {
             return result;
         }
-        List<Article> articles = articleMapper.selectBatchIds(ids);
+        List<Article> articles = articleMapper.selectByIds(ids);
         for (Article a : articles) {
             if (a.getState() == null || a.getState() != 1) {
                 continue;
