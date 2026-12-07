@@ -83,7 +83,7 @@ public class AgentSyncRetryTest {
         given(redis.opsForSet()).willReturn(ops);
         given(ops.members("agent:ingest:pending")).willReturn(new LinkedHashSet<>(List.of("1", "2", "3")));
         given(ops.members("agent:delete:pending")).willReturn(Set.of());
-        given(articleMapper.selectBatchIds(anyList())).willAnswer(inv -> {
+        given(articleMapper.selectByIds(anyList())).willAnswer(inv -> {
             List<Integer> ids = inv.getArgument(0);
             List<Article> rows = new ArrayList<>();
             for (Integer id : ids) {
