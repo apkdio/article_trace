@@ -1,0 +1,19 @@
+.gitignore
+  s_f674c89650c49b::t_c321f3069df003 44-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "df643f82748f2e7e31246cebb713cad801328bf4",
+  "prompts": {},
+  "sessions": {
+    "s_f674c89650c49b": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_8f9zqjg97k78",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
