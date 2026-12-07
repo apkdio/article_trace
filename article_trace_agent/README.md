@@ -10,41 +10,49 @@
 
 ## 定位与隔离原则
 
-| 角色 | 谁 | 职责 |
-|------|-----|------|
-| 主项目 | `article_trace`（Java, SpringBoot） | 文章增删改查、用户、审核、前端展示 |
-| 本服务 | `article_trace_agent`（Python） | 文章检索（双路召回）+ LLM 生成答案 |
-| 通信 | gRPC（protobuf 契约） | Java ↔ Python 之间唯一的耦合点 |
+| 角色  | 谁                                 | 职责                     |
+| --- | --------------------------------- | ---------------------- |
+| 主项目 | `article_trace`（Java, SpringBoot） | 文章增删改查、用户、审核、前端展示      |
+| 本服务 | `article_trace_agent`（Python）     | 文章检索（双路召回）+ LLM 生成答案   |
+| 通信  | gRPC（protobuf 契约）                 | Java ↔ Python 之间唯一的耦合点 |
 
 - **代码层面无关联**：两边只复制同一份 `proto/article_agent.proto`，各自生成 stub，互不 import。
 - **数据只在 Java 侧**：文章正文在 RustFS、元数据在 MySQL；本服务不连数据库，只接收 Java 推送来的内容。
 
-```
-┌─────────────────────────┐         gRPC(protobuf)          ┌──────────────────────────┐
-│   article_trace (Java)   │  ◄──────────────────────────►  │  article_agent (Python)  │
-│  SpringBoot 主应用        │     仅通过 proto 契约通信         │  独立进程 / 独立服务        │
-│  ├ 文章发布/更新/删除       │  Ingest / Delete / Ask / Sync  │  ├ gRPC server            │
-│  └ RPC Client (stub)     │ ─────────────────────────────► │  ├ 双路召回(dense+sparse)  │
-│     读 RustFS 正文 → 推送  │ ◄───────────────────────────── │  ├ RRF 融合               │
-│     用户提问 → 取答案      │                               │  └ LLM 生成答案           │
-└─────────────────────────┘                               └──────────────────────────┘
+```mermaid
+flowchart LR
+    subgraph J["article_trace · Java / SpringBoot"]
+        direction TB
+        J1["文章发布 / 更新 / 删除"]
+        J2["RPC Client（protobuf stub）<br/>读 RustFS 正文 → 推送<br/>用户提问 → 取答案"]
+        J1 --> J2
+    end
+
+    subgraph P["article_agent · Python（独立进程 / 独立服务）"]
+        direction TB
+        P1["gRPC server"]
+        P2["双路召回（dense + sparse）"]
+        P3["RRF 融合"]
+        P4["LLM 生成答案（Ask）"]
+        P1 --> P2 --> P3 --> P4
+    end
+
+    J2 <-->|"gRPC（protobuf）"| P1
 ```
 
 ---
 
 ## 技术栈
 
-| 层 | 技术 |
-|----|------|
-| RPC | gRPC + Protobuf（`grpcio` / `grpcio-tools`） |
-| 稠密检索 | ChromaDB（向量库）+ bge-m3 embedding |
-| 稀疏检索 | BM25（`rank-bm25`，中文字符级分词） |
-| 融合 | RRF（倒数排名融合） |
-| 生成模型 | qwen2.5（本地 Ollama，OpenAI 兼容端点） |
-| 框架支撑 | langchain（Chroma / OpenAI 兼容封装） |
+| 层    | 技术                                         |
+| ---- | ------------------------------------------ |
+| RPC  | gRPC + Protobuf（`grpcio` / `grpcio-tools`） |
+| 稠密检索 | ChromaDB（向量库）+ bge-m3 embedding            |
+| 稀疏检索 | BM25（`rank-bm25`，中文字符级分词）                  |
+| 融合   | RRF（倒数排名融合）                                |
+| 生成模型 | qwen2.5（本地 Ollama，OpenAI 兼容端点）             |
+| 框架支撑 | langchain（Chroma / OpenAI 兼容封装）            |
 
-双路召回 + 基础问答内核抽取自 [clean_robot_agent](../../clean_robot_agent/)，剔除了其中的
-意图分类、SOP、售后网点等业务逻辑，只保留「稠密 + 稀疏 → RRF 融合 → LLM 生成」这条主链。
 
 ---
 
@@ -67,7 +75,7 @@ article_trace_agent/
 │   └── path_tool.py / config_tool.py / log_tool.py / prompts_tool.py  # 支撑
 ├── server/                    # gRPC 服务
 │   ├── server.py              # 服务入口（python -m server.server）
-│   └── service_impl.py        # 10 个 RPC 方法实现（Search 待实现）
+│   └── service_impl.py        # 11 个 RPC 方法实现
 ├── config/                    # agent / rag / chroma / prompts 配置（YAML，默认本地 Ollama）
 ├── prompts/                   # 系统提示词
 ├── generated/                 # grpc 生成的 *_pb2.py（生成产物，gitignore）
@@ -103,7 +111,6 @@ article_trace_agent/
 - `Article` 消息携带 `category_name / author / cover_url` 等 Java 侧联查好的字段，本服务不回查数据库。
 - `MatchedArticle` 只回**摘要片段**，正文由 Java 按 id 从 RustFS 自取，避免大文本来回传。
 - 站内搜索只召回不生成：单路检索失败退化为另一路（稠密挂了走 BM25，反之亦然）；索引为空或两路都失败回 `ok=False`，由 Java 侧降级为标题匹配。embedding 端点与模型可经 `EMBED_BASE_URL` / `LLM_EMBED_MODEL` 覆盖。
-- 命名空间版本化 `article.agent.v1`，将来不兼容变更走 `v2`。
 
 ---
 
@@ -207,24 +214,3 @@ sequenceDiagram
     P-->>J: stream AskStreamChunk（命中文章 → 答案增量）
     J-->>J: 返回前端
 ```
-
----
-
-## 开发进度
-
-- [x] 接口契约 `proto/article_agent.proto`（含两端代码生成说明）
-- [x] 双路召回内核抽取（BM25 / RRF / LLM 工厂 / 会话上下文 / HTML 清洗）
-- [x] 文章级向量库：入库 / 删除 / 分块（按 `article.id` 幂等）
-- [x] 双路召回编排 `hybrid_retriever`
-- [x] 问答编排：检索 → 分组 → LLM 生成
-- [x] gRPC server：实现 11 个 RPC 方法
-- [x] 站内搜索 Search RPC（双路召回 + RRF；索引为空 / 单路失败降级）
-- [x] 配置与系统提示词（agent / rag / chroma / prompts）
-- [x] `requirements.txt` + venv 创建 + stub 生成
-- [x] Java 侧 client + Redis 攒批定时同步（AgentSyncTask：增量 + 全量对账）
-- [x] 批量入库优化（一次删旧、一次写新、一次 embedding，`ok` 语义对齐失败重试）
-- [x] 入库按版本跳过（`update_time` + 分类 + 正文哈希一致即确认，超时重推不重复 embedding）
-- [x] 多会话管理（ListSessions / GetSessionMessages / DeleteSession + Ask 回传 session_id）
-- [x] 输出信任边界（参考资料定界 / 引用来源校验 / LLM 失败不落库 / retrieval_only 不回正文）
-- [x] ListIds 对账接口 + 共享密钥鉴权（`x-agent-key`）+ 可配监听地址
-- [x] LLM 可用性门禁（配置 + `/models` 探活；不可用时问答/会话回未启用且不建会话）

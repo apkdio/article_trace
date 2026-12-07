@@ -136,93 +136,67 @@ article_trace_back/
         └── templates/email/                 # 邮件模板（email-code、avatar-rejected、profile-rejected，各含 .html + .txt 两份）
 ```
 
-> **包结构约定**：`Service/` 下平铺的是「`XxxService` 接口 + `XxxServiceImpl` 实现」；`Service/Support/` 放**层内支撑**——被 Service 用来做判断、但本身不是一次业务动作的规则 / 策略类（现有 `ProfileGuard`、`ArticleSensitivityGuard`）。
->
-> 判断顺序：**无注入依赖的纯函数** → `Utils/`（如 `TextNormalizer`）；**基础设施或配置 Bean** → `config/`（如 `SensitiveWordHolder`、`SiteFeatureProperties`）；**外部系统客户端** → `rpc/`（如 `ArticleAgentClient`）；**一次完整业务动作**（有事务/生命周期、被 Controller 当作用例调）→ `Service/`；剩下的规则类才进 `Support/`。
->
-> 准入条件：无状态（或只持有注入的配置）· 不直接访问外部系统 · 被 Service 调用做判定 · 名字能落到 `XxxGuard` / `XxxRules` / `XxxPolicy` 这类。反例：站点门禁那几处 `if (!siteFeatures.isXxxEnabled())` 属于**入口拦截**（该收进拦截器，走 `TokenCheck` 那条路），不是丢进 `Support`。
->
-> **但也不必一写好就抽**：只被一个 Service 用一次、又不打算单独测的规则，留在 impl 里就是在**就近可读**，不是坏味道。抽取信号是**同一判定出现第二处**、或**想脱离依赖链单独测**它——提前抽只是赌它会复用。
 
 ## 项目细节实现
 
 ### 1. 鉴权与权限控制
 
-**流程**：登录成功 → 后端签发 JWT（载荷含 `id` / `username` / `type`）→ 存入 Redis → 以 **HttpOnly Cookie**（`article_trace_token`）下发。后续请求由浏览器自动携带该 Cookie，`TokenCheck` 拦截器从 Cookie 读取并校验。
-
-> **为什么不用 `Authorization` 头**：`localStorage` 对同源 JS 完全可读，一旦出现 XSS（哪怕只是某个第三方脚本被投毒）Token 立刻失窃；HttpOnly Cookie 拿不到 `document.cookie`，脚本偷不走。因此拦截器**只认 Cookie**，不兼容头传方式。
->
-> **代价是 CSRF**：Cookie 由浏览器自动携带，攻击者站点发起的请求也会带上。用 `SameSite=Lax` 挡住——它规定跨站请求不带 Cookie（顶层导航的 GET 除外），而本项目写操作全是 POST/PATCH/DELETE，所以这一条就够，无需再维护 CSRF token。唯一的 GET 写操作是登出，已随之改为 POST。
-
-- **JWT 有效期**：勾选「记住我」为 72 小时（`longTime`），否则 24 小时（`shortTime`）。Cookie 的 `Max-Age` 与之一致，避免出现「Cookie 还在、Redis 已不认」。
-- **Cookie 安全开关**：`JWT.cookieSecure`（容器侧由 `JWT_COOKIE_SECURE` 透传）。本地 http 调试必须为 `false`，置 `true` 浏览器不会保存 Cookie、登录会一直失败；站点上 HTTPS 后改 `true`。
-- **双重校验**：拦截器解析 JWT 后，再与 Redis 中存储的 Token 比对，实现单点登录（一处登录、他处失效）。JWT 带随机 `jti`——同一秒内两次登录的 claims 与 `exp` 完全相同，没有它就会签出同一个字符串，旧令牌顶不掉、Redis 比对也分不清。
+**流程**：登录成功 → 后端签发 JWT、→ 存入 Redis → 以 **HttpOnly Cookie**（`article_trace_token`）下发。后续请求由浏览器自动携带该 Cookie，`TokenCheck` 拦截器从 Cookie 读取并校验。
+- **JWT 有效期**：勾选「记住我」为 72 小时（`longTime`），否则 24 小时（`shortTime`）。
+- **Cookie 安全开关**：`JWT.cookieSecure`（容器侧由 `JWT_COOKIE_SECURE` 透传）。
+- **双重校验**：拦截器解析 JWT 后，再与 Redis 中存储的 Token 比对，实现单点登录。
 - **校验失败分三种**：无令牌 / 解析失败 → `NotLoggedInException`（401 + `expired:false`）；JWT 到期，或 Redis 里的令牌被清掉/顶掉 → `SessionExpiredException`（401 + `expired:true`）；身份有效但角色不允许 → `ForbiddenException`（403）。前端只对 401 清会话登出，403 只提示。
 - **ThreadLocal**：校验通过后，用户信息写入 `ThreadLocalUtil`，业务层无侵入读取；请求结束在 `afterCompletion` 中清理。
 - **权限分级**（`spring.tokenCheck.notAllowUrl`）：
 
-| 角色 | 禁止访问 |
-|---|---|
+| 角色         | 禁止访问            |
+| ---------- | --------------- |
 | 作者（writer） | 账号管理、文章审核、删除他人等 |
-| 读者（reader） | 分类管理、文章管理全部接口 |
+| 读者（reader） | 分类管理、文章管理全部接口   |
 
 拦截器对 `/reader/**` 默认放行（浏览文章无需登录），仅 `addComment` / `deleteComment` 要求登录。
 
-> **站长专属接口按 URL 前缀统一拦截**：形如 `/xxx/manage/**` 的路径加进 `notAllowUrl` 即可，
-> 不必逐个方法写权限判断。新增站长接口时优先按这个约定命名。
-> 规则按 **Ant 通配符**匹配（`AntPathMatcher`）——拦子路径必须写 `/xxx/**`，字面量只能拦到精确路径
-> （写 `/review` 拦不住 `/review/summary`）。两组规则的查表范围：**作者只查 writer 表，读者查「writer ∪ reader」并集**
-> （读者权限 ⊂ 作者权限），所以**加进 `reader` 两组都会命中，加进 `writer` 只拦作者不拦读者**。
->
-> ⚠️ 前端 `article_trace_front/src/router/index.js` 的 `meta.roles` 是**同一份权限的另一面**（入口显隐与跳转）：
-> 改这里的 `notAllowUrl` 要同步前端 `meta.roles` 与 `TokenCheckTest` 矩阵，三处口径一致；
-> `TokenCheck.blocked` 的 javadoc 与前端守卫的注释互留了指针。
-
 ### 2. 用户模块（UserController / UserServiceImpl）
 
-- **注册**：读者自助注册，邮箱验证码校验（见「验证码」相关小节）；密码 BCrypt 加密。注册一律为读者，成为作者走「申请-审批」。注册时无需填昵称，后端会自动生成一个默认昵称（`文迹探索者` + 6 位随机串）。
-- **邮箱口径**：落库、查重、按邮箱取用户、验证码的 Redis 键统一走 `Utils/EmailNormalizer`（trim + 小写）。注册、改资料、默认站长初始化都不例外——只归一化一处会出现「查重说没占用、唯一索引说占用」。登录不经过邮箱（只认 `username`），不受影响。
+- **注册**：读者注册，邮箱验证码校验，密码采用 BCrypt 加密。注册一律为读者，成为作者走「申请-审批」。注册时后端会自动生成一个默认昵称。
+- **邮箱口径**：落库、查重、按邮箱取用户、验证码的 Redis 键统一走 `Utils/EmailNormalizer`（trim + 小写）预处理。
 - **登录**：校验密码 → 签发 Token → 写 Redis → 下发 HttpOnly Cookie → 记录最后登录时间。
-- **账号 / 密码口径**：用户名 `\S{1,15}`、密码 `\S{1,72}`——**都不允许空白**，用户名上限 15。注册请求体（`RegisterUserPojo`）与改密 / 找回密码的 Pojo 都带同样的 `@Pattern`，前端注册、改密、找回同口径提示。**登录只校验非空、不拦空格**：历史账号可能有带空格的密码，拦在登录等于把人锁死；库里的 `username varchar(20)` 只是列上限，业务上限按 15。
-- **取当前用户**：Controller 统一走 `Utils/CurrentUser`——受保护接口用 `require()`（取不到抛 `NotLoggedInException` → 401），`/reader/**` 这类可选登录的公开接口用 `optional()`（null = 匿名）。不要再直接碰 `ThreadLocalUtil`；异步链路（SSE 回调线程）没有 ThreadLocal，用户信息按参数传进去。
+- **账号 / 密码口径**：用户名 、密码 ——**都不允许空白**，用户名上限 15，密码上限72。
 - **登出**：`POST /user/logout`，删掉 Redis 中的 Token **并**下发过期 Cookie 让浏览器丢弃它——只删 Redis 的话 Cookie 还在，浏览器下次仍会带着它发请求。
 - **忘记密码**：凭注册邮箱 + 邮箱验证码设置新密码；改密后旧登录态立即失效。
-- **修改信息/头像**：头像经 `MultipartFile` 上传至 RustFS 的 **avatar 桶**并生成一条待审记录，**此时 `user_pic` 一动不动**（用户仍看到旧头像）。站长审批通过后，对象被复制到 pic 桶并写入 `user_pic`，旧头像随即删除；拒绝则丢掉待审对象。**站长改自己的头像免审核**——他是唯一能审的人，审自己没意义；直通路径（`AvatarApplyService.submitDirect`）与审核通过**共用 `promote()`**，搬运/换指向/清旧对象与待审对象一步都不省。
+- **修改信息/头像**：头像经 `MultipartFile` 上传至 RustFS 的 **avatar 桶**并生成一条待审记录，**此时 `user_pic`字段不改变**（用户仍看到旧头像）。站长审批通过后，对象被复制到 pic 桶并写入 `user_pic`，旧头像随即删除；拒绝则丢掉待审对象。**站长改自己的头像免审核**。
 - **昵称 / 个签审核**：内容类命中转待审，提交时 `profile_apply.base_value` 记下旧值；通过时只在该字段仍等于锚点时才写回，用户已自己改过就跳过且不起锁定期。历史行没有 `base_value` 时以审核时读到的当前值为锚，仍能挡住读与写之间的并发修改。
 - **账号管理（站长）**：分页查看所有账号、变更用户身份（需站长密码）、删除账号（保护默认账号与自身）；删除时会**级联清理该用户的作者申请记录与头像审核记录**（后者由 `avatar_apply` 的外键 `ON DELETE CASCADE` 自动完成），避免留下没有对应用户的悬挂数据。
 
 ### 3. 文章模块（ArticleController / ArticleServiceImpl）
 
-- **列表排序**：文章管理的「发布时间」列可点表头在升 / 降序间切换；排序参数 `timeOrder`（1 升序 / -1 降序）由前端随筛选、翻页一起带上，只有「重置」或刷新页面才清。默认顺序不变（作者列表按「最后改动」倒序；站长列表在筛待审时命中违禁词的排前面）；显式按发布时间排序时覆盖默认顺序，公开首页的排序逻辑不动。
-- **新增/更新**：标题 + 内容先做敏感词校验 → 内容以 JSON 形式上传 RustFS 内容桶（文件名 `时间戳-用户ID-随机后缀.json`，后缀用来防同毫秒两次保存撞名）→ 数据库仅存文件名，读取时实时从 RustFS 拉取。
+- **列表排序**：文章管理的发布时间列可点表头在升 / 降序间切换；排序参数 `timeOrder`（1 升序 / -1 降序）由前端随筛选、翻页一起带上，只有「重置」或刷新页面才清。默认顺序不变（作者列表按「最后改动」倒序；站长列表在筛待审时命中违禁词的排前面）；显式按发布时间排序时覆盖默认顺序，公开首页的排序逻辑不动。
+- **新增/更新**：标题 + 内容先做敏感词校验 → 内容以 JSON 形式上传 RustFS 内容桶→ 数据库仅存文件名，读取时实时从 RustFS 拉取。
 - **并发编辑走条件更新（version）**：保存与审核的 CAS 都是 `WHERE id=? AND version=<入口快照的版本>`，写入时 `version = version + 1`（浏览量不参与）。两人同时编辑、待审期间作者改稿、状态 `2→3→2` 这类 ABA，后到的一方都会落空：保存回「这篇文章刚被改过，请刷新页面后重新提交」并回收自己刚上传的对象，审核回「文章可能刚被修改，请刷新后重试」。版本由 `ArticleSnapshot` 从请求入口带入（`findArticleMetaById` 是轻量读，不拉正文），service 内不再查库。
-  - **新增不接受客户端传入的 `id`**（强制 `setId(null)`），避免借 `insertOrUpdate` 覆盖他人文章。
-  - **标题在同一作者内唯一**（`uk_user_title`）：应用层按 `(create_user, title)` 查重，并发冲突由唯一索引兜底并转成友好提示；不同作者可以同名。
-  - **标题 1-30 字符，允许中间空格、首尾不能是空格**（`^\S(.*\S)?$` + `@Size`）；`@NotBlank` 顺带堵住「纯空格也能过」。分类名与昵称同此规则，且长度都与数据库列宽对齐（分类名 ≤ 20、分类别名 ≤ 30、昵称 2-20）。
-  - **目标状态由服务端决定**：请求体里的 `state` 只当作「草稿 / 提交」的意图（`Service/Support/ArticlePublishPolicy.resolveTargetState`），作者只能落到草稿(0) 或送审(2)，只有站长才能直接发布(1)。取值不在 `{0,1,2,3}` 内报「非合理值！」。
-  - **命中违禁词时目标状态被强制改成待审(2)**，站长也一样。**草稿例外**：草稿不进敏感词监测（不判、不打标，写入时会把 `sensitive_hit` 清掉），只有送审 / 发布才判定——草稿是还没打算交出去的私有产物，扫了也不进审核队列。判定规则收在 `Service/Support/ArticleSensitivityGuard`（`shouldCheckSensitive` / `applySensitiveVerdict` / `applyMark`，都与 HTTP 无关），用例见 `ArticleSensitivityGuardTest`。
-  - **目标状态与当前一致时跳过状态机**（例如已在待审的稿子再保存）：这不是状态流转，否则会误报「当前文章状态不允许该操作！」。状态机本身的语义不变（见 `ArticleService.canTransfer`）。
-- **版本探针（冲突提前提示）**：`GET /article/version/{id}`（作者本人或站长）与 `POST /article/versions`（站长，批量 ≤50）只回 `version / state / updateTime`，供编辑抽屉与审核列表轮询；前端 15s 一次、页面隐藏时暂停，发现版本变化就禁用保存/审核并提示刷新，避免「作者改完才发现审完了」或「站长审完才发现稿被改过」。真正的并发仍由提交时的 `version` CAS 兜底。
+- **标题在同一作者内唯一**（`uk_user_title`）：应用层按 `(create_user, title)` 查重，并发冲突由唯一索引兜底并转成友好提示；不同作者可以同名。
+- **标题 1-30 字符，允许中间空格、首尾不能是空格**
+- **目标状态由服务端决定**：请求体里的 `state` 只当作「草稿 / 提交」的意图（`Service/Support/ArticlePublishPolicy.resolveTargetState`），作者只能落到草稿(0) 或送审(2)，只有站长才能直接发布(1)。取值不在 `{0,1,2,3}` 内报「非合理值！」。
+- **命中违禁词时目标状态被强制改成待审,草稿例外**：草稿不进敏感词监测，只有送审 / 发布才判定。
+- **目标状态与当前一致时跳过状态机**（例如已在待审的稿子再保存）：这不是状态流转，否则会误报「当前文章状态不允许该操作！」。
+- **版本探针（冲突提前提示）**：`GET /article/version/{id}`与 `POST /article/versions`只回 `version / state / updateTime`，供编辑抽屉与审核列表轮询；前端 15s 一次、页面隐藏时暂停，发现版本变化就禁用保存/审核并提示刷新，避免「作者改完才发现审完了」或「站长审完才发现稿被改过」。真正的并发仍由提交时的 `version` CAS 兜底。
   - **多审核**：两个站长同时开着列表时，先点的成功；后点的在轮询里会看到该行变成「已被处理」，若在同一窗口期内点下去，`updateState` 的 CAS 落空后按**最新状态**归因：状态没变（版本变了）→「文章内容刚被修改」；作者把已发布文章改稿重投（1→2）→「作者已重新提交稿件」；作者撤回为草稿 →「作者已把文章撤回为草稿」；其余状态变化才是「这篇文章已被其他站长处理」。
-- **审核占用（防两人同时审）**：`POST /article/review-lock/{id}` 在站长进入预览/点审核时占用该篇（Redis `article:review-lock:{id}`，TTL 10 分钟，同一人重复进入续期），`DELETE /article/review-lock/{id}` 在离开或审核成功时释放；占用期间其他人会收到「当前文章审核工作已有其他审核介入」。放弃审核或进程退出靠 TTL 自然过期；Redis 故障时 fail-open（放行），真正的并发仍由 `version` CAS 兜底。
+- **审核占用（防两人同时审）**：`POST /article/review-lock/{id}` 在站长进入预览/点审核时占用该篇，`DELETE /article/review-lock/{id}` 在离开或审核成功时释放；占用期间其他人会收到「当前文章审核工作已有其他审核介入」。放弃审核或进程退出靠 TTL 自然过期；Redis 故障时 fail-open（放行），真正的并发仍由 `version` CAS 兜底。
 - **封面**：**随文章一次性 multipart 提交**（`POST /article/add`、`PATCH /article/update/{id}` 接收 `article` JSON + 可选 `cover` 文件），不再有独立的封面上传端点。
-  - 带文件 → 上传新图，**对象名由服务端生成**（与正文同一口径：`时间戳-用户id-随机后缀`，不用 `username`——它允许含 `/`，会被对象存储当成目录分隔符）；写库成功后旧封面才被删除。
+  - 带文件 → 上传新图，**对象名由服务端生成**，写库成功后旧封面才被删除。
   - 不带文件且 `coverImg` 为空串 → 删除封面（写库成功后删对象）。
   - 不带文件且 `coverImg` 为 null 或其它值 → **回退为库中原值**，客户端无法指定任意 key。
   - 写库失败时回收本次上传的新文件，DB 与对象存储始终保持一致。
-  - 这样用户中途放弃发布**不会在服务端留下无引用对象**（此前"选图即上传"会产生这类垃圾）。
 - **正文图片限额**：正文图片仍是 base64 内联，保存时在 `RichTextCleaner.cleanToSafeHtml` 之后、上传正文对象之前由 `Utils/BodyImageLimits.check` 校验：单张 400KB、单篇 5MB（均按 base64 长度）、最多 15 张；只统计位图 `data:` 图片，外链与 SVG 不计。超限抛 `BodyImageLimitException`，由 `GlobalExceptionHandler` 转成 `{"content": "…"}` 字段错误（前端显示在正文表单项下），不会走到 multipart 的 413；校验在任何上传之前，不会产生孤儿对象。数字与前端 `utils/bodyImages.js` 成对修改。
   - **multipart 上限要装得下正文 JSON**：前端把正文装在 Blob 里传，带 filename，会按**文件部件**算，所以 `max-file-size` 同时是正文 JSON 的上限——已从 3MB 提到 **8MB**（5MB 图片 + JSON 开销约 5.5MB）；`max-request-size` 保持 10MB；封面改在 Controller 限 **3MB**（`coverTooLarge`，字段 `cover`）；真撞上请求上限时 `MaxUploadSizeExceededException` 回「提交内容过大，请压缩图片或减少图片数量后重试」，不再落到兜底的「服务器出错」。
 - **审核**：站长通过 `assess` 接口审核，只接受目标 `1`（通过）/ `3`（驳回）；先校验前置状态（只允许 `2→1`、`2→3`、`1→3`；`0→1` 与 `1→1` 不属于审核动作），再用入口快照的 `version` 条件更新 —— 作者在审阅期间改过稿，审核会落空而不是发布新正文。
   - `assess` 可带 `version`（前端传审阅那一行的版本）；不带时回退到本次请求入口读到的版本。
   - **驳回必须写理由**（`rejectReason` 请求参数，接口与 service 各校验一次空白），理由会展示给作者：`article.reject_reason`，超 200 字截断。通过发布、作者重新保存/重投都会清空它，避免「已发布」还挂着旧理由。
   - 理由是**服务端算**的：`articleAddOrUpdate` 落库前强制 `reject_reason = null`，作者无法借保存请求把它改掉。
-  > **为什么 CAS 不会「匹配但没改」**：MySQL 驱动默认按匹配行数返回，只有 WHERE 没有真实值变更时才会有误判。这里每次命中都执行 `version = version + 1`，判据本身就是真实变更；状态、对象名都不再参与并发判断。
 - **删除**：级联删除 RustFS 图片/内容文件 + 清理 Redis 浏览量 + 删除数据库记录。
 
 ### 4. 分类模块（CategoryController / CategoryServiceImpl）
 
-作者创建分类，支持增删改查；**更新与删除均校验「仅创建人可操作」**。分类名全局唯一（`uk_category_name`）。更新按「进入接口时读到的 `update_time`」条件更新，两个窗口并发改名时后到者落空并提示刷新。文章关联分类外键，分类删除后文章 `category_id` 置空。
+作者创建分类，支持增删改查；**更新与删除均校验**。分类名全局唯一（`uk_category_name`）。更新按「进入接口时读到的 `update_time`」条件更新，两个窗口并发改名时后到者落空并提示刷新。文章关联分类外键，分类删除后文章 `category_id` 置空。
 
 ### 5. 评论模块（ReaderController / ReaderServiceImpl）
 
@@ -231,8 +205,8 @@ article_trace_back/
 
 ### 6. 敏感词过滤（AhoCorasickUtil + SyncSensitiveWordLoader）
 
-- 采用 **Aho-Corasick** 自动机，一次遍历文本即可匹配所有敏感词，效率远高于逐个 `contains`。
-- 词库支持**热更新**：外部词库 `res/sensitive_words.txt`（**运行期那份**；仓库提交的是模板 `res/sensitive_words_templete.txt`，部署时 mv 成它），
+- 采用 **Aho-Corasick** 自动机，一次遍历文本即可匹配所有敏感词。
+- 词库支持**热更新**：外部词库 `res/sensitive_words.txt`，
   **外部优先、缺失或读取失败时降级到 jar 内置词表**（`src/main/resources/sensitive_words.txt`）。
   默认 30 分钟检测一次修改时间，变化则重建自动机；**改词库不用重启、也不用重建镜像**。详见下方「敏感词库（外部优先）」。
 - 文章标题 + 内容（富文本清洗后）与评论均做敏感词校验。
@@ -252,8 +226,6 @@ article_trace_back/
 > **表格标签本就在白名单里**：`Safelist.relaxed()` 自带 `table/thead/tbody/tfoot/tr/td/th/caption/col/colgroup`，所以正文里那个只读表格块（`<div class="ql-table-embed"><table>…`，见前端 README「正文」一节）**后端一行都不用改**；用例 `RichTextCleanerTableTest` 盯着这条。顺带记下：`contenteditable` 不在白名单里，会被削掉——编辑器侧由 blot 的 `create()` 自己加回来，不影响展示。
 
 **存前与读时两头都清洗**：`articleAddOrUpdate` 落库前洗一次；三处读取走 `readCleanContent()`，`AgentSyncTask` 同步给 agent 前也洗。这样历史脏数据在**读时**同样被拦住，不必手工洗存量。
-
-> 前端转义不是替代方案：富文本要么全转义（排版全毁）、要么不转义（XSS），没有中间态。
 
 ### 8. 对象存储（RustFsUtil）
 
@@ -302,21 +274,12 @@ flowchart LR
 | `DataIntegrityViolationException` | 外键/长度/非空等约束的统一提示 |
 | `Exception` | 兜底，统一结构，不把堆栈甩给调用方 |
 
-**两处刻意的设计**：
-
-1. **`HttpMessageNotReadableException` 保留真因**。Spring 的原始 message 形如
-   ``JSON parse error: Cannot deserialize value of type `int` from String "abc"``，
-   真正有用的信息在冒号**之后**。此前只截取冒号前那段，于是所有格式错误都回同一句
-   「JSON parse error」——既没告诉调用方哪里错了，又在 message 不含冒号时因
-   `substring(0, -1)` 直接越界，在异常处理器里再抛一次。
-2. **`DuplicateKeyException` 不谎称是某个字段冲突**。异常里只有约束名，指不出调用方该改哪个字段，
-   所以给统一提示；需要更精确话术的写入点（文章标题、分类名、邮箱等）自行 `catch` 后转换。
 
 > **业务失败统一抛 `BusinessException`，由这里唯一出口返回**：写操作不再用 `boolean` 表示失败（`false` 丢原因、Controller 只能拼「xxx失败！」），成功返回 `void`/结果，预期内的失败 `throw new BusinessException(field, 文案)`（登录的 `needCaptcha` / `remaining` / `blocked` 走 `payload` 一并带回）；Controller 只保留入口校验，同样用抛异常表达。查询/判断类（`findArticleById`、`canTransfer`、`verify`、`owns`、`checkPass`、`update` 的内部结果）继续返回 `boolean`。各模块已迁移完；**空列表不再是错误**：`/article/list`、`/reader/getArticles`、`/reader/comments`、`/user/accountManage` 都返回 `code=0` + 空页，由前端渲染空状态。
 
 ### 11. 管理员自动初始化（AdminInitializer）
 
-启动时若配置了 `enableAutoConfig=true` 且默认站长账号不存在，则自动创建 `type=0` 的站长账号（密码 BCrypt 加密）。
+启动时若配置了 `enableAutoConfig=true` 且默认站长账号不存在，则自动创建 `type=0` 的站长账号。
 
 ## 与 article_trace_agent 的对接（gRPC）
 
@@ -356,7 +319,6 @@ agent 是**可选**依赖，由 `rpc.agent.enabled`（默认 `true`）统一控�
 - **回表过滤**：召回结果按 id 回表时只取 `state=1`，索引里残留的已下线文章自然丢掉；分类条件回表再兜一次。
 - **摘要来源**：混合路径用召回片段填 `content`（不读对象存储）；标题路径仍读 RustFS 取 100 字。
 - **召回上限**：Top 50，分页在内存里做；标题路径走 SQL 分页。
-- **为什么兜底只能搜标题**：正文 HTML 存在对象存储里、库里只有对象名（`article.content`），MySQL 没有可匹配的正文文本。
 
 ### 契约方法
 
@@ -405,7 +367,6 @@ flowchart LR
 
 ### 超时与批次（可配）
 
-agent 可能跑在手机这类慢设备上，超时与批次全部走配置，运维不用改代码：
 
 | 配置 | 默认 | 含义 |
 |---|---|---|
@@ -415,10 +376,6 @@ agent 可能跑在手机这类慢设备上，超时与批次全部走配置，�
 | `rpc.agent.searchTimeoutMillis`（`AGENT_SEARCH_TIMEOUT_MS`） | 800 | 站内搜索，超时降级标题匹配 |
 | `rpc.agent.sync.batchSize`（`AGENT_SYNC_BATCH_SIZE`） | 100 | 每批推送文章数，慢设备建议 10~20 |
 
-> 手机实测：embedding 约 15 ms/块、35 篇（144 块）重建约 13 秒。批次设 100 时单批可能超过默认超时，调成 10~20 更稳。
-
-超时与真正报错在日志里分开记录（`batchIngestArticles timeout after 30s: N article(s)` / `ingest batch 1/1 failed after 30012ms: ...`），
-便于快速判断是「agent 还在算」还是「agent 报错」。超时后 id 留在队列，下一轮重推时由 agent 侧按文章版本（`update_time` + 分类 + 内容哈希）判定已入库并直接返回成功，重试因此收敛。
 
 调度与并发：
 
@@ -554,11 +511,6 @@ notification:
     email-code: mail
     session-expire: inbox      # 登录到期提醒：铃铛轮询时检查剩余 TTL，6h / 1h 各提醒一次
   defaultChannel: inbox              # 未配置场景的默认渠道
-
-> **类型合并（2026-09-23）**：站内信类型由 `system / apply / avatar / report` 合并为 `system / audit / report`
-> ——头像、作者申请、资料（昵称、个签）都归 `audit`，铃铛里筛「审核」一次看完。
-> 老库执行一次：`UPDATE notification SET type='audit' WHERE type IN ('apply','avatar');`
-> （代码侧 `apply` / `avatar` 也会被映射到 `audit`，漏迁移也不会筛不到，但新库里不该再有旧值。）
   mail:
     enabled: true                    # 邮件渠道总开关（false 时 mail/both 降级为仅站内）
     maxRetry: 2                      # 最多重发次数
@@ -568,6 +520,11 @@ notification:
     keepDays: 30                     # 保留 30 天（无论是否已读）
 ```
 
+> **类型合并（2026-09-23）**：站内信类型由 `system / apply / avatar / report` 合并为 `system / audit / report`
+> ——头像、作者申请、资料（昵称、个签）都归 `audit`，铃铛里筛「审核」一次看完。
+> 老库执行一次：`UPDATE notification SET type='audit' WHERE type IN ('apply','avatar');`
+> （代码侧 `apply` / `avatar` 也会被映射到 `audit`，漏迁移也不会筛不到，但新库里不该再有旧值。）
+
 ### 12. 验证码与登录防护
 
 **① 邮箱验证码 `EmailCodeService`**
@@ -575,10 +532,7 @@ notification:
 - 场景常量隔离：`SCENE_REGISTER`（注册）/ `SCENE_RESET`（找回密码），Redis key 为 `email:code:{scene}:{email}`。
 - **6 位数字、5 分钟有效**；同一邮箱 **60 秒发送冷却**（`setIfAbsent` 抢占，防止刷验证码）。
 - **一次性消费**：只有比对成功才删除 key，**输错不消费**（5 分钟内可反复重填，对手填场景更友好）。
-- **失败计数 + 作废 + 锁定**（堵撞库）：输错累计 **5 次**即**删除验证码**并锁定该邮箱 **5 分钟**。三点缺一不可——
-  - 必须**删码**：留着的话第 6 次撞对依然会通过，计数等于白加；
-  - 必须**独立锁键**：借验证码剩余的 TTL 当锁，锁的时长会随「第几次才用尽」漂移；
-  - **`send` 也要认锁**：只锁 verify 不锁 send，重新发一枚码就把计数与作废全绕过去了。
+- **失败计数 + 作废 + 锁定**（堵撞库）：输错累计 **5 次**即**删除验证码**并锁定该邮箱 **5 分钟**。
 - **来源限流**：同一 IP+UA 每分钟最多 **30 次**校验（`email:code:client:{key}`），防止脚本换着邮箱扫。
 - 上述「来源限流 → 锁定判定 → 比对 → 计数 → 作废/上锁」**全在一次 Redis Lua 内完成**，靠 Redis 单线程执行保证并发唯一性（在 Java 里读-改-写会两条线程同时读到同一个计数值）；顺带也消掉了「`INCR` 与 `EXPIRE` 之间进程退出 → 计数永不过期」那个窗口。
 - 结果码：`CODE_OK(1)` / `CODE_WRONG(0)` / `CODE_EXHAUSTED(-1)` / `CODE_LOCKED(-2)` / `CODE_RATE_LIMITED(-3)`，调用方据此给出带剩余时长的提示。
@@ -587,7 +541,7 @@ notification:
 
 - `GET /user/captcha` → `{captchaId, image}`，`image` 带 `data:image/png;base64,` 前缀，前端可直接给 `img src`。
 - **4 位、2 分钟有效**；**校验一次即失效** —— 不论对错都删 key，避免被拿同一张图暴力尝试。
-- 拉图限流：同一客户端指纹 **30 张/分钟**，超限返回「请求过于频繁」（否则这道门槛形同虚设）。
+- 拉图限流：同一客户端指纹 **30 张/分钟**，超限返回「请求过于频繁」。
 
 **③ 两套校验的落点差异（容易踩）**
 
@@ -595,8 +549,6 @@ notification:
 |---|---|---|
 | 注册 / 找回密码 | **发码接口**（点「获取验证码」时弹窗输入）| **表单提交**时 |
 | 登录（防爆破）| **登录请求**里，随表单一起提交 | — |
-
-> 推论：注册/找回密码的图形码**不要写进表单校验规则**（表单提交接口根本不校验它，发码后它已被消费、输入框会被清空，写进去必然误报"请输入图形验证码"）；而登录的图形码必须内联在表单中。
 
 **④ 登录防爆破 `LoginAttemptService`**
 
@@ -609,53 +561,9 @@ notification:
 | `login:block:{维度键}` | 黑名单标记 | 5 分钟 |
 
 - 失败 **3 次**（任一维度达到）→ 登录必须附带图形验证码；失败 **10 次** → 两个维度一起进 5 分钟黑名单。
-- **账号维度才是防爆破的抓手**：`X-Forwarded-For` 由客户端提供、可任意伪造（线上经 frp 隧道时 nginx 还是
-  追加式写入），只按 IP+UA 计数的话换个假 IP 就换个桶、等于没限流（2026-10-19 实测确认）。客户端维度只用于
-  挡住「一台机器扫多个账号」这类横向尝试。
 - **图形码错误不计入失败次数**（只提示并换图），否则用户图形码手抖几次就会被锁。
 - 登录**成功立即清零**（两个维度都清），避免正常用户被历史失败继续累计。
 - 失败响应额外带 `needCaptcha`（下次是否要图形码）与 `remaining`（距离锁定还剩几次），前端据此提示与倒计时。
-- 已知取舍：账号维度可被用来「锁死他人账号」（对某账号连发 10 次错密码即锁 5 分钟）——窗口只有 5 分钟，
-  且不引入账号维度就无法阻止「换 IP 无限爆破」，属有意取舍；纯客户端指纹在 NAT 共享出口下会误伤同 UA 的旁人，
-  见 `docs/TODO.md`。
-
-### 13. 站点功能开关（`site.*` / 单用户态）
-
-把站点收敛成**个人博客形态**的一组开关，服务于个人 ICP 备案口径——个人备案要求网站内容不涉及
-企业、团体、论坛，而「开放注册 + 多作者供稿 + 评论」正好踩在这三条上。
-
-| 配置项 | 默认 | 作用 |
-|---|---|---|
-| `site.register-enabled` | `true` | 注册接口 + 发码接口的 `register` 场景 |
-| `site.comment-enabled` | `true` | 新增评论（列表接口不动，历史评论照常展示）|
-| `site.author-apply-enabled` | `true` | 提交作者申请 |
-| `site.logo-enabled` | `true` | 首页 / 详情页页头的 logo（线上通常关掉：logo 上是「文迹」，与备案名同现容易被认为不一致）|
-| `site.display-name` | `文迹` | 浏览器标题与页脚版权行用的站名（线上填备案的网站名称）|
-| `profile.impersonation-words` | `站长,管理员,管理員,官方,客服,认证` | 昵称 / 个签里禁止出现的冒充词，逗号分隔；站名另由 `site.display-name` 兜底。线上可用 `PROFILE_IMPERSONATION_WORDS` 覆盖，通常不必动 |
-
-**默认全开 = 本地开发的多用户态**；线上由 `.env` 注入 `false` 切换，**代码不分叉**：
-
-```
-SITE_REGISTER_ENABLED=false
-SITE_COMMENT_ENABLED=false
-SITE_AUTHOR_APPLY_ENABLED=false
-SITE_LOGO_ENABLED=false
-SITE_DISPLAY_NAME=文迹小站
-```
-
-**关闭要做两层，缺一不可**：接口拒绝（上面四个入口）+ 界面隐藏（前端读 `GET /site/features`
-决定要不要渲染）。只做接口的话，用户是在界面上点了之后才吃一句报错；只做界面则形同虚设。
-
-- 配置绑定见 `config/SiteFeatureProperties`（照 `NotificationProperties` 的写法，用内联默认值兜底）
-- `GET /site/features` 是**免登录**公开接口，返回上述开关的当前值。放行写在 `WebConfig` 里而不是
-  yml——理由和 `TokenCheck` 硬编码放行 `/reader/**` 一样：这类「结构上就该公开」的路径不随环境变化，
-  写进配置只会平白多出四处要同步的地方
-- 前端统一走 `api/site.js`：原生 `fetch`（不用 axios 实例——登录页和文章页在未登录时也会加载，
-  axios 拦截器碰到 401 会触发全局登出跳转，那不该发生）、结果缓存、**探测失败按「全开」兜底**
-  （宁可多显示一个入口，后端还会拒；也不要因为一次网络抖动把本地开发的功能全藏起来）
-- 测试环境不配这段，走代码默认值（多用户态）；关闭态由 `SiteGatingTest` 覆盖——三个开关一起置 false，
-  断言注册 / 评论 / 作者申请三条门禁都直接拒（直接调 Controller 方法，断言的就是门禁本身）
-- **发码接口那条门禁未覆盖**：它排在图形验证码之后，用例拿不到有效验证码就到不了那一步（用例注释里写明了）
 
 ## 数据库设计
 
@@ -810,27 +718,6 @@ SITE_DISPLAY_NAME=文迹小站
 >
 > `target_id` **没有外键**：它指向三张表之一，外键建不出来。对象被删后记录仍在（列表里显示「（原内容已不存在）」），
 > 举报历史不会因为删文章/删评论而凭空消失。
-
-**已部署的库要手工补一次**（`article_trace.sql` 只在新库首次部署时执行，且不报错）：
-
-```sql
-CREATE TABLE IF NOT EXISTS `report` (
-  `id` int NOT NULL AUTO_INCREMENT COMMENT 'ID',
-  `reporter_id` int NOT NULL COMMENT '举报人 user.id',
-  `target_type` varchar(16) NOT NULL COMMENT '举报对象类型: article-文章 comment-评论 user-用户',
-  `target_id` int NOT NULL COMMENT '举报对象 id',
-  `reason` varchar(200) NOT NULL COMMENT '举报理由',
-  `status` tinyint NOT NULL DEFAULT '0' COMMENT '状态: 0-待处理 1-已处置 2-已驳回',
-  `handle_user` int DEFAULT NULL COMMENT '处置人 user.id',
-  `handle_time` datetime DEFAULT NULL COMMENT '处置时间',
-  `create_time` datetime NOT NULL COMMENT '提交时间',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_reporter_target` (`reporter_id`,`target_type`,`target_id`),
-  KEY `idx_status_time` (`status`,`create_time`),
-  KEY `fk_report_reporter` (`reporter_id`),
-  CONSTRAINT `fk_report_reporter` FOREIGN KEY (`reporter_id`) REFERENCES `user` (`id`) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='举报';
-```
 
 ## 核心接口概览
 
@@ -1053,7 +940,7 @@ mvn clean package && java -jar target/article_trace-*.jar
   外部文件，会静默把过滤能力削弱甚至清空**——历史上 `res/sensitive_words.txt` 就只是个写着
   `666` / `999` 的占位文件。改词库时改外部那份，并且同步内置那份。
 - **匹配语义：Aho-Corasick 纯子串、大小写敏感、没有词边界**，所以过短的词条很容易误伤：
-  例如裸词 `代开` 会命中「迭**代开**发」（2026-09-17 已从两份词库移除，只保留 `代开发票` 等组合词）。
+  例如裸词 `代开` 会命中「迭**代开**发」。
   加词时优先用长词 / 组合词，避免 2 字高频词。
 
 热更新的实现方式：`SensitiveWordHolder` 持有一个可替换的匹配器引用，业务每次匹配时现取；
@@ -1170,4 +1057,3 @@ mvn test -Dtest=ArticleAgentAskTest -Dask.query="你的问题"
 2. 点击 **Reload Maven Project**（pom 已配置 `build-helper-maven-plugin` 显式声明生成目录为 source root）；
 3. 若仍报红，手动将 `target/generated-sources/protobuf/java` 与 `target/generated-sources/protobuf/grpc-java` 标记为 **Generated Sources Root**。
 
-> 代码本身无错误（`mvn compile` 通过即为证），此现象仅为 IDE 未识别生成目录所致。
