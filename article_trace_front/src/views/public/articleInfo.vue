@@ -1,8 +1,8 @@
 <script setup>
-import {ref, onMounted, computed, nextTick} from 'vue'
+import {ref, onMounted, onUnmounted, computed, nextTick, watch} from 'vue'
 import {
   Search, SwitchButton, CaretBottom, User, Timer, Calendar,
-  ChatLineRound, Delete, Bell, Sunny, Moon
+  ChatLineRound, Delete, Bell, Sunny, Moon, ArrowDown, ArrowRight
 } from '@element-plus/icons-vue'
 import {userInfoStore} from "@/stores/userInfo.js";
 import {themeStore} from "@/stores/theme.js";
@@ -45,6 +45,108 @@ const writerLoading = ref(true)
 const isLogin = ref(false)
 const topArticles = ref()
 
+// ---- 阅读辅助：目录 / 进度条 / 代码块复制 ----
+const tocItems = ref([])
+const activeTocId = ref('')
+// 窄屏默认折叠：正文本来就窄，目录展开会顶走内容
+const tocCollapsed = ref(window.innerWidth < 900)
+const readingProgress = ref(0)
+let tocObserver = null
+
+const buildToc = () => {
+  const root = contentRef.value
+  if (!root) return
+  const headings = Array.from(root.querySelectorAll('h1, h2, h3'))
+  tocItems.value = headings
+      .map((el, index) => {
+        if (!el.id) el.id = `at-sec-${index}`
+        return {id: el.id, text: el.textContent.trim(), level: Number(el.tagName.charAt(1))}
+      })
+      .filter(item => item.text)
+  tocObserver?.disconnect()
+  if (!tocItems.value.length) {
+    activeTocId.value = ''
+    return
+  }
+  activeTocId.value = tocItems.value[0].id
+  tocObserver = new IntersectionObserver((entries) => {
+    const visible = entries
+        .filter(entry => entry.isIntersecting)
+        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+    if (visible.length) activeTocId.value = visible[0].target.id
+  }, {rootMargin: '-96px 0px -60% 0px'})
+  headings.forEach(el => tocObserver.observe(el))
+}
+
+const scrollToHeading = (id) => {
+  const el = document.getElementById(id)
+  if (!el) return
+  // 顶栏固定 80px，再留 20px，标题不会被压在栏下
+  window.scrollTo({top: el.getBoundingClientRect().top + window.scrollY - 100, behavior: 'smooth'})
+  activeTocId.value = id
+}
+
+const updateReadingProgress = () => {
+  const root = contentRef.value
+  if (!root) {
+    readingProgress.value = 0
+    return
+  }
+  const start = root.getBoundingClientRect().top + window.scrollY - 80
+  const total = root.offsetHeight - window.innerHeight + 120
+  const ratio = total > 0 ? (window.scrollY - start) / total : 0
+  readingProgress.value = Math.min(1, Math.max(0, ratio))
+}
+
+const copyToClipboard = async (text) => {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text)
+    return
+  }
+  // 非 HTTPS（局域网调试）时 clipboard API 不可用，退回旧接口
+  const area = document.createElement('textarea')
+  area.value = text
+  area.style.position = 'fixed'
+  area.style.opacity = '0'
+  document.body.appendChild(area)
+  area.select()
+  document.execCommand('copy')
+  document.body.removeChild(area)
+}
+
+const decorateCodeBlocks = () => {
+  const root = contentRef.value
+  if (!root) return
+  root.querySelectorAll('pre').forEach((pre) => {
+    if (pre.querySelector('.code-copy-btn')) return
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'code-copy-btn'
+    btn.textContent = '复制'
+    btn.addEventListener('click', async () => {
+      try {
+        // 复制前先剔掉按钮本身，别把「复制」两个字写进剪贴板
+        const clone = pre.cloneNode(true)
+        clone.querySelector('.code-copy-btn')?.remove()
+        await copyToClipboard(clone.textContent)
+        btn.textContent = '已复制'
+      } catch (e) {
+        btn.textContent = '复制失败'
+      }
+      setTimeout(() => {
+        btn.textContent = '复制'
+      }, 1500)
+    })
+    pre.appendChild(btn)
+  })
+}
+
+const setupReadingAids = () => {
+  buildToc()
+  decorateCodeBlocks()
+  updateReadingProgress()
+}
+
 const canComment = computed(() => {
   return isLogin.value && userInfoStore().nickname && userInfoStore().nickname.trim() !== ""
 })
@@ -83,6 +185,32 @@ onMounted(() => {
   getTopArticles()
   getComments()
   if (userInfoStore().username !== "") isLogin.value = true
+  window.addEventListener('scroll', updateReadingProgress, {passive: true})
+  window.addEventListener('resize', updateReadingProgress)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', updateReadingProgress)
+  window.removeEventListener('resize', updateReadingProgress)
+  tocObserver?.disconnect()
+})
+
+// 同一条路由换文章（从热榜点进来）时组件会被复用，这里重跑一遍加载与阅读辅助
+watch(() => props.id, (id) => {
+  loading.value = true
+  writerLoading.value = true
+  articleInfo.value = {}
+  tocItems.value = []
+  activeTocId.value = ''
+  readingProgress.value = 0
+  comments.value = []
+  commentTotal.value = 0
+  commentConditions.value = {articleId: id, pageNum: 1, pageSize: 10}
+  commentModel.value.articleId = id
+  window.scrollTo({top: 0})
+  addViewService(id)
+  getData()
+  getComments()
 })
 
 const getData = async () => {
@@ -95,6 +223,7 @@ const getData = async () => {
       // 公式在客户端渲染：存在对象里的是 LaTeX 原文，渲染结果不进存储、也不过后端白名单
       await nextTick()
       renderMathIn(contentRef.value)
+      setupReadingAids()
       writerName = data.data.createUserName
     }
   } catch (e) {
@@ -215,6 +344,9 @@ const pushSearch = (type) => {
 
 <template>
   <div class="front-layout">
+    <!-- 阅读进度：按正文区间算，本文读完到 100% -->
+    <div v-if="!loading && readingProgress > 0" class="reading-progress"
+         :style="{width: (readingProgress * 100) + '%'}"></div>
     <el-header class="custom-header">
       <div class="logo-area" v-if="logoEnabled" @click="router.push({name: 'PublicHome'})">
         <div class="logo-img"></div>
@@ -376,6 +508,25 @@ const pushSearch = (type) => {
         </el-main>
 
         <el-aside width="320px" class="right-sidebar">
+          <!-- 目录：不足两节就不显示；默认展开，窄屏默认折叠（见 tocCollapsed 初值） -->
+          <div v-if="tocItems.length > 1" class="toc-card">
+            <div class="toc-head" @click="tocCollapsed = !tocCollapsed">
+              <span class="toc-title">目录</span>
+              <span class="toc-count">{{ tocItems.length }} 节</span>
+              <el-icon class="toc-toggle">
+                <ArrowDown v-if="!tocCollapsed"/>
+                <ArrowRight v-else/>
+              </el-icon>
+            </div>
+            <ul v-show="!tocCollapsed" class="toc-list">
+              <li v-for="item in tocItems" :key="item.id"
+                  :class="['toc-item', 'level-' + item.level, {active: item.id === activeTocId}]"
+                  :title="item.text"
+                  @click="scrollToHeading(item.id)">
+                {{ item.text }}
+              </li>
+            </ul>
+          </div>
           <AuthorCard :info="writerInfo" :loading="writerLoading" default-name="文迹作者" contact-prefix="联系作者："
                       header-bg="linear-gradient(135deg, #35736e 0%, #2c4c5e 100%)">
             <template #role>
@@ -402,6 +553,17 @@ const pushSearch = (type) => {
   min-height: 100vh;
   background-color: var(--at-bg-page);
   scrollbar-gutter: stable;
+
+  // 顶部阅读进度：压在固定头栏的最上沿，不占布局
+  .reading-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--at-celadon, #35736e), var(--at-celadon-dark, #1f5c5a));
+    z-index: 200;
+    transition: width 0.12s linear;
+  }
 
   .outer-container {
     margin: 0 auto;
@@ -660,6 +822,42 @@ const pushSearch = (type) => {
           display: block;
           margin: 20px auto;
         }
+
+        // 代码块：右上角浮一个复制按钮（按钮由 decorateCodeBlocks 动态插入）
+        :deep(pre) {
+          position: relative;
+        }
+
+        :deep(.code-copy-btn) {
+          position: absolute;
+          top: 8px;
+          right: 8px;
+          padding: 2px 8px;
+          font-size: 12px;
+          line-height: 1.6;
+          color: #c9d5e0;
+          background: rgba(255, 255, 255, 0.08);
+          border: 1px solid rgba(255, 255, 255, 0.18);
+          border-radius: 6px;
+          cursor: pointer;
+          opacity: 0;
+          transition: opacity 0.15s, background 0.15s;
+
+          &:hover {
+            background: rgba(255, 255, 255, 0.16);
+          }
+        }
+
+        :deep(pre:hover .code-copy-btn) {
+          opacity: 1;
+        }
+
+        // 触屏没有 hover，按钮常显但压暗
+        @media (hover: none) {
+          :deep(.code-copy-btn) {
+            opacity: 0.75;
+          }
+        }
       }
     }
   }
@@ -669,8 +867,86 @@ const pushSearch = (type) => {
     display: flex;
     flex-direction: column;
     gap: 20px;
+    // Element Plus 给 el-aside 默认 overflow:auto，会把它变成滚动容器，目录的 sticky 就失效
+    overflow: visible;
 
+    // 目录卡片跟着滚，长文里随时能跳章节
+    .toc-card {
+      position: sticky;
+      top: 96px;
+      z-index: 5;
+      background: var(--at-bg-card);
+      border: 1px solid var(--at-border-warm);
+      border-radius: 10px;
+      padding: 10px 6px 8px;
+      box-shadow: var(--at-shadow-card);
 
+      .toc-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 2px 10px 8px;
+        cursor: pointer;
+        user-select: none;
+
+        .toc-title {
+          font-weight: 600;
+          color: var(--at-text-main);
+        }
+
+        .toc-count {
+          font-size: 12px;
+          color: var(--at-text-secondary);
+        }
+
+        .toc-toggle {
+          margin-left: auto;
+          color: var(--at-text-secondary);
+        }
+      }
+
+      .toc-list {
+        list-style: none;
+        margin: 0;
+        padding: 6px 0 0;
+        max-height: 46vh;
+        overflow-y: auto;
+        border-top: 1px dashed var(--at-border-warm);
+      }
+
+      .toc-item {
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--at-text-regular);
+        padding: 4px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        transition: background 0.15s, color 0.15s;
+
+        &:hover {
+          background: var(--at-row-hover);
+          color: var(--at-celadon);
+        }
+
+        &.active {
+          background: var(--at-row-hover);
+          color: var(--at-celadon);
+          font-weight: 600;
+        }
+
+        &.level-2 {
+          padding-left: 24px;
+        }
+
+        &.level-3 {
+          padding-left: 38px;
+          font-size: 12.5px;
+        }
+      }
+    }
   }
 
   // 评论区样式优化
@@ -883,7 +1159,10 @@ const pushSearch = (type) => {
         width: 100%;
         gap: 16px;
 
-
+        // 窄屏侧边栏落在正文下方：目录不再吸顶，避免遮住内容
+        .toc-card {
+          position: static;
+        }
       }
     }
 
