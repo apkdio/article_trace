@@ -1,0 +1,36 @@
+article_trace_front/src/views/public/articleInfo.vue
+  s_ab74ea15e793d1::t_1b50a36aee0c60 188-212
+  s_ab74ea15e793d1::t_f397125b177c42 873-900,902-906,908-948
+  s_ab74ea15e793d1::t_2555e82d30cf5f 2
+  s_ab74ea15e793d1::t_a5262ea3a62258 511-528
+  s_ab74ea15e793d1::t_030a8a03c74cbb 48-147
+  s_ab74ea15e793d1::t_8ff4227c032186 870-871
+  s_ab74ea15e793d1::t_01487d2532e1b1 347-348
+  s_ab74ea15e793d1::t_8c27af1519143b 1162-1164
+  s_ab74ea15e793d1::t_9c48cf6d5d681e 557-565
+  s_f674c89650c49b::t_c3bbdba4d61249 826-859
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "4503375972b2cd6df728f60237c5d99862192ee7",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    },
+    "s_f674c89650c49b": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_8f9zqjg97k78",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
