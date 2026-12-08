@@ -55,6 +55,8 @@ onMounted(() => {
 
 /* 辅助样式：确保切换时不会因为布局闪烁 */
 #app {
-  overflow-x: hidden; /* 防止横向位移产生的临时滚动条 */
+  /* 裁切横向溢出但不建立滚动容器：用 hidden 会让 #app 变成滚动容器，
+     页面里所有 position: sticky 都会失效（文章详情的目录就踩了这个） */
+  overflow-x: clip;
 }
 </style>
