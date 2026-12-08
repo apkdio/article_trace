@@ -6,6 +6,7 @@
 import {ref, onMounted, onUnmounted} from 'vue'
 import {Bell} from '@element-plus/icons-vue'
 import {errorText} from '@/utils/errorText.js'
+import {sessionStore} from '@/stores/session.js'
 import {
     deleteNotification,
     listNotifications,
@@ -38,6 +39,8 @@ const loadUnread = async ({notifyOnIncrease = false} = {}) => {
         const payload = res.data
         const next = typeof payload === 'number' ? payload : (payload?.count ?? 0)
         const expiresIn = payload && typeof payload === 'object' ? payload.expiresIn : null
+        // 同步给编辑器 / 审核面板的剩余时间提示，避免它们各自再轮询一遍
+        sessionStore().setExpiresIn(expiresIn || 0)
         if (expiresIn > 0 && expiresIn <= 600 && !expiryWarned) {
             expiryWarned = true
             ElMessage.warning({

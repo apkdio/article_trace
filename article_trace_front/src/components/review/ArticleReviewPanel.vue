@@ -12,6 +12,7 @@ import {
   releaseArticleReviewLockService
 } from '@/api/article.js'
 import {startVersionWatch} from '@/utils/versionWatch.js'
+import SessionExpiryChip from '@/components/SessionExpiryChip.vue'
 
 /*
  * 审核中心 · 待审文章面板。
@@ -276,6 +277,8 @@ defineExpose({load})
       <div class="preview-meta">
         <span>作者：{{ previewRow.createUserName || '—' }}</span>
         <span>分类：{{ previewRow.categoryName || '未分类' }}</span>
+        <!-- 长稿审阅可能超过 10 分钟，把剩余登录时间放在弹窗内，避免过期后审核动作失败 -->
+        <SessionExpiryChip/>
       </div>
       <el-alert v-if="previewRow.sensitiveHit" type="warning" :closable="false" show-icon class="preview-alert"
                 :title="'命中违禁词' + (previewRow.sensitiveWords ? '：' + previewRow.sensitiveWords : '')"/>

@@ -4,6 +4,7 @@ import {Delete, Edit, Plus, Picture, Search, User, Calendar, Timer, UserFilled} 
 import cover from '@/assets/defaultCover.jpg'
 import {nextTick, onBeforeUnmount, onMounted, computed, ref, watch} from 'vue'
 import {clearDraft, loadDraft, saveDraft} from '@/utils/articleDraft.js'
+import SessionExpiryChip from '@/components/SessionExpiryChip.vue'
 import {addCategory, getAllCategories} from "@/api/category.js";
 import {
   addArticleService, deleteArticleService,
@@ -1259,6 +1260,7 @@ const refreshAfterDelete = async () => {
             />
             <div class="editor-footer">
               <span class="word-count">字数 {{ wordCount }}</span>
+              <SessionExpiryChip/>
               <span
                   v-if="bodyImageStats.count"
                   class="body-image-meter"
@@ -1613,13 +1615,17 @@ const refreshAfterDelete = async () => {
 
   .editor-footer {
     display: flex;
-    justify-content: space-between;
     align-items: center;
     gap: 12px;
     padding: 6px 12px;
     border-top: 1px dashed var(--at-border-warm);
     font-size: 12px;
     color: var(--at-text-secondary);
+
+    // 字数靠左，登录时长与图片用量靠右
+    .word-count {
+      margin-right: auto;
+    }
   }
 
   .body-image-meter {
