@@ -1,0 +1,31 @@
+article_trace_front/src/api/article.js
+  s_ab74ea15e793d1::t_fab027206236e4 64-73
+article_trace_front/src/views/article/ArticleManage.vue
+  s_ab74ea15e793d1::t_a3fc509340102c 1414,1417
+  s_ab74ea15e793d1::t_57ff4cdc253d89 307
+  s_ab74ea15e793d1::t_f68e5514cd9653 317-325
+  s_ab74ea15e793d1::t_b14ba56888aef1 300,308-316,326-373
+  s_ab74ea15e793d1::t_ea539af169a61e 1222
+  s_ab74ea15e793d1::t_2c7baaeae8dff1 1415-1416,1418-1421
+  s_ab74ea15e793d1::t_e2c5d977e39de5 11
+  s_ab74ea15e793d1::t_2c4080220873b7 3
+  s_ab74ea15e793d1::t_c8a7ff395a0f54 1904-1916
+  s_ab74ea15e793d1::t_72e2a1172304e9 1922-1932
+  s_ab74ea15e793d1::t_f5bd2b3866dd71 1358,1365-1377
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "b2b607c7fbf4e0c23f6f7dda92d8e3e63af60fce",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
