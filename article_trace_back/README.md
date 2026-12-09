@@ -193,6 +193,7 @@ article_trace_back/
   - **驳回必须写理由**（`rejectReason` 请求参数，接口与 service 各校验一次空白），理由会展示给作者：`article.reject_reason`，超 200 字截断。通过发布、作者重新保存/重投都会清空它，避免「已发布」还挂着旧理由。
   - 理由是**服务端算**的：`articleAddOrUpdate` 落库前强制 `reject_reason = null`，作者无法借保存请求把它改掉。
 - **删除**：级联删除 RustFS 图片/内容文件 + 清理 Redis 浏览量 + 删除数据库记录。
+- **正文时光机（版本历史）**：存取最近10次**已发布**的版本标题和正文，只读，无恢复到先前版本的功能。
 
 ### 4. 分类模块（CategoryController / CategoryServiceImpl）
 
@@ -605,7 +606,10 @@ notification:
 |---|---|---|
 | id | int | 主键 |
 | title | varchar(30) | 标题 |
-| content | varchar(50) | 内容文件名（实际内容存 RustFS） |
+| content_base | varchar(50) | 正文对象名前缀（不含版本与 `.json`）；对象名 = `{content_base}_v{n}.json` |
+| content_start_version | int | 版本窗口最旧版本；0 = 未版本化 |
+| content_version | int | 已发布版本指针；0 = 从未发布 |
+| content_draft_version | int | 草稿槽版本；非空时正文读该版本，发布后清空、不占历史 |
 | cover_img | varchar(128) | 封面文件名 |
 | state | int | 0 草稿 / 1 发布 / 2 待审 / 3 驳回 |
 | reject_reason | varchar(200) | 驳回理由（仅 `state=3` 有效；通过发布或作者重新提交后清空，展示给作者） |
@@ -758,6 +762,10 @@ notification:
 | GET | `/article/count` | 文章统计 |
 | GET | `/article/manageArticles` | 全站文章分页（站长）；同样支持 `timeOrder`，显式排序时不再把命中违禁词的待审稿排前面 |
 | PATCH | `/article/assess` | 审核文章（站长）：`state=1` 通过 / `state=3` 驳回，驳回必须带 `rejectReason`；可带 `version`（审阅行的版本，不带则用入口读数） |
+| GET | `/article/history/{id}` | 时光机：本人文章的已发布版本列表（`contentVersion / title / savedAt / current`） |
+| GET | `/article/history/{id}/{v}` | 时光机：取某一版正文（只读） |
+
+> 时光机两个接口**只认作者本人**（`create_user == 当前用户`），站长看别人的文章同样 403；**只读**，没有恢复/写入接口。
 
 ### 分类 `/category`
 
@@ -912,6 +920,16 @@ mvn spring-boot:run
 # 或打包后运行
 mvn clean package && java -jar target/article_trace-*.jar
 ```
+
+> **从旧版本升级（正文时光机）**：`article` 表的 `content` 列已改名 `content_base`，并新增 `content_start_version` / `content_version` / `content_draft_version`。
+> 存量库必须先跑迁移脚本，否则已发布文章会读不到正文：
+>
+> ```bash
+> python scripts/migrate_article_versions.py      # 复制正文对象为 _v1.json + 改列 + 回填版本
+> ```
+>
+> 脚本幂等：整库还没迁移时做全量迁移；已经迁移过、只是缺 `content_draft_version` 列时做增量补列并回填。
+> 迁移前会把 `article` 整表备份成 `article_bak_yyyyMMdd_HHmmss`。
 
 ### 上公网时的两个额外配置
 
