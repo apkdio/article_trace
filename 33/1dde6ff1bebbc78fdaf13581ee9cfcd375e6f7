@@ -1,0 +1,33 @@
+article_trace_front/src/views/article/ArticleManage.vue
+  s_e6c88f1ab3893a::t_b5302d2f8ed0af 1999
+  s_e6c88f1ab3893a::t_6c7bf3f3223067 2183-2193
+  s_e6c88f1ab3893a::t_ff564b44f338c0 2235-2248,2251-2277,2280
+  s_e6c88f1ab3893a::t_d80a8d24b4caf4 2000
+  s_e6c88f1ab3893a::t_2843385b74bd4b 1396-1432,1434-1463,1465-1471,1474-1491
+  s_e6c88f1ab3893a::t_e683a0a8814394 2118
+  s_ab74ea15e793d1::t_5fd0343e15ada7 1506
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "331dde6ff1bebbc78fdaf13581ee9cfcd375e6f7",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    },
+    "s_e6c88f1ab3893a": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_7k39pamrsvig",
+        "model": "gemini-4-hydrogen"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
