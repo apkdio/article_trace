@@ -1,5 +1,7 @@
 package com.articleTraceBack;
 
+import com.articleTraceBack.Utils.ArticleContentKeys;
+
 import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.pojo.Article;
@@ -35,7 +37,8 @@ public class ArticleSensitiveFlagTest {
         int userId = fixtures.ensureUser(1);
         Article article = new Article();
         article.setTitle("zz-test-命中稿-" + System.nanoTime());
-        article.setContent("zz-test-content.json");
+        article.setContentBase("zz-test-content");
+        article.setContentDraftVersion(1);
         article.setState(STATE_PENDING);
         article.setSensitiveHit(1);
         article.setSensitiveWords("zztest违禁词甲");
@@ -44,7 +47,7 @@ public class ArticleSensitiveFlagTest {
         articleMapper.insert(article);
 
         articleService.updateState(article.getId(), STATE_PUBLISHED, null,
-                new ArticleSnapshot(article.getState(), article.getContent(), article.getCoverImg(), 0L));
+                new ArticleSnapshot(article.getState(), ArticleContentKeys.key(article), article.getCoverImg(), 0L));
         Article after = articleMapper.selectById(article.getId());
         assertEquals(STATE_PUBLISHED, after.getState());
         assertEquals(0, after.getSensitiveHit(), "审核通过后不该再挂命中标记");

@@ -92,7 +92,8 @@ public class ViewSyncReliabilityTest {
         int userId = fixtures.ensureUser(1);
         Article a = new Article();
         a.setTitle("zz-test-view-" + System.nanoTime());
-        a.setContent("zz-test-content.json");
+        a.setContentBase("zz-test-content");
+        a.setContentDraftVersion(1);
         a.setState(ArticleService.STATE_DRAFT);
         a.setCreateUser(userId);
         a.setCreateTime(LocalDateTime.now());

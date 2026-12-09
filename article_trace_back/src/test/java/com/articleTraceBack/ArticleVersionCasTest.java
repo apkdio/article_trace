@@ -1,5 +1,7 @@
 package com.articleTraceBack;
 
+import com.articleTraceBack.Utils.ArticleContentKeys;
+
 import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.exception.ArticleConcurrentEditException;
 import com.articleTraceBack.exception.BusinessException;
@@ -53,7 +55,12 @@ public class ArticleVersionCasTest {
     private int insertArticle(int userId, int categoryId, int state) {
         Article a = new Article();
         a.setTitle(uniqueTitle());
-        a.setContent("zz-test-ver-content.json");
+        a.setContentBase("zz-test-ver-content");
+        if (Integer.valueOf(1).equals(state)) {
+            a.setContentVersion(1);
+        } else {
+            a.setContentDraftVersion(1);
+        }
         a.setState(state);
         a.setCategoryId(categoryId);
         a.setCreateUser(userId);
@@ -65,7 +72,7 @@ public class ArticleVersionCasTest {
 
     private ArticleSnapshot snapshotOf(int id) {
         Article raw = articleMapper.selectById(id);
-        return new ArticleSnapshot(raw.getState(), raw.getContent(), raw.getCoverImg(), raw.getVersion());
+        return new ArticleSnapshot(raw.getState(), ArticleContentKeys.key(raw), raw.getCoverImg(), raw.getVersion());
     }
 
     /** 模拟作者保存：自己读一份最新快照 */
@@ -129,7 +136,7 @@ public class ArticleVersionCasTest {
                 "基于旧快照的保存必须落空");
 
         Article afterA = articleMapper.selectById(id);
-        assertEquals(afterB.getContent(), afterA.getContent(), "A 不能覆盖 B 的正文");
+        assertEquals(ArticleContentKeys.key(afterB), ArticleContentKeys.key(afterA), "A 不能覆盖 B 的正文");
         assertEquals(afterB.getVersion(), afterA.getVersion(), "落空的写入不推高版本");
     }
 

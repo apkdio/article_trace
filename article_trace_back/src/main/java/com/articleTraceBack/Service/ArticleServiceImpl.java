@@ -1,6 +1,8 @@
 package com.articleTraceBack.Service;
 
 import com.articleTraceBack.Utils.AhoCorasickUtil;
+import com.articleTraceBack.Utils.ArticleContentKeys;
+import com.articleTraceBack.exception.ForbiddenException;
 import com.articleTraceBack.exception.ArticleConcurrentEditException;
 import com.articleTraceBack.exception.BodyImageLimitException;
 import com.articleTraceBack.Utils.BodyImageLimits;
@@ -17,6 +19,7 @@ import com.articleTraceBack.Utils.TextExtractor;
 import com.articleTraceBack.Utils.TextNormalizer;
 import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.pojo.Article;
+import com.articleTraceBack.pojo.ArticleHistoryEntry;
 import com.articleTraceBack.pojo.ArticleSnapshot;
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.Service.Support.AgentRecall;
@@ -33,6 +36,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 
@@ -101,14 +106,42 @@ public class ArticleServiceImpl implements ArticleService {
         // 0为新增，1为更新
         Map<String, Object> content = new HashMap<>();
         content.put("content", article.getContent());
+        // 历史列表按 title 展示版本，正文对象里一并存下
+        content.put("title", article.getTitle());
         long timeStamp = System.currentTimeMillis();
-        // 同一毫秒内的两次保存不能撞同一个对象名，否则后完成的那次清理会删掉对方正在引用的正文
-        String fileName = timeStamp + "-" + article.getCreateUser() + "-"
-                + UUID.randomUUID().toString().substring(0, 8) + ".json";
 
-        // 旧对象名来自入口快照：service 不再查库，保护的是「用户读到的那一版」而不是本次请求内部的毫秒窗口
-        String oldContentName = snapshot == null ? null : snapshot.contentKey();
+        // 正文对象名 = base + _v{版本}.json。base 新增时生成一次；版本只在发布时前移，
+        // 未发布时始终写同一个草稿槽，反复保存只是覆盖
+        String currentContentKey = snapshot == null ? null : snapshot.contentKey();
+        String contentBase;
+        String fileName;
+        // 本次写入的版本槽：新增从 v1 起；更新时已发布落下一版，未发布沿用草稿槽
+        int contentSlot;
+        if (type == 0) {
+            contentBase = timeStamp + "-" + article.getCreateUser() + "-"
+                    + UUID.randomUUID().toString().substring(0, 8);
+            contentSlot = 1;
+            fileName = ArticleContentKeys.key(contentBase, contentSlot);
+            article.setContentBase(contentBase);
+            if (Objects.equals(article.getState(), STATE_PUBLISHED)) {
+                // 新增即发布（站长直接发布）时，v1 就是发布版本
+                article.setContentVersion(1);
+            } else {
+                article.setContentDraftVersion(contentSlot);
+            }
+        } else {
+            contentBase = ArticleContentKeys.baseOf(currentContentKey);
+            int currentVersion = ArticleContentKeys.versionOf(currentContentKey);
+            // 已发布的当前对象是发布版，保存落进下一版；未发布的当前对象就是草稿槽，原地覆盖
+            contentSlot = Objects.equals(snapshot.state(), STATE_PUBLISHED)
+                    ? currentVersion + 1 : currentVersion;
+            fileName = ArticleContentKeys.key(contentBase, contentSlot);
+        }
+
+        String oldContentName = currentContentKey;
         String oldImgName = snapshot == null ? null : snapshot.coverKey();
+        // 覆盖草稿槽时对象名不变：写库失败也不能删它，否则库会指向一个已被删掉的对象
+        boolean overwroteDraft = Objects.equals(fileName, oldContentName);
 
         // ---- 封面：有文件就上传新图，没有文件则只接受「清空」或「保持原值」----
         String newCoverKey = null;
@@ -131,7 +164,6 @@ public class ArticleServiceImpl implements ArticleService {
                 }
                 throw new BusinessException("error", "正文上传失败，请稍后重试");
             }
-            article.setContent(fileName);
             article.setCreateTime(LocalDateTime.now());
         } else {
             if (!rustFsUtil.upload(content, "json", fileName)) {
@@ -141,11 +173,12 @@ public class ArticleServiceImpl implements ArticleService {
                 throw new BusinessException("error", "正文上传失败，请稍后重试");
             }
             article.setUpdateTime(LocalDateTime.now());
-            article.setContent(fileName);
         }
+        // 覆盖同一个草稿槽时缓存里还是上一份正文，不清掉会读到旧内容
+        rustFsUtil.evictContentCache(fileName);
 
-        // 写库必须在「删旧文件」之前：写库可能因标题唯一索引冲突等原因失败，
-        // 若先删了旧文件，DB 会指向一个已不存在的对象，正文永久变空且不可逆。
+        // 写库必须在对象落盘之后：写库可能因标题唯一索引冲突等原因失败，
+        // 若先写库、再上传失败，DB 会指向一个不存在的对象，正文永久变空且不可逆。
         boolean saved;
         try {
             if (type == 0) {
@@ -156,6 +189,14 @@ public class ArticleServiceImpl implements ArticleService {
                 UpdateWrapper<Article> cas = new UpdateWrapper<>();
                 cas.eq("id", article.getId()).eq("version", snapshot.version());
                 cas.setSql("version = version + 1");
+                if (Objects.equals(article.getState(), STATE_PUBLISHED)) {
+                    // 保存即发布（站长直接发布草稿 / 保留已发布状态改稿）：草稿槽升级为发布版本
+                    cas.setSql("content_version = content_version + 1");
+                    cas.set("content_draft_version", null);
+                } else {
+                    // 草稿只有一份：首次保存分配 cv+1，之后原地覆盖同一个槽
+                    cas.set("content_draft_version", contentSlot);
+                }
                 // 显式清掉旧驳回理由：实体里是 null（MyBatis-Plus 会跳过 null 字段），必须靠 wrapper 的 set
                 cas.set("reject_reason", null);
                 saved = articleMapper.update(article, cas) == 1;
@@ -166,39 +207,30 @@ public class ArticleServiceImpl implements ArticleService {
             }
         } catch (DuplicateKeyException e) {
             // 标题在作者内唯一：查重与写入之间被并发抢先，唯一索引兜底后转成字段错误
-            rustFsUtil.delete(fileName, "json");
+            discardUploadedContent(fileName, overwroteDraft);
             if (newCoverKey != null) {
                 rustFsUtil.delete(newCoverKey, "image");
             }
             throw new BusinessException("title", "你已写过同名文章！");
         } catch (Exception e) {
-            // 写库失败（如 DuplicateKeyException）：回收本次上传的新文件，旧文件始终没动过，
-            // 原样抛出交给上层转成友好提示。
-            rustFsUtil.delete(fileName, "json");
+            // 写库失败：只回收本次新写的对象；覆盖草稿槽时对象就是库里正在用的那个，不能删
+            discardUploadedContent(fileName, overwroteDraft);
             if (newCoverKey != null) {
                 rustFsUtil.delete(newCoverKey, "image");
             }
             throw e;
         }
         if (!saved) {
-            // 没写成功（更新时文章已被并发删除）：同样回收新文件，DB 保持指向旧文件
-            rustFsUtil.delete(fileName, "json");
+            // 没写成功（更新时文章已被并发删除）：同样回收新文件
+            discardUploadedContent(fileName, overwroteDraft);
             if (newCoverKey != null) {
                 rustFsUtil.delete(newCoverKey, "image");
             }
             throw new BusinessException("error", "文章已不存在，请刷新后重试");
         }
 
-        // 走到这里说明 DB 已指向新对象；旧对象删除失败只会留下孤儿，不影响可用性。
-        // 只在「更新」分支才需要清理旧对象——新增时本来就没有旧对象。
+        // 更新的旧正文一律不删：要么已被同名草稿槽覆盖，要么就是当前发布版，要留给时光机
         if (type != 0) {
-            // 旧正文的缓存键一起清（缓存的属主是 RustFsUtil，让它自己删）
-            if (!Objects.equals(oldContentName, fileName)) {
-                rustFsUtil.evictContentCache(oldContentName);
-                if (!rustFsUtil.delete(oldContentName, "json")) {
-                    log.warn("delete old content failed: articleId={}, key={}", article.getId(), oldContentName);
-                }
-            }
             // 换图或删图（新旧不一致）时，旧封面已无人引用；旧值为 NULL / 空串时无需清理
             if (oldImgName != null && !oldImgName.isEmpty()
                     && !Objects.equals(oldImgName, article.getCoverImg())
@@ -232,7 +264,7 @@ public class ArticleServiceImpl implements ArticleService {
         int offset = PageUtil.offset(pageNum, pageSize);
         List<Article> allArticles = articleMapper.allArticles(uid, pageNum, pageSize, categoryId, state, offset, search, timeOrder);
         for (Article article : allArticles) {
-            article.setContent(readCleanContent(article.getContent()));
+            article.setContent(readCleanContent(ArticleContentKeys.key(article)));
             if (!Objects.equals(article.getCoverImg(), "")) {
                 article.setCoverImgSrc(rustFsUtil.getPciUrl(article.getCoverImg()));
                 article.setCoverThumbSrc(rustFsUtil.getThumbUrl(article.getCoverImg()));
@@ -258,7 +290,7 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     public Article findArticleMetaById(int id) {
-        // 轻量读：content 仍是对象名、不读 RustFS，供保存 / 审核在入口构造快照
+        // 轻量读：正文对象名由 content_base + 版本拼出、不读 RustFS，供保存 / 审核在入口构造快照
         Article article = articleMapper.selectById(id);
         if (article != null) {
             Article.hideSensitiveDetail(List.of(article));
@@ -285,7 +317,7 @@ public class ArticleServiceImpl implements ArticleService {
         // 该实体既服务详情页也服务内部校验，但调用方都不需要「命中违禁词」这两个字段，
         // 一律清掉——详情接口对所有人开放，不能从这里反推词库
         Article.hideSensitiveDetail(List.of(article));
-        article.setContent(readCleanContent(article.getContent()));
+        article.setContent(readCleanContent(ArticleContentKeys.key(article)));
         if (!Objects.equals(article.getCoverImg(), "")) {
             article.setCoverImgSrc(rustFsUtil.getPciUrl(article.getCoverImg()));
             article.setCoverThumbSrc(rustFsUtil.getThumbUrl(article.getCoverImg()));
@@ -307,7 +339,13 @@ public class ArticleServiceImpl implements ArticleService {
             throw new BusinessException("error", "删除失败，请稍后重试");
         }
         rustFsUtil.delete(article.getCoverImg(), "image");
-        rustFsUtil.delete(article.getContent(), "json");
+        // 草稿槽与发布版是两个对象，两个都要删
+        if (article.getContentDraftVersion() != null) {
+            rustFsUtil.delete(ArticleContentKeys.key(article.getContentBase(), article.getContentDraftVersion()), "json");
+        }
+        if (article.getContentVersion() != null && article.getContentVersion() > 0) {
+            rustFsUtil.delete(ArticleContentKeys.key(article.getContentBase(), article.getContentVersion()), "json");
+        }
         stringRedisTemplateArticle.opsForHash().delete(ARTICLE_PENDING_VIEWS_KEY, String.valueOf(id));
         // 标记待删除：由定时任务统一从 agent 移除索引
         markDeletePending(id);
@@ -328,6 +366,15 @@ public class ArticleServiceImpl implements ArticleService {
             throw new BusinessException("error", "封面上传失败，请稍后重试");
         }
         return fileName;
+    }
+
+    /** 写库失败时回收本次写的正文；覆盖草稿槽时对象与库里正在用的是同一个，删了正文就没了 */
+    private void discardUploadedContent(String fileName, boolean overwroteDraft) {
+        if (overwroteDraft) {
+            return;
+        }
+        rustFsUtil.evictContentCache(fileName);
+        rustFsUtil.delete(fileName, "json");
     }
 
     /** 从对象存储取正文并做白名单清洗，用于覆盖修复前遗留的历史数据（正文会经 {@code v-html} 直接渲染）。 */
@@ -442,7 +489,7 @@ public class ArticleServiceImpl implements ArticleService {
             if (readContent) {
                 // 截断标记由提取器给出：按 length() 复判在正文含 emoji（非 BMP）时会漏掉省略号
                 TextExtractor.Summary summary = TextExtractor.summarize
-                        (rustFsUtil.getContent(article.getContent()), 100);
+                        (rustFsUtil.getContent(ArticleContentKeys.key(article)), 100);
                 article.setContent(summary.truncated() ? summary.text() + "..." : summary.text());
             }
             if (article.getCoverImg() != null && !article.getCoverImg().isEmpty()) {
@@ -474,7 +521,7 @@ public class ArticleServiceImpl implements ArticleService {
         List<Article> allArticles = articleMapper.findAllArticlesInMaster
                 (pageNum, pageSize, categoryId, state, userId, offset, search, searchType, nickName, timeOrder);
         for (Article article : allArticles) {
-            article.setContent(readCleanContent(article.getContent()));
+            article.setContent(readCleanContent(ArticleContentKeys.key(article)));
             if (!Objects.equals(article.getCoverImg(), "")) {
                 article.setCoverImgSrc(rustFsUtil.getPciUrl(article.getCoverImg()));
                 article.setCoverThumbSrc(rustFsUtil.getThumbUrl(article.getCoverImg()));
@@ -550,6 +597,9 @@ public class ArticleServiceImpl implements ArticleService {
             // 审核完毕的文章不再挂「命中违禁词」标记：当初已判无伤、或那个词早已从词表移除，
             // 再当敏感稿排在待审列表前面毫无意义。命中的词留在 sensitive_words 里，排查与调词表时还要看。
             updateWrapper.set("sensitive_hit", 0);
+            // 通过 = 草稿槽正式发布：指针前移、草稿清空；历史窗口由 cv 推出（最近 10 版）
+            updateWrapper.setSql("content_version = content_version + 1");
+            updateWrapper.set("content_draft_version", null);
         }
         if (articleMapper.update(null, updateWrapper) != 1) {
             // 0 行只说明「版本对不上」，具体是谁改的要看最新状态：
@@ -577,9 +627,65 @@ public class ArticleServiceImpl implements ArticleService {
         }
     }
 
+    @Override
+    public List<ArticleHistoryEntry> listHistory(int id, int userId) {
+        Article article = requireOwnedArticle(id, userId);
+        int end = article.getContentVersion() == null ? 0 : article.getContentVersion();
+        int start = ArticleContentKeys.historyStart(end);
+        List<ArticleHistoryEntry> entries = new ArrayList<>();
+        for (int version = start; version <= end; version++) {
+            RustFsUtil.ContentObject stored = rustFsUtil.getContentObject(
+                    ArticleContentKeys.key(article.getContentBase(), version));
+            if (stored == null) {
+                log.warn("history version missing: articleId={}, version={}", id, version);
+                continue;
+            }
+            entries.add(toEntry(version, stored, version == end));
+        }
+        return entries;
+    }
+
+    @Override
+    public ArticleHistoryEntry readHistory(int id, int version, int userId) {
+        Article article = requireOwnedArticle(id, userId);
+        int end = article.getContentVersion() == null ? 0 : article.getContentVersion();
+        if (version < 1 || version > end) {
+            throw new BusinessException("error", "该版本不存在！");
+        }
+        RustFsUtil.ContentObject stored = rustFsUtil.getContentObject(
+                ArticleContentKeys.key(article.getContentBase(), version));
+        if (stored == null) {
+            throw new BusinessException("error", "该版本正文读取失败，请稍后重试！");
+        }
+        ArticleHistoryEntry entry = toEntry(version, stored, version == end);
+        entry.setContent(RichTextCleaner.cleanToSafeHtml(stored.content()));
+        return entry;
+    }
+
+    private Article requireOwnedArticle(int id, int userId) {
+        Article article = articleMapper.selectById(id);
+        if (article == null) {
+            throw new BusinessException("error", "文章不存在！");
+        }
+        if (article.getCreateUser() == null || article.getCreateUser() != userId) {
+            throw new ForbiddenException();
+        }
+        return article;
+    }
+
+    private ArticleHistoryEntry toEntry(int version, RustFsUtil.ContentObject stored, boolean current) {
+        ArticleHistoryEntry entry = new ArticleHistoryEntry();
+        entry.setContentVersion(version);
+        entry.setTitle(stored.title());
+        entry.setSavedAt(stored.savedAt() == null ? null
+                : DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+                .withZone(ZoneId.systemDefault()).format(stored.savedAt()));
+        entry.setCurrent(current);
+        return entry;
+    }
+
     /** 按字符数截断（列宽 200），避免超长理由在写库时抛 Data too long */
-    private String truncate(String text, int maxLength) {
-        if (text == null || text.length() <= maxLength) {
+    private String truncate(String text, int maxLength) {        if (text == null || text.length() <= maxLength) {
             return text;
         }
         return text.substring(0, maxLength);

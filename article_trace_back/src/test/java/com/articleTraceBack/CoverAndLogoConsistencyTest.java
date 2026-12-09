@@ -1,5 +1,7 @@
 package com.articleTraceBack;
 
+import com.articleTraceBack.Utils.ArticleContentKeys;
+
 import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.exception.ArticleConcurrentEditException;
 import com.articleTraceBack.exception.BusinessException;
@@ -64,7 +66,8 @@ public class CoverAndLogoConsistencyTest {
     private int insertArticle(int userId, String title, String coverKey) {
         Article a = new Article();
         a.setTitle(title);
-        a.setContent("zz-test-content.json");
+        a.setContentBase("zz-test-content");
+        a.setContentDraftVersion(1);
         a.setState(ArticleService.STATE_DRAFT);
         a.setCreateUser(userId);
         a.setCreateTime(LocalDateTime.now());
@@ -76,7 +79,7 @@ public class CoverAndLogoConsistencyTest {
     /** 入口快照：模拟 controller 在请求进入时读到的版本 */
     private ArticleSnapshot snapshotOf(int id) {
         Article raw = articleMapper.selectById(id);
-        return new ArticleSnapshot(raw.getState(), raw.getContent(), raw.getCoverImg(), raw.getVersion());
+        return new ArticleSnapshot(raw.getState(), ArticleContentKeys.key(raw), raw.getCoverImg(), raw.getVersion());
     }
 
     private MockMultipartFile coverImage(String name) {        // 必须是真 PNG 头：FileCheckUtil 会校验内容魔数，假字节会被正确地拒掉
@@ -302,8 +305,8 @@ public class CoverAndLogoConsistencyTest {
         // 串行化后两次都成功是正确行为，强行断言冲突反而会偶发失败。
         assertEquals(2, ok.get() + conflict.get(), "每个提交要么成功、要么收到冲突");
         assertTrue(ok.get() >= 1, "至少要有一个成功");
-        String stored = articleMapper.selectById(id).getContent();
-        assertNotNull(stored, "库里必须仍指向一个正文对象");
-        assertTrue(stored.endsWith(".json"));
+        Article stored = articleMapper.selectById(id);
+        assertNotNull(stored.getContentBase(), "库里必须仍有正文对象前缀");
+        assertTrue(ArticleContentKeys.key(stored).endsWith(".json"));
     }
 }

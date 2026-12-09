@@ -62,7 +62,12 @@ public class UserPublishedCountTest {
     private Integer insert(int uid, int state) {
         Article a = new Article();
         a.setTitle("发布计数测试-" + TestFixtures.unique() + "-" + state);
-        a.setContent("published-count-test");
+        a.setContentBase("published-count-test");
+        if (Integer.valueOf(1).equals(state)) {
+            a.setContentVersion(1);
+        } else {
+            a.setContentDraftVersion(1);
+        }
         a.setState(state);
         a.setCreateUser(uid);
         a.setCreateTime(LocalDateTime.now());

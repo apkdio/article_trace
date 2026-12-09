@@ -57,10 +57,11 @@ public class ArticleTitleConflictGuardTest {
         ThreadLocalUtil.remove();
     }
 
-    private int insertArticle(int userId, String title, String contentKey) {
+    private int insertArticle(int userId, String title, String contentBase) {
         Article a = new Article();
         a.setTitle(title);
-        a.setContent(contentKey);
+        a.setContentBase(contentBase);
+        a.setContentDraftVersion(1);
         a.setState(ArticleService.STATE_DRAFT);
         a.setCreateUser(userId);
         a.setCreateTime(LocalDateTime.now());
@@ -80,10 +81,10 @@ public class ArticleTitleConflictGuardTest {
     @Test
     public void serialTitleConflictRejectedBeforeTouchingStorage() {
         int userId = fixtures.ensureUser(AUTHOR);
-        String oldKey = "zz-test-guard-" + System.nanoTime() + ".json";
-        int target = insertArticle(userId, "zz-test-目标文章-" + System.nanoTime(), oldKey);
+        String oldBase = "zz-test-guard-" + System.nanoTime();
+        int target = insertArticle(userId, "zz-test-目标文章-" + System.nanoTime(), oldBase);
         String occupied = "zz-test-已占用标题-" + System.nanoTime();
-        insertArticle(userId, occupied, "zz-test-other.json");
+        insertArticle(userId, occupied, "zz-test-other");
 
         // 给一个真实分类：Controller 在校验开头就做了 int categoryId = article.getCategoryId()，
         // 传 null 会先触发拆箱 NPE，测不到我们关心的重名分支
@@ -112,7 +113,7 @@ public class ArticleTitleConflictGuardTest {
         verify(rustFsUtil, never()).delete(anyString(), anyString());
 
         // DB 里的正文指向也没变
-        assertEquals(oldKey, articleMapper.selectById(target).getContent(),
+        assertEquals(oldBase, articleMapper.selectById(target).getContentBase(),
                 "被拒绝的请求不应改动正文指向");
     }
 }

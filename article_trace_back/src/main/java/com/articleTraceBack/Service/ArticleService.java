@@ -2,6 +2,7 @@ package com.articleTraceBack.Service;
 
 import com.articleTraceBack.Utils.AhoCorasickUtil;
 import com.articleTraceBack.pojo.Article;
+import com.articleTraceBack.pojo.ArticleHistoryEntry;
 import com.articleTraceBack.pojo.ArticleSnapshot;
 import com.articleTraceBack.pojo.PageBean;
 import org.springframework.web.multipart.MultipartFile;
@@ -27,7 +28,7 @@ public interface ArticleService {
 
     Article findArticleByIdWithEntity(int id);
 
-    /** 轻量读取：{@code content} 仍是对象名、不读对象存储，供保存 / 审核在入口构造快照 */
+    /** 轻量读取：只取 meta（对象名由 content_base + 版本拼出），不读对象存储，供保存 / 审核在入口构造快照 */
     Article findArticleMetaById(int id);
 
     /** 批量轻量读取（版本探针用）：只取 meta，不读正文对象 */
@@ -69,4 +70,10 @@ public interface ArticleService {
     void addViews(String username, int articleId);
 
     List<Article> getViewsTop10();
+
+    /** 时光机：已发布过的版本列表（只含发布版，不含草稿槽）；非本人文章抛 403 */
+    List<ArticleHistoryEntry> listHistory(int id, int userId);
+
+    /** 取某一版正文；不在窗口内或非本人文章时抛业务异常 / 403 */
+    ArticleHistoryEntry readHistory(int id, int version, int userId);
 }

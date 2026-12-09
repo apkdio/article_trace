@@ -73,7 +73,8 @@ public class AgentSyncRetryTest {
         a.setTitle("标题" + id);
         a.setState(1);
         a.setCreateUser(1);
-        a.setContent("zz-test-sync.json");
+        a.setContentBase("zz-test-sync");
+        a.setContentVersion(1);
         a.setCreateTime(LocalDateTime.now());
         return a;
     }

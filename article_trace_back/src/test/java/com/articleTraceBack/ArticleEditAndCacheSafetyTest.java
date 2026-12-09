@@ -1,6 +1,7 @@
 package com.articleTraceBack;
 
 import com.articleTraceBack.Service.ArticleService;
+import com.articleTraceBack.Utils.ArticleContentKeys;
 import com.articleTraceBack.exception.ArticleConcurrentEditException;
 import com.articleTraceBack.Utils.RustFsUtil;
 import com.articleTraceBack.constant.RedisKeys;
@@ -75,13 +76,15 @@ public class ArticleEditAndCacheSafetyTest {
     /** 入口快照：模拟 controller 在请求进入时读到的版本 */
     private ArticleSnapshot snapshotOf(int id) {
         Article raw = articleMapper.selectById(id);
-        return new ArticleSnapshot(raw.getState(), raw.getContent(), raw.getCoverImg(), raw.getVersion());
+        return new ArticleSnapshot(raw.getState(), ArticleContentKeys.key(raw), raw.getCoverImg(), raw.getVersion());
     }
 
-    /** 造一篇直接指定正文对象名的文章（绕过上传，便于断言） */
-    private int insertArticle(int userId, String title, String contentKey) {        Article a = new Article();
+    /** 造一篇直接指定正文对象名前缀的文章（绕过上传，便于断言） */
+    private int insertArticle(int userId, String title, String contentBase) {
+        Article a = new Article();
         a.setTitle(title);
-        a.setContent(contentKey);
+        a.setContentBase(contentBase);
+        a.setContentDraftVersion(1);
         a.setState(ArticleService.STATE_DRAFT);
         a.setCreateUser(userId);
         a.setCreateTime(LocalDateTime.now());
@@ -99,9 +102,9 @@ public class ArticleEditAndCacheSafetyTest {
     @Test
     public void editKeepsOldContentWhenTitleConflicts() {
         int userId = fixtures.ensureUser(AUTHOR);
-        String oldKey = "zz-test-old-" + System.nanoTime() + ".json";
-        int id = insertArticle(userId, "zz-test-标题A-" + System.nanoTime(), oldKey);
-        insertArticle(userId, "zz-test-标题B-" + System.nanoTime(), "zz-test-other.json");
+        String oldBase = "zz-test-old-" + System.nanoTime();
+        int id = insertArticle(userId, "zz-test-标题A-" + System.nanoTime(), oldBase);
+        insertArticle(userId, "zz-test-标题B-" + System.nanoTime(), "zz-test-other");
         // 取库里那篇「标题B」的标题，制造唯一索引冲突
         String conflictTitle = articleMapper.selectObjs(
                         new QueryWrapper<Article>().select("title")
@@ -121,18 +124,19 @@ public class ArticleEditAndCacheSafetyTest {
         assertThrows(Exception.class, () -> articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", snapshotOf(id)),
                 "标题撞唯一索引应当抛异常（由上层转友好提示）");
 
-        // 核心断言：旧正文对象从未被删除
-        verify(rustFsUtil, never()).delete(eq(oldKey), eq("json"));
-        // DB 仍指向旧对象，正文未丢
-        assertEquals(oldKey, articleMapper.selectById(id).getContent(),
+        // 核心断言：没有任何正文对象被删（覆盖草稿槽时对象与库里正在用的一致，删了就丢正文）
+        verify(rustFsUtil, never()).delete(ArgumentMatchers.argThat(k -> k != null && k.endsWith(".json")), eq("json"));
+        // DB 仍指向原前缀
+        assertEquals(oldBase, articleMapper.selectById(id).getContentBase(),
                 "写库失败时 DB 必须仍指向旧的正文对象");
     }
 
     @Test
-    public void editDeletesOldContentOnlyAfterSuccessfulSave() {
+    public void draftSaveOverwritesSameSlotWithoutDeletingContent() {
         int userId = fixtures.ensureUser(AUTHOR);
-        String oldKey = "zz-test-old2-" + System.nanoTime() + ".json";
-        int id = insertArticle(userId, "zz-test-正常编辑-" + System.nanoTime(), oldKey);
+        String base = "zz-test-old2-" + System.nanoTime();
+        int id = insertArticle(userId, "zz-test-正常编辑-" + System.nanoTime(), base);
+        String before = ArticleContentKeys.key(articleMapper.selectById(id));
 
         given(rustFsUtil.upload(any(), anyString(), anyString())).willReturn(true);
         given(rustFsUtil.delete(anyString(), anyString())).willReturn(true);
@@ -146,11 +150,46 @@ public class ArticleEditAndCacheSafetyTest {
 
         articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", snapshotOf(id));
 
-        // 写库成功后旧对象才被清理
-        verify(rustFsUtil).delete(eq(oldKey), eq("json"));
+        // 草稿不占版本：仍写同一个槽，且不删正在用的对象
         Article after = articleMapper.selectById(id);
-        assertNotNull(after.getContent());
-        assertTrue(after.getContent().endsWith(".json"), "content 应指向新的对象名");
+        assertEquals(before, ArticleContentKeys.key(after), "草稿保存应覆盖同一个版本槽");
+        verify(rustFsUtil, never()).delete(ArgumentMatchers.argThat(k -> k != null && k.endsWith(".json")), eq("json"));
+    }
+
+    /** 草稿只有一份：连存两次写同一个槽、不动 content_version；改成发布才把指针交给它 */
+    @Test
+    public void draftSaveReusesSameSlotUntilPublished() {
+        int userId = fixtures.ensureUser(AUTHOR);
+        String base = "zz-test-draft-" + System.nanoTime();
+        int id = insertArticle(userId, "zz-test-草稿槽-" + System.nanoTime(), base);
+        given(rustFsUtil.upload(any(), anyString(), anyString())).willReturn(true);
+        given(rustFsUtil.delete(anyString(), anyString())).willReturn(true);
+
+        Article edit = new Article();
+        edit.setId(id);
+        edit.setCreateUser(userId);
+        edit.setTitle("zz-test-草稿槽改-" + System.nanoTime());
+        edit.setContent("第一稿");
+        edit.setState(ArticleService.STATE_DRAFT);
+        articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", snapshotOf(id));
+
+        Article afterDraft = articleMapper.selectById(id);
+        assertEquals(1, afterDraft.getContentDraftVersion(), "草稿槽仍在 v1");
+        assertEquals(0, afterDraft.getContentVersion(), "草稿不推进发布版本");
+
+        // 再存一次草稿：同一个槽、同一个对象
+        edit.setContent("第二稿");
+        articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", snapshotOf(id));
+        verify(rustFsUtil, org.mockito.Mockito.times(2))
+                .upload(any(), anyString(), eq(base + "_v1.json"));
+        assertEquals(1, articleMapper.selectById(id).getContentDraftVersion());
+
+        // 改成发布：指针指向草稿槽，草稿清空
+        edit.setState(ArticleService.STATE_PUBLISHED);
+        articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", snapshotOf(id));
+        Article afterPublish = articleMapper.selectById(id);
+        assertEquals(1, afterPublish.getContentVersion());
+        assertNull(afterPublish.getContentDraftVersion());
     }
 
     @Test
@@ -226,12 +265,12 @@ public class ArticleEditAndCacheSafetyTest {
                 "并发下状态必须停留在审核结果上");
     }
 
-    /** P1-10：保存成功后，旧正文的缓存键要一并清掉，不能等 TTL 自然过期 */
+    /** P1-10：保存成功后，本次写入的正文缓存键要清掉，不能等 TTL 自然过期 */
     @Test
     public void editEvictsOldContentCacheKey() {
         int userId = fixtures.ensureUser(AUTHOR);
-        String oldKey = "zz-test-old4-" + System.nanoTime() + ".json";
-        int id = insertArticle(userId, "zz-test-缓存键清理-" + System.nanoTime(), oldKey);
+        String base = "zz-test-old4-" + System.nanoTime();
+        int id = insertArticle(userId, "zz-test-缓存键清理-" + System.nanoTime(), base);
 
         given(rustFsUtil.upload(any(), anyString(), anyString())).willReturn(true);
         given(rustFsUtil.delete(anyString(), anyString())).willReturn(true);
@@ -244,14 +283,15 @@ public class ArticleEditAndCacheSafetyTest {
         edit.setState(ArticleService.STATE_DRAFT);
 
         articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", snapshotOf(id));
-        verify(rustFsUtil).evictContentCache(oldKey);
+        // 草稿槽原地覆盖，缓存里还是上一份正文
+        verify(rustFsUtil).evictContentCache(base + "_v1.json");
     }
 
     /** 编辑提交整行数据：views / create_time 不得被请求体里的旧值回写 */
     @Test
     public void saveDoesNotOverwriteViewsOrCreateTime() {
         int userId = fixtures.ensureUser(AUTHOR);
-        int id = insertArticle(userId, "zz-test-写回-" + System.nanoTime(), "zz-test-old5.json");
+        int id = insertArticle(userId, "zz-test-写回-" + System.nanoTime(), "zz-test-old5");
         articleMapper.update(null, new UpdateWrapper<Article>().eq("id", id).setSql("views = views + 7"));
         Article before = articleMapper.selectById(id);
 

@@ -51,7 +51,12 @@ public class ArticleSearchDbTest {
     private int insertArticle(int userId, String title, int state, LocalDateTime createTime) {
         Article a = new Article();
         a.setTitle(title);
-        a.setContent("zz-test-search.json");
+        a.setContentBase("zz-test-search");
+        if (Integer.valueOf(1).equals(state)) {
+            a.setContentVersion(1);
+        } else {
+            a.setContentDraftVersion(1);
+        }
         a.setState(state);
         a.setCreateUser(userId);
         a.setCreateTime(createTime);

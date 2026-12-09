@@ -44,7 +44,8 @@ public class ArticleListSortTest {
     private int insertArticle(int userId, String title, LocalDateTime createTime) {
         Article a = new Article();
         a.setTitle(title);
-        a.setContent("zz-test-sort-content.json");
+        a.setContentBase("zz-test-sort-content");
+        a.setContentDraftVersion(1);
         a.setState(ArticleService.STATE_DRAFT);
         a.setCreateUser(userId);
         a.setCreateTime(createTime);

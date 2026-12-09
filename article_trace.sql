@@ -31,7 +31,9 @@ DROP TABLE IF EXISTS `article`;
 CREATE TABLE `article` (
   `id` int NOT NULL AUTO_INCREMENT COMMENT 'ID',
   `title` varchar(30) NOT NULL COMMENT '文章标题',
-  `content` varchar(50) NOT NULL COMMENT '正文对象名',
+  `content_base` varchar(50) NOT NULL COMMENT '正文对象名前缀（不含版本与 .json）',
+  `content_version` int NOT NULL DEFAULT '0' COMMENT '已发布版本指针；0=从未发布',
+  `content_draft_version` int DEFAULT NULL COMMENT '草稿槽版本；非空时正文读该版本，不占历史',
   `cover_img` varchar(128) DEFAULT NULL COMMENT '文章封面',
   `state` int NOT NULL DEFAULT '0' COMMENT '文章状态: 0-草稿 1-已发布 2-待审核 3-已驳回',
   `reject_reason` varchar(200) DEFAULT NULL COMMENT '驳回理由（state=3 时有效；通过发布或作者重新提交后清空）',

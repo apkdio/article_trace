@@ -1,5 +1,7 @@
 package com.articleTraceBack;
 
+import com.articleTraceBack.Utils.ArticleContentKeys;
+
 import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.mapper.ArticleMapper;
@@ -129,6 +131,55 @@ public class ArticleStateMachineTest {
         }
     }
 
+    /** 审核通过 = 作者最后保存的草稿槽正式发布：content_version 前移一版 */
+    @Test
+    public void approveAdvancesContentVersion() {
+        Integer id = insertArticle(ArticleService.STATE_PENDING);
+        try {
+            Article before = articleMapper.selectById(id);
+            articleService.updateState(id, ArticleService.STATE_PUBLISHED, null, snapshotOf(id));
+            Article after = articleMapper.selectById(id);
+            assertEquals(before.getContentVersion() + 1, after.getContentVersion(),
+                    "通过后正文版本应前移，正文对象不搬家");
+            assertNull(after.getContentDraftVersion(), "发布后草稿槽应清空");
+        } finally {
+            articleMapper.deleteById(id);
+        }
+    }
+
+    /** 审核通过把草稿槽升级为发布版本，草稿清空 */
+    @Test
+    public void approveMovesPointerToDraftSlot() {
+        Integer id = insertArticle(ArticleService.STATE_PENDING);
+        try {
+            articleMapper.update(null, new UpdateWrapper<Article>().eq("id", id)
+                    .set("content_version", 10)
+                    .set("content_draft_version", 11));
+            articleService.updateState(id, ArticleService.STATE_PUBLISHED, null, snapshotOf(id));
+            Article after = articleMapper.selectById(id);
+            assertEquals(11, after.getContentVersion());
+            assertNull(after.getContentDraftVersion());
+        } finally {
+            articleMapper.deleteById(id);
+        }
+    }
+
+    /** 追回已发布文章只是改状态：不复制正文、不产生草稿，继续读发布版 */
+    @Test
+    public void rejectPublishedKeepsPublishedContent() {
+        Integer id = insertArticle(ArticleService.STATE_PUBLISHED);
+        try {
+            Article before = articleMapper.selectById(id);
+            articleService.updateState(id, ArticleService.STATE_REJECTED, "追回误审", snapshotOf(id));
+            Article after = articleMapper.selectById(id);
+            assertEquals(ArticleService.STATE_REJECTED, after.getState());
+            assertEquals(before.getContentVersion(), after.getContentVersion(), "追回不改变版本指针");
+            assertNull(after.getContentDraftVersion(), "追回不产生草稿");
+        } finally {
+            articleMapper.deleteById(id);
+        }
+    }
+
     /** 两个站长同时审：后点的人拿着旧快照，提示要说明「已被其他站长处理」 */
     @Test
     public void secondReviewerOnStaleSnapshotIsToldHandledByAnotherMaster() {
@@ -165,7 +216,7 @@ public class ArticleStateMachineTest {
     /** 入口快照：模拟 controller 在请求进入时读到的状态与版本 */
     private ArticleSnapshot snapshotOf(Integer id) {
         Article raw = articleMapper.selectById(id);
-        return new ArticleSnapshot(raw.getState(), raw.getContent(), raw.getCoverImg(), raw.getVersion());
+        return new ArticleSnapshot(raw.getState(), ArticleContentKeys.key(raw), raw.getCoverImg(), raw.getVersion());
     }
 
     /**
@@ -177,7 +228,12 @@ public class ArticleStateMachineTest {
     private Integer insertArticle(int state) {
         Article a = new Article();
         a.setTitle("状态机测试-" + System.currentTimeMillis());
-        a.setContent("state-machine-test");
+        a.setContentBase("state-machine-test");
+        if (Integer.valueOf(1).equals(state)) {
+            a.setContentVersion(1);
+        } else {
+            a.setContentDraftVersion(1);
+        }
         a.setState(state);
         a.setCreateUser(fixtures.ensureUser(AUTHOR));
         a.setCreateTime(LocalDateTime.now());

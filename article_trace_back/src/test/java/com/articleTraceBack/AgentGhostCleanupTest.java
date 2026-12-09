@@ -53,7 +53,12 @@ public class AgentGhostCleanupTest {
     private int insertArticle(int userId, int state) {
         Article a = new Article();
         a.setTitle("zz-test-ghost-" + System.nanoTime());
-        a.setContent("zz-test-ghost-content.json");
+        a.setContentBase("zz-test-ghost-content");
+        if (Integer.valueOf(1).equals(state)) {
+            a.setContentVersion(1);
+        } else {
+            a.setContentDraftVersion(1);
+        }
         a.setState(state);
         a.setCreateUser(userId);
         a.setCreateTime(LocalDateTime.now());

@@ -76,7 +76,8 @@ public class ReportServiceTest {
 
         Article article = new Article();
         article.setTitle("zy-report-" + seed);
-        article.setContent("zz-test-content.json");
+        article.setContentBase("zz-test-content");
+        article.setContentVersion(1);
         article.setState(1);
         article.setCreateUser(authorId);
         article.setCreateTime(LocalDateTime.now());

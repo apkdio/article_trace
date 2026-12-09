@@ -25,8 +25,20 @@ public class Article {
 
     @NotNull(message = "不能为空！")
     @NotEmpty
-    private String content;//文章内容
+    @TableField(exist = false)
+    private String content;//正文 HTML（请求）/ 列表摘要（响应），不是数据库列
     private String coverImg;//封面图像
+
+    /** 正文对象名前缀：新增时生成一次，之后不再变；对象名由它与版本号拼出 */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private String contentBase;
+
+    /** 已发布版本指针；0 表示从未发布 */
+    private Integer contentVersion;
+
+    /** 草稿槽版本：非空表示存在未发布的稿子，读取时优先它；不占历史 */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    private Integer contentDraftVersion;
 
     @NotNull(message = "不能为空！")
     private Integer state;//发布状态 驳回 3 | 待审核 2 | 已发布1 | 草稿 0

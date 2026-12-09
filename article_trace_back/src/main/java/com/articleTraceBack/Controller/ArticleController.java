@@ -7,12 +7,14 @@ import com.articleTraceBack.Service.Support.ArticleReviewLock;
 import com.articleTraceBack.Service.Support.ArticleSensitivityGuard;
 import com.articleTraceBack.Service.UserService;
 import com.articleTraceBack.Utils.AhoCorasickUtil;
+import com.articleTraceBack.Utils.ArticleContentKeys;
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.exception.ForbiddenException;
 import com.articleTraceBack.Utils.PageUtil;
 import com.articleTraceBack.Utils.RichTextCleaner;
 import com.articleTraceBack.Utils.CurrentUser;
 import com.articleTraceBack.pojo.Article;
+import com.articleTraceBack.pojo.ArticleHistoryEntry;
 import com.articleTraceBack.pojo.ArticleSnapshot;
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.pojo.Result;
@@ -179,7 +181,7 @@ public class ArticleController {
         // 快照取「进入接口时」的读数：保存与审核并发时，版本号 CAS 会让后到的一方落空。
         // 前端传了加载时的版本就以客户端为准，没传则回退到本次入口读数（兼容旧前端）
         Long expectedVersion = article.getVersion() != null ? article.getVersion() : art.getVersion();
-        ArticleSnapshot snapshot = new ArticleSnapshot(art.getState(), art.getContent(),
+        ArticleSnapshot snapshot = new ArticleSnapshot(art.getState(), ArticleContentKeys.key(art),
                 art.getCoverImg(), expectedVersion);
         articleService.articleAddOrUpdate(article, 1, cover, username, snapshot);
         return Result.success(savedResult(article, roleType));
@@ -377,11 +379,26 @@ public class ArticleController {
             throw new BusinessException("error", "文章不存在！");
         }
         Long expectedVersion = version != null ? version : meta.getVersion();
-        ArticleSnapshot snapshot = new ArticleSnapshot(meta.getState(), meta.getContent(),
+        ArticleSnapshot snapshot = new ArticleSnapshot(meta.getState(), ArticleContentKeys.key(meta),
                 meta.getCoverImg(), expectedVersion);
         articleService.updateState(id, state, rejectReason, snapshot);
         // 审核完成即释放占用，不必等 TTL
         articleReviewLock.release(id, me.id());
         return Result.success();
+    }
+
+    /** 时光机：本人文章的已发布版本列表 */
+    @GetMapping("/history/{id}")
+    public Result<List<ArticleHistoryEntry>> history(@PathVariable("id") int id) {
+        CurrentUser.Session me = CurrentUser.require();
+        return Result.success(articleService.listHistory(id, me.id()));
+    }
+
+    /** 时光机：取某一版正文（只读） */
+    @GetMapping("/history/{id}/{version}")
+    public Result<ArticleHistoryEntry> historyVersion(@PathVariable("id") int id,
+                                                      @PathVariable("version") int version) {
+        CurrentUser.Session me = CurrentUser.require();
+        return Result.success(articleService.readHistory(id, version, me.id()));
     }
 }

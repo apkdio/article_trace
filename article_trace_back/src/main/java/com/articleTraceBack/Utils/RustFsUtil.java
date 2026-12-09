@@ -34,6 +34,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
@@ -274,7 +275,8 @@ public class RustFsUtil {
     /**
      * 读取内容桶中的正文 JSON。
      *
-     * 对象名每次保存都会换新、内容不可变，所以按 key 缓存天然安全，不需要失效逻辑；
+     * 正文对象按「版本槽」命名：已发布版本永不改写，缓存天然安全；草稿槽会原地覆盖，
+     * 写入方必须调用 {@link #evictContentCache} 清掉旧值（保存路径已经这么做）。
      * 读失败不写缓存，免得把一次失败固定住一整天。
      */
     public String getContent(String fileKey) {
@@ -293,11 +295,31 @@ public class RustFsUtil {
         }
     }
 
+    /** 正文对象的内容与元数据；历史列表要 title 与保存时间 */
+    public record ContentObject(String title, String content, Instant savedAt) {
+    }
+
+    public ContentObject getContentObject(String fileKey) {
+        GetObjectRequest request = GetObjectRequest.builder().bucket(contentBucket).key(fileKey).build();
+        try (ResponseInputStream<GetObjectResponse> s3Object =
+                     s3Client.getObject(request, ResponseTransformer.toInputStream())) {
+            Map<String, Object> data = objectMapper.readValue(s3Object, new TypeReference<>() {
+            });
+            Object title = data.get("title");
+            Object content = data.get("content");
+            return new ContentObject(title == null ? "" : title.toString(),
+                    content == null ? "" : content.toString(),
+                    s3Object.response().lastModified());
+        } catch (Exception e) {
+            log.error("read content object failed: key={}", fileKey, e);
+            return null;
+        }
+    }
+
     /** 生成图片临时访问链接（预签名 URL，缓存 3 天） */
     public String getPciUrl(String fileKey) {
         return getPciUrl(fileKey, "image");
     }
-
     /** 清掉某份正文的缓存键：保存成功后旧对象已删，键留着只会在 TTL 内白占 Redis */
     public void evictContentCache(String fileKey) {
         if (fileKey != null && !fileKey.isBlank()) {
@@ -434,7 +456,6 @@ public class RustFsUtil {
     /** 从对象存储的 JSON 中取出 content 字段 */
     public static String extractFieldFromJson(S3Client s3Client, String bucket,
                                               String key) throws IOException {
-
         GetObjectRequest request = GetObjectRequest.builder()
                 .bucket(bucket)
                 .key(key)
