@@ -108,6 +108,15 @@ S3:
   contentBucket: ${RUSTFS_CONTENT_BUCKET:content} # 文章内容存储桶
   avatarBucket: ${RUSTFS_AVATAR_BUCKET:avatar} # 头像待审存储桶
 
+rustfs:
+  reconcile:
+    enabled: ${RUSTFS_RECONCILE_ENABLED:false}      # 孤儿对象对账总开关
+    cron: "${RUSTFS_RECONCILE_CRON:0 30 3 * * ?}"
+    dryRun: ${RUSTFS_RECONCILE_DRY_RUN:true}
+    graceHours: ${RUSTFS_RECONCILE_GRACE_HOURS:24}
+    deleteLimit: ${RUSTFS_RECONCILE_DELETE_LIMIT:500}
+    abortRatio: ${RUSTFS_RECONCILE_ABORT_RATIO:0.3}
+
 thumbnail:
   backfill:
     enabled: false        # 存量缩略图补齐：需要时一次性置 true

@@ -23,7 +23,10 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.S3Object;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
@@ -35,9 +38,11 @@ import java.io.InputStream;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 @Slf4j
 @Component
@@ -381,11 +386,37 @@ public class RustFsUtil {
         return getPciUrl(THUMB_PREFIX + fileKey, fileType);
     }
 
+    /** 桶内对象的一条元数据（对账用） */
+    public record StoredObject(String key, Instant lastModified, long size) {
+    }
+
+    /** 逐页列出某个桶的全部对象；类型未知时什么都不做 */
+    public void listObjects(String type, Consumer<StoredObject> consumer) {
+        String bucket = bucketOf(type);
+        if (bucket == null) {
+            return;
+        }
+        ListObjectsV2Request request = ListObjectsV2Request.builder().bucket(bucket).build();
+        for (ListObjectsV2Response page : s3Client.listObjectsV2Paginator(request)) {
+            for (S3Object object : page.contents()) {
+                consumer.accept(new StoredObject(object.key(), object.lastModified(), object.size()));
+            }
+        }
+    }
+
+    /** 清掉图片的预签名缓存（原图与缩略图各一个键），对账删除后避免 Redis 里留死链 */
+    public void evictPresignCache(String key, String fileType) {
+        String bucket = bucketOf(fileType);
+        if (bucket == null || key == null || key.isEmpty()) {
+            return;
+        }
+        stringRedisTemplate.delete(List.of(bucket + ":" + key, bucket + ":" + THUMB_PREFIX + key));
+    }
+
     /**
      * 判断对象是否存在
      */
-    public boolean exists(String key, String fileType) {
-        String bucket = bucketOf(fileType);
+    public boolean exists(String key, String fileType) {        String bucket = bucketOf(fileType);
         if (bucket == null || key == null || key.isEmpty()) {
             return false;
         }

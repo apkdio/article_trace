@@ -102,6 +102,16 @@ S3:
   picBucket: "pic" # 图片存储桶（封面等既有图片）
   contentBucket: "content" # 文章内容存储桶
   avatarBucket: "avatar" # 头像待审存储桶
+
+rustfs:
+  reconcile:
+    enabled: ${RUSTFS_RECONCILE_ENABLED:false}      # 孤儿对象对账总开关，默认关
+    cron: "${RUSTFS_RECONCILE_CRON:0 30 3 * * ?}"   # 每天凌晨 3:30
+    dryRun: ${RUSTFS_RECONCILE_DRY_RUN:true}        # true 只出报表不删；上线先观察几天
+    graceHours: ${RUSTFS_RECONCILE_GRACE_HOURS:24}  # 只删超过这个时长的对象（覆盖「上传后还没写库」的窗口）
+    deleteLimit: ${RUSTFS_RECONCILE_DELETE_LIMIT:500}  # 单轮最多删多少个
+    abortRatio: ${RUSTFS_RECONCILE_ABORT_RATIO:0.3}    # 孤儿占比超过它本轮不删，只报警
+
 thumbnail:
   backfill:
     enabled: false          # 存量缩略图补齐（一次性，需要时置 true）

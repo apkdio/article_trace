@@ -240,6 +240,14 @@ article_trace_back/
 
 **缩略图机制**：上传图片时自动生成缩略图（Thumbnailator 等比缩放至 400px 宽，JPEG 质量 0.8），以 `thumb_` 前缀与原图同桶存储；删除图片时连带删除缩略图。封面、头像、评论头像、作者卡头像均返回缩略图 URL（`*ThumbSrc`），列表/小尺寸展示用缩略图、详情/预览用原图。存量图片可通过 `thumbnail.backfill.enabled=true` 启动时一次性补齐（无封面/头像的记录自动跳过）。
 
+**孤儿对象对账（`ObjectReconcileTask` + `Service/Support/ObjectReconcileService`）**：每天凌晨把三个桶和 MySQL 的引用清单对一遍，删「没人引用、且超过 `graceHours`（默认 24h）」的对象。
+
+- 白名单：content 桶按每篇文章的 `max(1, cv-9)..cv` 加草稿槽展开；pic 桶收封面、`user.user_pic`、`comments.user_pic` 及各自的 `thumb_`；avatar 桶只收 `status=0` 的待审头像。
+- 只做正向清理：库里有、对象没有（缩略图生成失败等）只计数不修。
+- 三道闸：`dryRun`（默认 true，只出报表）、`deleteLimit`（单轮上限）、`abortRatio`（孤儿占比超阈值本轮不删）。
+- 形态白名单：content 只认 `_v{n}.json` 与迁移前的老对象名 `时间戳-用户id[-随机8位].json`；图片只认常见扩展名，其它形态只报告。
+- 开关与参数：`rustfs.reconcile.{enabled,cron,dryRun,graceHours,deleteLimit,abortRatio}`，四份配置同步。
+
 ### 9. 浏览量统计（SyncRedisToDbTask）
 
 ```mermaid
