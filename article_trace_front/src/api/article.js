@@ -61,6 +61,16 @@ export function releaseArticleReviewLockService(id) {
     return request.delete("/article/review-lock/" + id)
 }
 
+/** 时光机：本人文章的已发布版本列表 */
+export function getArticleHistoryService(id) {
+    return request.get("/article/history/" + id)
+}
+
+/** 时光机：取某一版正文（只读） */
+export function getArticleHistoryVersionService(id, version) {
+    return request.get(`/article/history/${id}/${version}`)
+}
+
 /**
  * 审核文章：state=1 通过发布 / 3 驳回（驳回必须带理由，作者会看到）。
  * version 是审阅时那一行的版本号，后端据此拒绝「审的是旧稿」。

@@ -1,6 +1,6 @@
 <script setup>
 
-import {Delete, Edit, Plus, Picture, Search, User, Calendar, Timer, UserFilled} from '@element-plus/icons-vue'
+import {Clock, Delete, Edit, Plus, Picture, Search, User, Calendar, Timer, UserFilled} from '@element-plus/icons-vue'
 import cover from '@/assets/defaultCover.jpg'
 import {nextTick, onBeforeUnmount, onMounted, computed, ref, watch} from 'vue'
 import {clearDraft, loadDraft, saveDraft} from '@/utils/articleDraft.js'
@@ -8,6 +8,7 @@ import SessionExpiryChip from '@/components/SessionExpiryChip.vue'
 import {addCategory, getAllCategories} from "@/api/category.js";
 import {
   addArticleService, deleteArticleService,
+  getArticleHistoryService, getArticleHistoryVersionService,
   getArticleVersionService, getArticleWithConditions, getArticleWithConditionsMaster,
   updateArticleService
 } from "@/api/article.js";
@@ -296,10 +297,78 @@ const markdownText = ref('')
 let insertIndex = null
 
 const openPreview = async (row) => {
+  historyMode.value = false
   previewData.value = row
   previewDrawer.value = true
   await nextTick()
   renderMathIn(previewContentRef.value)
+}
+
+// 时光机：复用预览抽屉，多一个版本下拉（只读，不提供恢复）
+const historyMode = ref(false)
+const historyLoading = ref(false)
+const historyItems = ref([])
+const historyVersion = ref(null)
+const currentHistoryVersion = computed(() => {
+  const last = historyItems.value[historyItems.value.length - 1]
+  return last ? last.contentVersion : null
+})
+
+// 抽屉关掉就退出历史模式，下次普通预览不残留下拉与恢复按钮
+watch(previewDrawer, (visible) => {
+  if (!visible) {
+    historyMode.value = false
+    historyItems.value = []
+    historyVersion.value = null
+  }
+})
+
+const showHistoryVersion = async (version) => {
+  const id = previewData.value.id
+  if (!id || version == null) return
+  historyVersion.value = version
+  historyLoading.value = true
+  try {
+    const res = await getArticleHistoryVersionService(id, version)
+    if (res.code !== 0) {
+      ElMessage.error(errorText(res.message, '该版本读取失败！'))
+      return
+    }
+    previewData.value = {...previewData.value, title: res.data.title || previewData.value.title,
+      content: res.data.content || ''}
+    await nextTick()
+    renderMathIn(previewContentRef.value)
+  } catch (e) {
+    ElMessage.error('该版本读取失败！')
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+const openHistory = async (row) => {
+  historyMode.value = true
+  previewData.value = {...row}
+  previewDrawer.value = true
+  historyItems.value = []
+  historyVersion.value = null
+  historyLoading.value = true
+  try {
+    const res = await getArticleHistoryService(row.id)
+    if (res.code !== 0) {
+      ElMessage.error(errorText(res.message, '历史版本加载失败！'))
+      return
+    }
+    historyItems.value = res.data || []
+    if (!historyItems.value.length) {
+      ElMessage.info('这篇文章还没有历史版本')
+      return
+    }
+    await showHistoryVersion(currentHistoryVersion.value)
+  } catch (e) {
+    ElMessage.error('历史版本加载失败！')
+  } finally {
+    historyLoading.value = false
+  }
 }
 
 const rememberCursor = () => {
@@ -1150,12 +1219,16 @@ const refreshAfterDelete = async () => {
             </template>
           </el-table-column>
 
-          <el-table-column label="操作" fixed="right" width="150">
+          <el-table-column label="操作" fixed="right" width="190">
             <template #default="{ row }">
               <div class="action-cell">
                 <el-tooltip content="编辑文章" placement="top" :enterable="false">
                   <el-button :icon="Edit" v-if="userInfoStore().nickname === row.createUserName" circle plain
                              type="primary" @click="openEditDrawer(row)"></el-button>
+                </el-tooltip>
+                <el-tooltip content="历史版本" placement="top" :enterable="false">
+                  <el-button :icon="Clock" v-if="userInfoStore().nickname === row.createUserName && row.contentVersion > 0"
+                             circle plain @click="openHistory(row)"></el-button>
                 </el-tooltip>
                 <el-tooltip content="删除该文章" placement="top" :enterable="false">
                   <el-button :icon="Delete" circle plain type="danger"
@@ -1282,14 +1355,26 @@ const refreshAfterDelete = async () => {
     </el-drawer>
     <el-drawer
         v-model="previewDrawer"
-        title="文章预览"
+        :title="historyMode ? '历史版本' : '文章预览'"
         direction="rtl"
         size="55%"
         class="article-drawer"
         append-to-body
         custom-class="modern-preview-drawer"
     >
-      <div class="preview-container">
+      <div v-loading="historyMode && historyLoading" class="preview-container">
+        <!-- 时光机：只列已发布过的版本，当前发布版标「当前」 -->
+        <div v-if="historyMode" class="history-toolbar">
+          <el-select :model-value="historyVersion" placeholder="选择版本" style="width: 100%"
+                     @change="showHistoryVersion">
+            <el-option v-for="item in historyItems" :key="item.contentVersion" :value="item.contentVersion"
+                       :label="`v${item.contentVersion} · ${item.title || '（无标题）'} · ${item.savedAt || ''}`">
+              <span>v{{ item.contentVersion }} · {{ item.title || '（无标题）' }}</span>
+              <span class="history-option-time">{{ item.savedAt }}</span>
+              <el-tag v-if="item.current" size="small" type="success" effect="plain">当前</el-tag>
+            </el-option>
+          </el-select>
+        </div>
         <h1 class="article-title">{{ previewData.title }}</h1>
 
         <div class="article-meta">
@@ -1325,6 +1410,14 @@ const refreshAfterDelete = async () => {
         <el-divider/>
         <div ref="previewContentRef" class="article-content ql-editor" v-html="previewData.content"></div>
       </div>
+
+      <!-- 历史只读：不提供恢复入口，避免借历史改变线上内容 -->
+      <template v-if="historyMode" #footer>
+        <div class="history-footer">
+          <span class="history-hint">历史版本仅供查看，回滚请把内容复制出来重新编辑、送审</span>
+          <el-button @click="previewDrawer = false">关闭</el-button>
+        </div>
+      </template>
 
       <!-- 审核动作已收进「审核中心」，这里只留预览 -->
     </el-drawer>
@@ -1808,10 +1901,34 @@ const refreshAfterDelete = async () => {
   font-weight: bold;
 }
 
+.history-footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-end;
+
+  .history-hint {
+    margin-right: auto;
+    font-size: 12px;
+    color: var(--at-text-secondary);
+  }
+}
+
 .preview-container {
   padding: 0 40px 40px;
   max-width: 800px;
   margin: 0 auto;
+
+  .history-toolbar {
+    margin-bottom: 16px;
+  }
+
+  .history-option-time {
+    float: right;
+    margin-left: 12px;
+    font-size: 12px;
+    color: var(--at-text-secondary);
+  }
 
   /* 标题样式 */
   .article-title {
