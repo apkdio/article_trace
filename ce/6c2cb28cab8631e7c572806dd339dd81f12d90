@@ -1,0 +1,133 @@
+article_trace_back/src/test/java/com/articleTraceBack/UserPublishedCountTest.java
+  s_ab74ea15e793d1::t_32e675a6f76a21 66-70
+  s_ab74ea15e793d1::t_586922830da710 65
+article_trace_back/src/test/java/com/articleTraceBack/ArticleSensitiveFlagTest.java
+  s_ab74ea15e793d1::t_32e675a6f76a21 41
+  s_ab74ea15e793d1::t_586922830da710 3-4,40,50
+article_trace_back/src/main/java/com/articleTraceBack/Service/ArticleServiceImpl.java
+  s_ab74ea15e793d1::t_ee7897d322a260 371-379,524
+  s_ab74ea15e793d1::t_394c78ea80e095 195-197
+  s_ab74ea15e793d1::t_3963db6e455013 127,129
+  s_ab74ea15e793d1::t_e93ea82ca653b2 198
+  s_ab74ea15e793d1::t_399cd880642932 342-348
+  s_ab74ea15e793d1::t_2cf9d68ccb5df3 4
+  s_ab74ea15e793d1::t_9d826d9f57c555 134
+  s_ab74ea15e793d1::t_162adaa448cc30 177-178
+  s_ab74ea15e793d1::t_39ba782578e2d7 600
+  s_ab74ea15e793d1::t_06a60ea52aa595 601
+  s_ab74ea15e793d1::t_114783d5febd96 634
+  s_ab74ea15e793d1::t_682cb63ad1a820 22
+  s_ab74ea15e793d1::t_219a9608efedae 602
+  s_ab74ea15e793d1::t_0980635f8d5552 688
+  s_ab74ea15e793d1::t_7b9426e22050d8 293
+  s_ab74ea15e793d1::t_38049333923fc8 39-40
+  s_ab74ea15e793d1::t_07b8c901a36a2e 109-110,113-117,120-122,125-126,128,131-133,135,137,139-141,143-144
+  s_ab74ea15e793d1::t_a1d338097145ef 118-119,123-124,130,136,138
+  s_ab74ea15e793d1::t_db8576497eff03 180-181,192-194,199,210,216-217,224-225,232
+  s_ab74ea15e793d1::t_eb98ab52255e90 630-633,635-686
+article_trace_back/src/test/java/com/articleTraceBack/ArticleStateMachineTest.java
+  s_ab74ea15e793d1::t_b0c65e5893beac 144-149,151,153-160,162-182
+  s_ab74ea15e793d1::t_32e675a6f76a21 232-236
+  s_ab74ea15e793d1::t_6a27ad95c85e80 134-143
+  s_ab74ea15e793d1::t_f670a829123ea2 150,152,161
+  s_ab74ea15e793d1::t_586922830da710 3-4,219,231
+article_trace_back/src/main/java/com/articleTraceBack/scheduledTask/AgentSyncTask.java
+  s_ab74ea15e793d1::t_ee512dc474f220 5
+article_trace.sql
+  s_ab74ea15e793d1::t_028624a818d4d9 35-36
+  s_ab74ea15e793d1::t_f505c7395b9bbc 34
+article_trace_back/src/test/java/com/articleTraceBack/ArticleSearchDbTest.java
+  s_ab74ea15e793d1::t_586922830da710 54
+  s_ab74ea15e793d1::t_32e675a6f76a21 55-59
+article_trace_back/src/test/java/com/articleTraceBack/ArticleListSortTest.java
+  s_ab74ea15e793d1::t_32e675a6f76a21 48
+  s_ab74ea15e793d1::t_586922830da710 47
+article_trace_back/src/main/java/com/articleTraceBack/pojo/Article.java
+  s_ab74ea15e793d1::t_f01d941ddf6900 39-42
+  s_ab74ea15e793d1::t_34980eb46d9672 28-29,32-35,37
+article_trace_back/src/main/java/com/articleTraceBack/Utils/RustFsUtil.java
+  s_ab74ea15e793d1::t_59e3adb3ba6d6d 278-279
+  s_ab74ea15e793d1::t_01a0bdb7e660be 298-318
+article_trace_back/src/test/java/com/articleTraceBack/ViewSyncReliabilityTest.java
+  s_ab74ea15e793d1::t_32e675a6f76a21 96
+  s_ab74ea15e793d1::t_586922830da710 95
+article_trace_back/src/test/java/com/articleTraceBack/ArticleEditAndCacheSafetyTest.java
+  s_ab74ea15e793d1::t_81755b017fdd5d 127-130
+  s_ab74ea15e793d1::t_fb39421d8792bd 105-107
+  s_ab74ea15e793d1::t_1d35c51f5af095 79,82-84,86
+  s_ab74ea15e793d1::t_ba1f32765cc83e 159-192
+  s_ab74ea15e793d1::t_1abf05f2e9ee6b 294
+  s_ab74ea15e793d1::t_13ad80a61652e2 135,137-139,153,155-156
+  s_ab74ea15e793d1::t_acd1b0752cf3d3 4
+  s_ab74ea15e793d1::t_32e675a6f76a21 87
+  s_ab74ea15e793d1::t_7ac60ba665537d 268,272-273,286-287
+article_trace_back/src/test/java/com/articleTraceBack/AgentGhostCleanupTest.java
+  s_ab74ea15e793d1::t_32e675a6f76a21 57-61
+  s_ab74ea15e793d1::t_586922830da710 56
+article_trace_back/src/main/java/com/articleTraceBack/Utils/ArticleContentKeys.java
+  s_ab74ea15e793d1::t_3bc73fe13bba74 1-9,11-22,27-33,40-43,45-46,48,52,54-55
+  s_ab74ea15e793d1::t_a91e9ceda0e346 39,44,47,49-51,53
+  s_ab74ea15e793d1::t_c96add66b39f0e 34-38
+  s_ab74ea15e793d1::t_ac021dbeb02910 10,23-26
+article_trace_back/src/test/java/com/articleTraceBack/ArticleTitleConflictGuardTest.java
+  s_ab74ea15e793d1::t_32e675a6f76a21 60,63-64,84-85,87,116
+article_trace_back/src/main/java/com/articleTraceBack/Service/ArticleService.java
+  s_ab74ea15e793d1::t_c83a932a993bdf 31
+  s_ab74ea15e793d1::t_f2216d2fa3b29e 73-78
+  s_ab74ea15e793d1::t_15eb9b50398ece 5
+article_trace_back/src/test/java/com/articleTraceBack/ArticleVersionCasTest.java
+  s_ab74ea15e793d1::t_586922830da710 3-4,58,75
+  s_ab74ea15e793d1::t_05f092f83a93ee 139
+  s_ab74ea15e793d1::t_32e675a6f76a21 59-63
+article_trace_back/src/test/java/com/articleTraceBack/CoverAndLogoConsistencyTest.java
+  s_ab74ea15e793d1::t_586922830da710 3-4,69,82
+  s_ab74ea15e793d1::t_32e675a6f76a21 70
+  s_ab74ea15e793d1::t_e562ba32a3a217 308-310
+article_trace_back/src/test/java/com/articleTraceBack/ReportServiceTest.java
+  s_ab74ea15e793d1::t_586922830da710 79
+  s_ab74ea15e793d1::t_32e675a6f76a21 80
+article_trace_back/src/test/java/com/articleTraceBack/AgentSyncRetryTest.java
+  s_ab74ea15e793d1::t_586922830da710 76
+  s_ab74ea15e793d1::t_32e675a6f76a21 77
+article_trace_back/src/main/java/com/articleTraceBack/Controller/ArticleController.java
+  s_ab74ea15e793d1::t_c7824f2c984746 184
+  s_ab74ea15e793d1::t_3239c59f78dcb3 382
+  s_ab74ea15e793d1::t_ae8ced3784b148 389-403
+  s_ab74ea15e793d1::t_c03d24bef6fe54 10
+  s_ab74ea15e793d1::t_73bfa218067326 17
+scripts/migrate_article_versions.py
+  s_ab74ea15e793d1::t_9ba4fb4703ccb2 95,97-98,104-112
+  s_ab74ea15e793d1::t_786b53094a9584 60-64
+  s_ab74ea15e793d1::t_9027549ad2548e 160-161
+  s_ab74ea15e793d1::t_2182b53dd7e8e4 69-70,81
+  s_ab74ea15e793d1::t_c0d94c4e9f0651 130-133,135
+  s_ab74ea15e793d1::t_1aee643b041bca 166-167,170-171
+  s_ab74ea15e793d1::t_ff701f6b72479f 153
+  s_ab74ea15e793d1::t_a7aa2be51c4a8e 8
+  s_ab74ea15e793d1::t_04bdab2e4f43c4 1-7,9-59,65-68,71-80,82-94,115-129,138-152,154-159,162-165,168-169,172-179
+  s_ab74ea15e793d1::t_feee5e1c1de190 134,136-137
+  s_ab74ea15e793d1::t_c150bbbac14970 96,99-103,113-114
+article_trace_back/src/test/java/com/articleTraceBack/Utils/ArticleContentKeysTest.java
+  s_ab74ea15e793d1::t_855d8fe100db23 11,14-15,20-21,25-31
+  s_ab74ea15e793d1::t_416978917b3c0b 1-6,8-10,12-13,16-19,22-24,32-36,38-39,55-56
+  s_ab74ea15e793d1::t_a844b7570f23f2 7,37,40-41,51-54
+  s_ab74ea15e793d1::t_46fc1712e44a8c 42-50
+article_trace_back/src/main/java/com/articleTraceBack/pojo/ArticleHistoryEntry.java
+  s_ab74ea15e793d1::t_b2fa2ae074ef52 1-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "ce6c2cb28cab8631e7c572806dd339dd81f12d90",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
