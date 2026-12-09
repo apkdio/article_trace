@@ -1,6 +1,9 @@
 <script setup>
 
-import {Clock, Delete, Edit, Plus, Picture, Search, User, Calendar, Timer, UserFilled} from '@element-plus/icons-vue'
+import {
+  Clock, Delete, Edit, Plus, Picture, Search, User, Calendar, Timer, UserFilled,
+  DArrowLeft, DArrowRight
+} from '@element-plus/icons-vue'
 import cover from '@/assets/defaultCover.jpg'
 import {nextTick, onBeforeUnmount, onMounted, computed, ref, watch} from 'vue'
 import {clearDraft, loadDraft, saveDraft} from '@/utils/articleDraft.js'
@@ -304,15 +307,18 @@ const openPreview = async (row) => {
   renderMathIn(previewContentRef.value)
 }
 
-// 时光机：复用预览抽屉，多一个版本下拉（只读，不提供恢复）
+// 时光机：复用预览抽屉，左侧展示可折叠的 Git 风格纵向时间线（只读，不提供恢复）
 const historyMode = ref(false)
 const historyLoading = ref(false)
 const historyItems = ref([])
 const historyVersion = ref(null)
+const historySidebarCollapsed = ref(false)
 const currentHistoryVersion = computed(() => {
   const last = historyItems.value[historyItems.value.length - 1]
   return last ? last.contentVersion : null
 })
+// 倒序排列：最新版本在顶部，方便像 Git 记录一样自上而下回溯
+const reversedHistoryItems = computed(() => [...historyItems.value].reverse())
 
 // 抽屉关掉就退出历史模式，下次普通预览不残留下拉与恢复按钮
 watch(previewDrawer, (visible) => {
@@ -320,8 +326,32 @@ watch(previewDrawer, (visible) => {
     historyMode.value = false
     historyItems.value = []
     historyVersion.value = null
+    historySidebarCollapsed.value = false
   }
 })
+
+// 仅当标题实际溢出时才触发平滑滚动，避免短标题悬停晃动
+const onHistoryNodeEnter = (e) => {
+  const box = e.currentTarget?.querySelector('.history-node-title')
+  const text = box?.querySelector('.history-node-title-text')
+  if (!box || !text) return
+  const overflow = text.scrollWidth - box.clientWidth
+  if (overflow > 2) {
+    const duration = Math.max(2.2, overflow / 36)
+    box.classList.add('is-scrolling')
+    text.style.setProperty('--scroll-dist', `${overflow}px`)
+    text.style.setProperty('--scroll-duration', `${duration.toFixed(2)}s`)
+  }
+}
+
+const onHistoryNodeLeave = (e) => {
+  const box = e.currentTarget?.querySelector('.history-node-title')
+  const text = box?.querySelector('.history-node-title-text')
+  if (!box || !text) return
+  box.classList.remove('is-scrolling')
+  text.style.removeProperty('--scroll-dist')
+  text.style.removeProperty('--scroll-duration')
+}
 
 const showHistoryVersion = async (version) => {
   const id = previewData.value.id
@@ -1357,65 +1387,123 @@ const refreshAfterDelete = async () => {
         v-model="previewDrawer"
         :title="historyMode ? '历史版本' : '文章预览'"
         direction="rtl"
-        size="55%"
-        class="article-drawer"
+        :size="historyMode ? '68%' : '55%'"
+        :class="['article-drawer', { 'is-history-drawer': historyMode }]"
         append-to-body
         custom-class="modern-preview-drawer"
     >
-      <div v-loading="historyMode && historyLoading" class="preview-container">
-        <!-- 时光机：只列已发布过的版本，当前发布版标「当前」 -->
-        <div v-if="historyMode" class="history-toolbar">
-          <el-select :model-value="historyVersion" placeholder="选择版本" style="width: 100%"
-                     @change="showHistoryVersion">
-            <el-option v-for="item in historyItems" :key="item.contentVersion" :value="item.contentVersion"
-                       :label="`v${item.contentVersion} · ${item.title || '（无标题）'} · ${item.savedAt || ''}`">
-              <span>v{{ item.contentVersion }} · {{ item.title || '（无标题）' }}</span>
-              <span class="history-option-time">{{ item.savedAt }}</span>
-              <el-tag v-if="item.current" size="small" type="success" effect="plain">当前</el-tag>
-            </el-option>
-          </el-select>
-        </div>
-        <h1 class="article-title">{{ previewData.title }}</h1>
+      <div v-loading="historyMode && historyLoading" :class="historyMode ? 'history-layout' : 'preview-wrapper'">
+        <div :class="historyMode ? 'history-reader' : 'preview-reader'">
+          <div class="preview-container">
+            <h1 class="article-title">{{ previewData.title }}</h1>
 
-        <div class="article-meta">
-          <div class="meta-left">
-        <span class="meta-item author">
-          <el-icon><User/></el-icon> {{ previewData.createUserName }}
-        </span>
-            <span class="meta-item time">
-          <el-icon><Calendar/></el-icon> {{ previewData.createTime }}
-        </span>
+            <div class="article-meta">
+              <div class="meta-left">
+            <span class="meta-item author">
+              <el-icon><User/></el-icon> {{ previewData.createUserName }}
+            </span>
+                <span class="meta-item time">
+              <el-icon><Calendar/></el-icon> {{ previewData.createTime }}
+            </span>
+              </div>
+              <div class="meta-right">
+                <el-tag size="small" effect="plain" round>{{ previewData.categoryName }}</el-tag>
+                <el-tag v-if="previewData.state === 0" type="primary" size="small" round effect="dark">草稿</el-tag>
+                <el-tag v-else-if="previewData.state === 1" type="success" size="small" round effect="dark">发布</el-tag>
+                <el-tag v-else-if="previewData.state === 2" type="warning" size="small" round effect="dark">待审核</el-tag>
+                <el-tag v-else-if="previewData.state === 3" type="danger" size="small" round effect="dark">已驳回</el-tag>
+                <el-tag v-else type="info" size="small" round effect="dark">未知状态</el-tag>
+              </div>
+            </div>
+
+            <el-alert
+                v-if="previewData.sensitiveHit === 1"
+                type="error"
+                :closable="false"
+                show-icon
+                class="sensitive-alert"
+                title="命中违禁词：已取消直接发布，转入待审核并排在最前"
+            >
+              <template #default>命中的词：{{ previewData.sensitiveWords || '（未记录）' }}</template>
+            </el-alert>
+
+            <el-divider/>
+            <div ref="previewContentRef" class="article-content ql-editor" v-html="previewData.content"></div>
           </div>
-          <div class="meta-right">
-            <el-tag size="small" effect="plain" round>{{ previewData.categoryName }}</el-tag>
-            <el-tag v-if="previewData.state === 0" type="primary" size="small" round effect="dark">草稿</el-tag>
-            <el-tag v-else-if="previewData.state === 1" type="success" size="small" round effect="dark">发布</el-tag>
-            <el-tag v-else-if="previewData.state === 2" type="warning" size="small" round effect="dark">待审核</el-tag>
-            <el-tag v-else-if="previewData.state === 3" type="danger" size="small" round effect="dark">已驳回</el-tag>
-            <el-tag v-else type="info" size="small" round effect="dark">未知状态</el-tag>
-          </div>
         </div>
 
-        <el-alert
-            v-if="previewData.sensitiveHit === 1"
-            type="error"
-            :closable="false"
-            show-icon
-            class="sensitive-alert"
-            title="命中违禁词：已取消直接发布，转入待审核并排在最前"
-        >
-          <template #default>命中的词：{{ previewData.sensitiveWords || '（未记录）' }}</template>
-        </el-alert>
+        <!-- 时光机：右侧可折叠 Git 风格纵向时间线（只列已发布过的版本） -->
+        <aside v-if="historyMode" class="history-sidebar" :class="{ 'is-collapsed': historySidebarCollapsed }">
+          <div class="history-sidebar-header">
+            <template v-if="!historySidebarCollapsed">
+              <div class="history-sidebar-title">
+                <span>版本轨迹</span>
+                <span class="history-count-badge">{{ historyItems.length }}</span>
+              </div>
+              <el-tooltip content="收起" placement="left" :enterable="false">
+                <el-button
+                    text
+                    size="small"
+                    class="history-collapse-btn"
+                    :icon="DArrowRight"
+                    @click="historySidebarCollapsed = true"
+                />
+              </el-tooltip>
+            </template>
+            <template v-else>
+              <el-tooltip content="展开" placement="left" :enterable="false">
+                <el-button
+                    text
+                    size="small"
+                    class="history-collapse-btn"
+                    :icon="DArrowLeft"
+                    @click="historySidebarCollapsed = false"
+                />
+              </el-tooltip>
+            </template>
+          </div>
 
-        <el-divider/>
-        <div ref="previewContentRef" class="article-content ql-editor" v-html="previewData.content"></div>
+          <div
+              v-if="historySidebarCollapsed"
+              class="history-collapsed-strip"
+              @click="historySidebarCollapsed = false"
+          >
+            <span class="history-collapsed-label">时光机 - Version {{ historyVersion ?? '-' }}</span>
+          </div>
+
+          <div v-else class="history-timeline">
+            <div
+                v-for="item in reversedHistoryItems"
+                :key="item.contentVersion"
+                class="history-node"
+                :class="{ 'is-active': item.contentVersion === historyVersion, 'is-current': item.current }"
+                @click="showHistoryVersion(item.contentVersion)"
+                @mouseenter="onHistoryNodeEnter"
+                @mouseleave="onHistoryNodeLeave"
+            >
+              <div class="history-rail" aria-hidden="true">
+                <span class="history-line history-line-top"></span>
+                <span class="history-dot"></span>
+                <span class="history-line history-line-bottom"></span>
+              </div>
+              <div class="history-card">
+                <div v-if="item.current" class="history-node-head">
+                  <el-tag size="small" type="success" effect="plain">当前</el-tag>
+                </div>
+                <div class="history-node-title">
+                  <span class="history-node-title-text">{{ item.title || '（无标题）' }}</span>
+                </div>
+                <div class="history-node-time">{{ item.savedAt || '—' }}</div>
+              </div>
+            </div>
+          </div>
+        </aside>
       </div>
 
       <!-- 历史只读：不提供恢复入口，避免借历史改变线上内容 -->
       <template v-if="historyMode" #footer>
         <div class="history-footer">
-          <span class="history-hint">历史版本仅供查看，回滚请把内容复制出来重新编辑、送审</span>
-          <el-button @click="previewDrawer = false">关闭</el-button>
+          <span class="history-hint">历史版本仅供查看</span>
         </div>
       </template>
 
@@ -1883,24 +1971,6 @@ const refreshAfterDelete = async () => {
 
 /* 抽屉 teleport 到 body 之后，祖先链上不再有本组件的 scope 标记，
    所以这类样式要挂在「抽屉根节点」上（它同时带 class 与 scope id），否则会静默失效 */
-.article-drawer {
-  :deep(.el-drawer__header) {
-    margin-bottom: 0 !important;
-  }
-}
-
-:deep(.modern-preview-drawer) {
-  background-color: var(--at-bg-card);
-}
-
-.el-drawer__header {
-  margin-bottom: 0 !important;
-  padding-bottom: 0 !important;
-  border-bottom: 1px solid var(--at-divider-warm);
-  color: var(--at-text-main);
-  font-weight: bold;
-}
-
 .history-footer {
   display: flex;
   align-items: center;
@@ -1914,24 +1984,300 @@ const refreshAfterDelete = async () => {
   }
 }
 
+.history-layout {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.history-sidebar {
+  width: 248px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--at-border-warm);
+  background: transparent;
+  transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+
+  &.is-collapsed {
+    width: 44px;
+
+    .history-sidebar-header {
+      justify-content: center;
+      padding: 0;
+    }
+  }
+}
+
+.history-sidebar-header {
+  height: 46px;
+  padding: 0 10px 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--at-divider-warm);
+  flex-shrink: 0;
+}
+
+.history-sidebar-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--at-text-main);
+  white-space: nowrap;
+}
+
+.history-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--at-celadon-tag-bg);
+  color: var(--at-celadon);
+}
+
+.history-collapse-btn {
+  color: var(--at-text-secondary);
+  padding: 4px;
+
+  &:hover {
+    color: var(--at-celadon);
+    background: var(--at-bg-tint);
+  }
+}
+
+.history-collapsed-strip {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 18px;
+  cursor: pointer;
+  color: var(--at-text-secondary);
+  transition: background-color 0.2s, color 0.2s;
+
+  &:hover {
+    background: var(--at-bg-tint);
+    color: var(--at-celadon);
+  }
+}
+
+.history-collapsed-label {
+  writing-mode: vertical-rl;
+  letter-spacing: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  user-select: none;
+}
+
+.history-timeline {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 10px 18px 8px;
+}
+
+.history-node {
+  display: flex;
+  align-items: stretch;
+  cursor: pointer;
+
+  &:first-child .history-line-top {
+    opacity: 0;
+  }
+
+  &:last-child .history-line-bottom {
+    opacity: 0;
+  }
+
+  &:hover .history-card {
+    background: var(--at-bg-tint);
+    border-color: var(--at-divider-warm);
+  }
+
+  &.is-current .history-dot {
+    border-color: var(--at-celadon);
+  }
+
+  &.is-active {
+    .history-dot {
+      background: var(--at-celadon);
+      border-color: var(--at-celadon);
+      box-shadow: 0 0 0 4px var(--at-celadon-tag-bg);
+      transform: scale(1.1);
+    }
+
+    .history-card {
+      background: var(--at-bg-stat);
+      border-color: var(--at-celadon);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+
+    .history-ver-tag {
+      color: var(--at-celadon);
+    }
+  }
+}
+
+.history-rail {
+  width: 20px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.history-line {
+  width: 2px;
+  flex: 1;
+  background: var(--at-border-warm);
+}
+
+.history-line-top {
+  flex: 0 0 14px;
+}
+
+.history-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--at-border-warm);
+  background: var(--at-bg-card);
+  flex-shrink: 0;
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  z-index: 1;
+}
+
+.history-card {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 10px 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.history-node-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.history-ver-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--at-text-regular);
+}
+
+.history-node-title {
+  margin-top: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--at-text-main);
+  line-height: 1.4;
+  overflow: hidden;
+  white-space: nowrap;
+
+  .history-node-head + & {
+    margin-top: 5px;
+  }
+
+  &.is-scrolling {
+    mask-image: linear-gradient(90deg, #000 88%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+
+    .history-node-title-text {
+      display: inline-block;
+      overflow: visible;
+      text-overflow: clip;
+      will-change: transform;
+      animation: history-title-marquee var(--scroll-duration, 3s) ease-in-out infinite alternate;
+    }
+  }
+}
+
+.history-node-title-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-node-time {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--at-text-secondary);
+}
+
+@keyframes history-title-marquee {
+  0%, 15% {
+    transform: translateX(0);
+  }
+  85%, 100% {
+    transform: translateX(calc(-1 * var(--scroll-dist, 0px)));
+  }
+}
+
+.history-reader {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding-top: 20px;
+}
+
+.preview-wrapper {
+  width: 100%;
+}
+
+.preview-reader {
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .history-layout {
+    flex-direction: column;
+  }
+
+  .history-sidebar {
+    width: 100%;
+    max-height: 220px;
+    border-left: none;
+    border-top: 1px solid var(--at-border-warm);
+
+    &.is-collapsed {
+      width: 100%;
+      max-height: 46px;
+
+      .history-sidebar-header {
+        justify-content: space-between;
+        padding: 0 12px;
+      }
+    }
+  }
+
+  .history-collapsed-strip {
+    display: none;
+  }
+}
+
 .preview-container {
   padding: 0 40px 40px;
   max-width: 800px;
   margin: 0 auto;
 
-  .history-toolbar {
-    margin-bottom: 16px;
-  }
-
-  .history-option-time {
-    float: right;
-    margin-left: 12px;
-    font-size: 12px;
-    color: var(--at-text-secondary);
-  }
-
   /* 标题样式 */
   .article-title {
+    margin-top: 0;
     font-size: 28px;
     font-weight: 700;
     color: var(--at-text-main);
@@ -2031,4 +2377,23 @@ const refreshAfterDelete = async () => {
   text-align: right;
 }
 
+</style>
+
+<style lang="scss">
+/* append-to-body 后的 el-drawer 外壳不带父组件 scope 属性，需在此限定 .article-drawer 作用域 */
+.article-drawer {
+  .el-drawer__header {
+    margin-bottom: 0;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--at-divider-warm);
+    color: var(--at-text-main);
+    font-weight: bold;
+  }
+
+  &.is-history-drawer .el-drawer__body {
+    padding: 0;
+    overflow: hidden;
+    display: flex;
+  }
+}
 </style>
