@@ -1,0 +1,21 @@
+article_trace_front/src/components/editor/TipTapEditor.vue
+  s_ab74ea15e793d1::t_b98e51603a92ae 199-210,213-222
+  s_ab74ea15e793d1::t_7866fdfb8212d3 53-59
+  s_ab74ea15e793d1::t_e7d92c1bc9c748 272-283
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "4895505e4734ac84b5a07eb9619ea4beb1c2ac40",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
