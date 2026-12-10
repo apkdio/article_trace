@@ -107,6 +107,18 @@ const onQuillReady = () => {
   applyToolbarTitles()
   applyInlineCodeExit()
   applyBodyImageEntry()
+  applyScrollingContainer()
+}
+
+/**
+ * Quill 默认把 .ql-editor 当滚动容器，真正滚动的是抽屉内容区：
+ * 粘贴后它 focus() 再「恢复 scrollTop」，恢复的是编辑器自己（恒为 0），
+ * 浏览器却已把整块编辑器滚进视口——表现就是粘完跳回顶部。
+ */
+const applyScrollingContainer = () => {
+  const quill = currentQuill()
+  const scroller = editorContainerRef.value?.closest('.el-drawer__body')
+  if (quill && scroller) quill.scrollingContainer = scroller
 }
 
 /**
