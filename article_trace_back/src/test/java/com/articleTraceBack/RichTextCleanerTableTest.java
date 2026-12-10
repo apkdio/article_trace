@@ -9,8 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 只读表格块（`<div class="ql-table-embed"><table>…`）要能整块过白名单。
  *
- * Quill 1.3 没有表格格式，Markdown 导入的表格就是以这个形态存进正文的；白名单一旦削掉表格标签，
- * 文章保存后表格就没了——所以这条盯的是「后端零改动」这个前提。
+ * 这是存量文章里表格的存法（旧编辑器只支持整块嵌入）；白名单一旦削掉表格标签，
+ * 老文章一保存表格就没了——所以这条盯的是「存量格式不漏」这个前提。
  *
  * <pre>mvn test -Dtest=RichTextCleanerTableTest</pre>
  */

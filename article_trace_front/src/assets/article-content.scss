@@ -1,10 +1,10 @@
 /**
- * 正文排版：展示端（.ql-editor，v-html 直渲染）与 TipTap 编辑区（.tiptap 根节点）共用。
+ * 正文排版：展示端（.article-body，v-html 直渲染）与 TipTap 编辑区（.tiptap 根节点）共用。
  *
  * 展示页不引编辑器自带的 CSS，只靠这份规则出排版，所以编辑区所见即发布后所得。
- * ql-* 是 Quill 时代存量文章留下的 class（居中 / 缩进 / 字号）；TipTap 改用内联 style，仍要兜住旧稿。
+ * ql-* 是 Quill 时代存量文章留下的 class（居中 / 缩进 / 字号 / 表格块）；新内容改用内联 style，仍要兜住旧稿。
  */
-.ql-editor,
+.article-body,
 .tiptap {
   .ql-align-center {
     text-align: center;
@@ -138,7 +138,7 @@
     }
   }
 
-  /* 只读表格块：Quill 1.3 没有表格格式，Markdown 导入的表格整块嵌在正文里（ArticleManage.vue 的 TableEmbed）*/
+  /* 只读表格块：Quill 时代 Markdown 导入的表格是整块嵌入（div.ql-table-embed），存量文章仍在用 */
   .ql-table-embed,
   table {
     margin: 1.2em 0;

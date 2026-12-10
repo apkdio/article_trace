@@ -451,7 +451,7 @@ const pushSearch = (type) => {
               <el-image :src="articleInfo.coverImgSrc" fit="contain" :preview-src-list="[articleInfo.coverImgSrc]"/>
             </div>
 
-            <div ref="contentRef" class="article-detail-content ql-editor" v-html="articleInfo.content"></div>
+            <div ref="contentRef" class="article-detail-content article-body" v-html="articleInfo.content"></div>
 
             <div class="comment-section">
               <div class="comment-divider">
@@ -804,7 +804,7 @@ const pushSearch = (type) => {
         font-size: 17px;
         line-height: 1.9;
         color: var(--at-text-main);
-        /* 正文 div 带 ql-editor 类（拿排版样式），Quill snow 的 height:100% / overflow:auto 要压掉，
+        /* 正文 div 带 article-body 类（拿排版样式），继承自编辑器时代的 height:100% 规则要压掉，
            否则卡片被 flex 定高后正文会变成卡片内部的滚动区，评论区被顶出卡片 */
         height: auto;
         overflow: visible;

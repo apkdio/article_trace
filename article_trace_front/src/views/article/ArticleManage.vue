@@ -35,7 +35,6 @@ import {
 } from "@/utils/bodyImages.js";
 import {confirmCompleteProfile, promptMasterPassword} from "@/utils/confirm.js";
 import {errorText} from "@/utils/errorText.js";
-import {markdownToHtml, sanitizeImportedHtml} from "@/utils/markdown.js";
 import {startVersionWatch} from "@/utils/versionWatch.js";
 import {renderMathIn, renderTex} from "@/utils/mathRender.js";
 import PageHeader from "@/components/PageHeader.vue";
@@ -95,10 +94,6 @@ const formulaDialog = ref(false)
 const formulaTex = ref('')
 const formulaDisplay = ref(true)
 const formulaPreview = ref('')
-const markdownDialog = ref(false)
-const markdownText = ref('')
-// 打开对话框时记下光标位置：对话框一开编辑器就失焦，插入时取不到 selection
-let insertIndex = null
 
 const openPreview = async (row) => {
   historyMode.value = false
@@ -202,11 +197,6 @@ const openHistory = async (row) => {
   }
 }
 
-const rememberCursor = () => {
-  // TipTap 自己保存选区，弹框关闭后 insertText 会插回原光标处
-  insertIndex = null
-}
-
 const updateFormulaPreview = () => {
   const tex = formulaTex.value.trim()
   formulaPreview.value = tex ? renderTex(tex, formulaDisplay.value) : ''
@@ -215,7 +205,6 @@ const updateFormulaPreview = () => {
 watch([formulaTex, formulaDisplay], updateFormulaPreview)
 
 const openFormulaDialog = () => {
-  rememberCursor()
   formulaTex.value = ''
   formulaPreview.value = ''
   formulaDialog.value = true
@@ -234,28 +223,6 @@ const insertFormula = () => {
   // 块级 $$..$$、行内 \(..\)：展示端只认这两种，不认单独的 $..$（它会吞掉「价格 $5 到 $10」）
   insertPlainText(formulaDisplay.value ? `$$${tex}$$` : `\\(${tex}\\)`)
   formulaDialog.value = false
-}
-
-const openMarkdownDialog = () => {
-  rememberCursor()
-  markdownDialog.value = true
-}
-
-/** Markdown 导入：整段 HTML 交给编辑器解析，表格由 TipTap 的 Table 扩展接住 */
-const insertMarkdown = async (replaceAll) => {
-  const html = markdownToHtml(markdownText.value)
-  if (!html.trim()) {
-    ElMessage.warning('还没有要转换的内容')
-    return
-  }
-  if (!editorRef.value) return
-  if (replaceAll) {
-    articleModel.value.content = ''
-    await nextTick()
-  }
-  editorRef.value.insertHTML(sanitizeImportedHtml(html))
-  markdownDialog.value = false
-  markdownText.value = ''
 }
 
 const validateContent = (rule, value, callback) => {
@@ -1059,7 +1026,6 @@ const refreshAfterDelete = async () => {
                 v-model="articleModel.content"
                 @blur="handleEditorBlur"
                 @formula="openFormulaDialog"
-                @markdown="openMarkdownDialog"
             />
             <div class="editor-footer">
               <span class="word-count">字数 {{ wordCount }}</span>
@@ -1130,7 +1096,7 @@ const refreshAfterDelete = async () => {
             </el-alert>
 
             <el-divider/>
-            <div ref="previewContentRef" class="article-content ql-editor" v-html="previewData.content"></div>
+            <div ref="previewContentRef" class="article-content article-body" v-html="previewData.content"></div>
           </div>
         </div>
 
@@ -1229,16 +1195,6 @@ const refreshAfterDelete = async () => {
       <template #footer>
         <el-button @click="formulaDialog = false">取消</el-button>
         <el-button type="primary" @click="insertFormula">插入</el-button>
-      </template>
-    </el-dialog>
-
-    <el-dialog v-model="markdownDialog" title="导入 Markdown" width="640px" append-to-body>
-      <el-input v-model="markdownText" type="textarea" :rows="10"
-                placeholder="把 Markdown 粘进来，确认后转成正文格式；公式写成 $..$ 或 $$..$$ 即可"/>
-      <template #footer>
-        <el-button @click="markdownDialog = false">取消</el-button>
-        <el-button @click="insertMarkdown(false)">插入到光标处</el-button>
-        <el-button type="primary" @click="insertMarkdown(true)">替换整篇正文</el-button>
       </template>
     </el-dialog>
   </div>

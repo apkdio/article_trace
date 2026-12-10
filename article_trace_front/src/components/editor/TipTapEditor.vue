@@ -22,13 +22,13 @@ import {
 
 /**
  * TipTap 编辑器（迁移 spike）：内容进得去、改得动、出得来。
- * 正文排版与展示端共用 quill-content.scss（.tiptap 根节点），保证所见即所得。
+ * 正文排版与展示端共用 article-content.scss（.tiptap 根节点），保证所见即所得。
  * 对外契约与用法见 defineExpose：插入纯文本 / HTML、取 HTML、聚焦。
  */
 const props = defineProps({
   modelValue: {type: String, default: ''}
 })
-const emit = defineEmits(['update:modelValue', 'blur', 'formula', 'markdown'])
+const emit = defineEmits(['update:modelValue', 'blur', 'formula'])
 
 const SIZE_OPTIONS = ['14px', '16px', '18px', '20px', '24px', '28px']
 
@@ -396,8 +396,6 @@ defineExpose({
           <button type="button" class="tpt-btn tpt-glyph tpt-glyph-italic" title="插入公式" @click="emit('formula')">
             fx
           </button>
-          <button type="button" class="tpt-btn tpt-btn-text" title="导入 Markdown" @click="emit('markdown')">M↓
-          </button>
           <button type="button" class="tpt-btn" title="清除格式"
                   @click="editor.chain().focus().unsetAllMarks().clearNodes().run()">
             <el-icon><Brush/></el-icon>
@@ -655,7 +653,7 @@ defineExpose({
   padding: 16px 20px;
 }
 
-/* 字号行高对齐阅读页（articleInfo 的 .article-detail-content），正文排版由 quill-content.scss 统一给 */
+/* 字号行高对齐阅读页（articleInfo 的 .article-detail-content），正文排版由 article-content.scss 统一给 */
 .tpt-content :deep(.tiptap) {
   min-height: 350px;
   outline: none;

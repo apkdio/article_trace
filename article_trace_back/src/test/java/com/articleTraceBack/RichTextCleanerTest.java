@@ -47,7 +47,7 @@ public class RichTextCleanerTest {
 
     @Test
     public void testKeepsFormattingAndClass() {
-        // Quill 的对齐/缩进靠 class 表达，清洗不能把它抹掉
+        // 存量文章的对齐/缩进靠 class 表达，清洗不能把它抹掉
         String rich = "<p class=\"ql-align-center\"><strong>加粗</strong></p>"
                 + "<img src=\"https://a.com/x.png\" alt=\"图\" width=\"100\">"
                 + "<a href=\"https://a.com\" target=\"_blank\">站外</a>"

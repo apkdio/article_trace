@@ -296,7 +296,7 @@ defineExpose({load})
                 :title="'命中违禁词' + (previewRow.sensitiveWords ? '：' + previewRow.sensitiveWords : '')"/>
       <el-alert v-if="stale[previewRow.id] != null" type="error" :closable="false" show-icon class="preview-alert"
                 title="这篇文章在你打开预览后已被修改或处理，请关闭后刷新列表再操作"/>
-      <div ref="previewContentRef" class="preview-content ql-editor" v-html="previewRow.content"></div>
+      <div ref="previewContentRef" class="preview-content article-body" v-html="previewRow.content"></div>
     </el-dialog>
   </div>
 </template>
