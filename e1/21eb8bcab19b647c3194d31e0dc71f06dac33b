@@ -1,0 +1,26 @@
+article_trace_back/pom.xml
+  s_ab74ea15e793d1::t_9e951f4b36f7c3 85-90
+article_trace_back/src/test/java/com/articleTraceBack/RichTextCleanerTest.java
+  s_ab74ea15e793d1::t_86edef7d1bf578 95,98,103-106
+article_trace_back/src/main/java/com/articleTraceBack/Utils/RichTextCleaner.java
+  s_ab74ea15e793d1::t_85f4487c066b0a 9-11,13,24,26,29,33-49,51-56,58-63,72-73
+  s_ab74ea15e793d1::t_dbdf008ed6d380 25,28,30
+  s_ab74ea15e793d1::t_12758323893d82 57
+  s_ab74ea15e793d1::t_7e207abc640cf0 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "e121eb8bcab19b647c3194d31e0dc71f06dac33b",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
