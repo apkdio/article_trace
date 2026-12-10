@@ -1,0 +1,38 @@
+article_trace_front/src/main.js
+  s_ab74ea15e793d1::t_ab11f6e6aab6d1 4
+article_trace_front/README.md
+  s_ab74ea15e793d1::t_ab11f6e6aab6d1 48,154
+article_trace_front/src/components/editor/TipTapEditor.vue
+  s_ab74ea15e793d1::t_ab11f6e6aab6d1 25,656
+  s_ab74ea15e793d1::t_dbd0fdebda34ac 31
+article_trace_front/src/views/public/articleInfo.vue
+  s_ab74ea15e793d1::t_63b004e1df011f 454
+  s_ab74ea15e793d1::t_df025bd78f2e35 807
+article_trace_front/src/views/article/ArticleManage.vue
+  s_ab74ea15e793d1::t_ec9fc5569cdb4d 1099
+article_trace_front/src/components/review/ArticleReviewPanel.vue
+  s_ab74ea15e793d1::t_2fb5f68cb62787 299
+article_trace_back/src/test/java/com/articleTraceBack/RichTextCleanerTest.java
+  s_ab74ea15e793d1::t_ed9f9bad15f5a5 50
+article_trace_front/src/assets/article-content.scss
+  s_ab74ea15e793d1::t_2d630d7f40550f 141
+  s_ab74ea15e793d1::t_49159684c87f7a 2,5,7
+article_trace_back/src/test/java/com/articleTraceBack/RichTextCleanerTableTest.java
+  s_ab74ea15e793d1::t_002b08e7a2a761 12-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "9bf65fdce09cefb7dd2529e572e526883ad7c792",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
