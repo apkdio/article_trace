@@ -91,6 +91,53 @@ public class RichTextCleanerTest {
     }
 
     @Test
+    public void testKeepsSafeInlineStyles() {
+        // TipTap 这类编辑器把对齐/颜色写成 style，排版属性要能存住
+        String rich = "<p style=\"text-align: center\">居中</p>"
+                + "<span style=\"color: #ff0000\">红色</span>"
+                + "<span style=\"background-color: rgb(255, 0, 0)\">底色</span>"
+                + "<table style=\"min-width: 50px\"><colgroup><col style=\"min-width: 25px\"></colgroup></table>";
+
+        String clean = RichTextCleaner.cleanToSafeHtml(rich);
+
+        assertTrue(clean.contains("text-align: center"), "对齐应保留");
+        assertTrue(clean.contains("color: #ff0000"), "颜色应保留");
+        assertTrue(clean.contains("background-color: rgb(255, 0, 0)"), "背景色应保留");
+        assertTrue(clean.contains("min-width: 25px"), "列宽应保留");
+    }
+
+    @Test
+    public void testDropsDangerousStyles() {
+        // 能发请求、能盖页面、能藏内容的属性一律不留
+        String dirty = "<p style=\"position: fixed; top: 0; left: 0; z-index: 9999; display: none\">误导</p>"
+                + "<div style=\"background-image: url(https://evil.example/x.png)\">追踪</div>"
+                + "<span style=\"color: expression(alert(1))\">表达式</span>"
+                + "<span style=\"color: var(--x); text-align: center\">混合</span>";
+
+        String clean = RichTextCleaner.cleanToSafeHtml(dirty);
+
+        assertFalse(clean.contains("position"), "position 应剔除");
+        assertFalse(clean.contains("z-index"), "z-index 应剔除");
+        assertFalse(clean.contains("display"), "display 应剔除");
+        assertFalse(clean.toLowerCase().contains("url("), "url() 应剔除，避免外部请求");
+        assertFalse(clean.contains("expression"), "expression 应剔除");
+        assertFalse(clean.contains("var("), "var() 应剔除");
+        // 同一条 style 里的合法声明要留住，非法声明单独丢
+        assertTrue(clean.contains("text-align: center"), "混合 style 里的合法声明应保留");
+        assertTrue(clean.contains("误导") && clean.contains("追踪"), "正文本身不受影响");
+    }
+
+    @Test
+    public void testDropsStyleWhenNothingAllowed() {
+        String dirty = "<p style=\"position: fixed\">正文</p>";
+
+        String clean = RichTextCleaner.cleanToSafeHtml(dirty);
+
+        assertFalse(clean.contains("style="), "整条都被拒时 style 属性要移除，不留空壳");
+        assertTrue(clean.contains("正文"));
+    }
+
+    @Test
     public void testNullAndEmptyAreSafe() {
         assertEquals("", RichTextCleaner.cleanToSafeHtml(null));
         assertEquals("", RichTextCleaner.cleanToSafeHtml(""));
