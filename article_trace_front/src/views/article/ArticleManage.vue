@@ -6,6 +6,7 @@ import {
 } from '@element-plus/icons-vue'
 import cover from '@/assets/defaultCover.jpg'
 import {nextTick, onBeforeUnmount, onMounted, computed, ref, watch} from 'vue'
+import TipTapEditor from '@/components/editor/TipTapEditor.vue'
 import {clearDraft, loadDraft, saveDraft} from '@/utils/articleDraft.js'
 import SessionExpiryChip from '@/components/SessionExpiryChip.vue'
 import {addCategory, getAllCategories} from "@/api/category.js";
@@ -15,8 +16,6 @@ import {
   getArticleVersionService, getArticleWithConditions, getArticleWithConditionsMaster,
   updateArticleService
 } from "@/api/article.js";
-import {Delta, Quill, QuillEditor} from '@vueup/vue-quill'
-import '@vueup/vue-quill/dist/vue-quill.snow.css'
 import {userInfoStore} from "@/stores/userInfo.js";
 import {checkPersonInfo} from "@/api/checkPersonInfo.js";
 import router from "@/router/index.js";
@@ -36,7 +35,7 @@ import {
 } from "@/utils/bodyImages.js";
 import {confirmCompleteProfile, promptMasterPassword} from "@/utils/confirm.js";
 import {errorText} from "@/utils/errorText.js";
-import {markdownToHtml, sanitizeImportedHtml, splitMarkdownTables} from "@/utils/markdown.js";
+import {markdownToHtml, sanitizeImportedHtml} from "@/utils/markdown.js";
 import {startVersionWatch} from "@/utils/versionWatch.js";
 import {renderMathIn, renderTex} from "@/utils/mathRender.js";
 import PageHeader from "@/components/PageHeader.vue";
@@ -52,190 +51,7 @@ const errorList = ref({})
 const pageNum = ref(1)
 const total = ref(0)
 const pageSize = ref(5)
-const quillEditorRef = ref()
-const editorContainerRef = ref()
-// 编辑器实例：ready 之前 getQuill() 会抛异常，而打开 / 关闭抽屉都要经过编辑器——统一从这里取，取不到就当没有
-const quillReady = ref(false)
-// Quill 的按钮只有图标、没有说明（`clean` 那个「T 带叉」尤其容易被当成乱码），补一层原生 title
-const TOOLBAR_TITLES = {
-  header: '标题层级',
-  size: '字号',
-  bold: '加粗',
-  italic: '斜体',
-  underline: '下划线',
-  strike: '删除线',
-  color: '文字颜色',
-  background: '背景色',
-  list: '列表',
-  indent: '缩进',
-  align: '对齐',
-  blockquote: '引用',
-  'code-block': '代码块',
-  link: '链接',
-  image: '图片',
-  formula: '插入公式（LaTeX）',
-  markdown: '导入 Markdown',
-  clean: '清除格式（先选中要清理的文字）'
-}
-const applyToolbarTitles = () => {
-  const toolbar = editorContainerRef.value?.querySelector('.ql-toolbar')
-  if (!toolbar) return
-  const titleOf = (el) => Object.keys(TOOLBAR_TITLES).find(key => el.classList.contains(`ql-${key}`))
-  toolbar.querySelectorAll('button').forEach(btn => {
-    const key = titleOf(btn)
-    if (key) btn.title = TOOLBAR_TITLES[key]
-  })
-  toolbar.querySelectorAll('.ql-picker').forEach(picker => {
-    const key = titleOf(picker)
-    if (key) picker.title = TOOLBAR_TITLES[key]
-  })
-}
-// 回填：正文里存的是 <div class="ql-table-embed"><table>…</table></div>，
-// 不认回去就会像普通 div 一样被摊平成文字（Quill 1.3 的 matcher 支持选择器）
-const applyTableMatcher = () => {
-  const quill = currentQuill()
-  if (!quill) return
-  quill.clipboard.addMatcher('.ql-table-embed', (node, delta) => {
-    const table = node.querySelector('table')
-    return table ? new Delta().insert({tableEmbed: table.outerHTML}) : delta
-  })
-}
-
-const onQuillReady = () => {
-  quillReady.value = true
-  applyTableMatcher()
-  applyToolbarTitles()
-  applyInlineCodeExit()
-  applyBodyImageEntry()
-  applyScrollingContainer()
-}
-
-/**
- * Quill 默认把 .ql-editor 当滚动容器，真正滚动的是抽屉内容区：
- * 粘贴后它 focus() 再「恢复 scrollTop」，恢复的是编辑器自己（恒为 0），
- * 浏览器却已把整块编辑器滚进视口——表现就是粘完跳回顶部。
- */
-const applyScrollingContainer = () => {
-  const quill = currentQuill()
-  const scroller = editorContainerRef.value?.closest('.el-drawer__body')
-  if (quill && scroller) quill.scrollingContainer = scroller
-}
-
-/**
- * 光标停在行内代码的右边缘时，按「代码外」继续输入。
- * Quill 的待输入格式取自左边字符，从 `` `abc` `` 里右移出来会重新继承 code，
- * 导致继续输入仍落在代码框里；这里在选区变化时主动把它清掉。
- * 只处理 code：加粗 / 斜体按 Quill 默认（右移后继续加粗）更符合预期。
- */
-const applyInlineCodeExit = () => {
-  const quill = currentQuill()
-  if (!quill) return
-  quill.on('selection-change', (range) => {
-    if (!range || range.length !== 0 || range.index <= 0) return
-    const before = quill.getFormat(range.index - 1)
-    // 取右边那个字符的格式：getFormat(index) 在边界上会算成左叶子，永远带 code
-    const after = quill.getFormat(range.index, 1) || {}
-    if (before.code && !after.code) {
-      quill.format('code', false)
-    }
-  })
-}
-const currentQuill = () => {
-  if (!quillReady.value || !quillEditorRef.value) return null
-  try {
-    return quillEditorRef.value.getQuill()
-  } catch {
-    return null
-  }
-}
-
-/**
- * 正文插图：工具栏 / 粘贴 / 拖拽共用这一个入口，压缩与限额只写一份。
- * 逐张串行处理——并发压缩多张大图容易把主线程卡住，也分不清哪张失败。
- */
-const insertBodyImages = async (files, quill, startIndex) => {
-  const images = Array.from(files || []).filter(file => file && file.type && file.type.startsWith('image/'))
-  if (!images.length) return
-  let stats = measureBodyImages(quill.root.innerHTML)
-  let index = typeof startIndex === 'number'
-      ? startIndex
-      : (quill.getSelection(true)?.index ?? quill.getLength())
-  for (const file of images) {
-    const countError = bodyImageLimitError(stats, 1, 0)
-    if (countError) {
-      ElMessage.warning(`${countError}，请删减后再插入`)
-      break
-    }
-    try {
-      const {dataUrl} = await compressBodyImage(file)
-      const size = base64Length(dataUrl)
-      // 动图不压缩，compressBodyImage 里已拦过一次；这里兜住其余漏网的超限图
-      if (size > BODY_IMAGE_MAX_BASE64) {
-        ElMessage.error(`单张图片不能超过 ${BODY_IMAGE_MAX_BASE64_TEXT}`)
-        continue
-      }
-      const totalError = bodyImageLimitError(stats, 1, size)
-      if (totalError) {
-        ElMessage.warning(`${totalError}，请删减后再插入`)
-        break
-      }
-      quill.insertEmbed(index, 'image', dataUrl, 'user')
-      index += 1
-      stats = {count: stats.count + 1, totalBytes: stats.totalBytes + size}
-    } catch (error) {
-      ElMessage.error(error?.message || '图片处理失败')
-    }
-  }
-  quill.setSelection(Math.min(index, Math.max(0, quill.getLength() - 1)), 0, 'silent')
-}
-
-const openBodyImagePicker = () => {
-  const quill = currentQuill()
-  if (!quill) return
-  const input = document.createElement('input')
-  input.type = 'file'
-  input.accept = 'image/*'
-  input.multiple = true
-  input.addEventListener('change', () => insertBodyImages(input.files, quill))
-  input.click()
-}
-
-/**
- * 粘贴 / 拖拽插图：在编辑器外层捕获，先于 Quill 的剪贴板模块拦下图片文件。
- * 挂在容器而不是 .ql-editor 上——同一元素上的监听按注册顺序执行，压不住 Quill 已注册的 paste。
- */
-const applyBodyImageEntry = () => {
-  const quill = currentQuill()
-  const container = editorContainerRef.value
-  if (!quill || !container || container.dataset.bodyImageBound === '1') return
-  container.dataset.bodyImageBound = '1'
-  // 截图/复制图片时有的浏览器只给 items 不给 files，两条都取
-  const imageFiles = (dataTransfer) => {
-    const files = Array.from(dataTransfer?.files || [])
-        .filter(file => file.type && file.type.startsWith('image/'))
-    if (files.length) return files
-    return Array.from(dataTransfer?.items || [])
-        .filter(item => item.kind === 'file' && item.type && item.type.startsWith('image/'))
-        .map(item => item.getAsFile())
-        .filter(Boolean)
-  }
-  const onPaste = (event) => {
-    const files = imageFiles(event.clipboardData)
-    if (!files.length) return
-    event.preventDefault()
-    event.stopPropagation()
-    insertBodyImages(files, quill)
-  }
-  const onDrop = (event) => {
-    const files = imageFiles(event.dataTransfer)
-    if (!files.length) return
-    event.preventDefault()
-    event.stopPropagation()
-    insertBodyImages(files, quill)
-  }
-  container.addEventListener('paste', onPaste, true)
-  container.addEventListener('drop', onDrop, true)
-}
+const editorRef = ref()
 
 const previewDrawer = ref(false)
 const visibleDrawer = ref(false)
@@ -274,32 +90,8 @@ const wordCount = computed(() => {
 const pendingCover = ref(null)
 const coverPreviewUrl = ref('')
 
-// 字号档位：class 驱动（后端白名单已放行 class），展示侧 CSS 在 assets/quill-content.scss
+// 字号档位（TipTap spike 暂未接字号扩展，先留着常量供迁移对照）
 const SIZE_OPTIONS = ['14px', '16px', '18px', '20px', '24px', '28px']
-const SizeAttributor = Quill.import('attributors/class/size')
-SizeAttributor.whitelist = SIZE_OPTIONS
-Quill.register(SizeAttributor, true)
-
-// 表格以「只读块」存在正文里：Quill 1.3 没有表格格式，整张表逃不过被摊平，只能整块嵌进来。
-// 类名要留着——回填时靠它把 <div class="ql-table-embed"> 认回嵌入块（见 applyTableMatcher）。
-const BlockEmbed = Quill.import('blots/block/embed')
-class TableEmbed extends BlockEmbed {
-  static create(value) {
-    const node = super.create(value)
-    node.setAttribute('contenteditable', 'false')
-    node.innerHTML = typeof value === 'string' ? value : ''
-    return node
-  }
-
-  static value(node) {
-    return node.innerHTML
-  }
-}
-
-TableEmbed.blotName = 'tableEmbed'
-TableEmbed.tagName = 'DIV'
-TableEmbed.className = 'ql-table-embed'
-Quill.register(TableEmbed)
 
 const previewContentRef = ref()
 const formulaDialog = ref(false)
@@ -414,13 +206,8 @@ const openHistory = async (row) => {
 }
 
 const rememberCursor = () => {
-  const quill = currentQuill()
-  if (!quill) {
-    insertIndex = null
-    return
-  }
-  const range = quill.getSelection(true)
-  insertIndex = range ? range.index : Math.max(0, quill.getLength() - 1)
+  // TipTap 自己保存选区，弹框关闭后 insertText 会插回原光标处
+  insertIndex = null
 }
 
 const updateFormulaPreview = () => {
@@ -438,11 +225,7 @@ const openFormulaDialog = () => {
 }
 
 const insertPlainText = (text) => {
-  const quill = currentQuill()
-  if (!quill) return
-  const index = insertIndex === null ? Math.max(0, quill.getLength() - 1) : insertIndex
-  quill.insertText(index, text, 'user')
-  quill.setSelection(index + text.length, 0, 'silent')
+  editorRef.value?.insertText(text)
 }
 
 const insertFormula = () => {
@@ -461,130 +244,21 @@ const openMarkdownDialog = () => {
   markdownDialog.value = true
 }
 
-/** 插入点是否已经在行首（前一字符是换行或位于文档开头） */
-const atLineStart = (quill, index) => index <= 0 || quill.getText(index - 1, 1) === '\n'
-
-/** 块级内容不能从行中间开始，否则 Quill 会把所在的整行变成代码块 / 标题 */
-const ensureLineStart = (quill, index) => {
-  if (atLineStart(quill, index)) return index
-  quill.insertText(index, '\n', 'user')
-  return index + 1
-}
-
-/** 块级格式；其余都算行内格式 */
-const BLOCK_FORMATS = ['header', 'list', 'code-block', 'blockquote', 'indent', 'align']
-
-/**
- * 插入后把光标从行内格式（行内代码 / 加粗 / 颜色等）里摘出来：
- * 光标默认继承前一个字符的格式，不清掉的话继续输入仍会落在 `` `...` `` 里。
- * 块级格式（标题 / 列表 / 代码块）保留——在代码块末尾继续写本来就该是代码。
- */
-const clearInlineFormatAt = (quill, index) => {
-  if (index <= 0) return
-  const inherited = quill.getFormat(index - 1) || {}
-  const inlineKeys = Object.keys(inherited).filter(key => !BLOCK_FORMATS.includes(key))
-  if (inlineKeys.length === 0) return
-  // formatText(index, 0, …) 只改文档、不改光标待输入格式；quill.format 才作用于当前选区
-  quill.setSelection(index, 0, 'silent')
-  inlineKeys.forEach(key => quill.format(key, false))
-}
-
-/**
- * 把一段 Markdown 转出的 Delta 插到光标处，并明确落好选区。
- * - 单段落、无块级格式：就地插行内内容，不切断当前行；
- * - 标题 / 列表 / 引用 / 代码块 / 多段：先断行再整块插入，光标停在该块末尾。
- *
- * @return 插入结束后的索引（供后续片段继续插入）
- */
-const insertMarkdownDelta = (quill, index, delta) => {
-  const hasBlockFormat = (op) => op.attributes
-      && Object.keys(op.attributes).some(key => BLOCK_FORMATS.includes(key))
-
-  // marked 会在段落 / 代码块后多带换行，Quill 的 convert 只会去掉一个。
-  // 先把没有块级格式的尾随换行全部去掉，否则单段文本会被当成块插入，切断当前行。
-  const trimmed = new Delta((delta.ops || []).map(op => ({...op})))
-  while (trimmed.ops.length > 0) {
-    const last = trimmed.ops[trimmed.ops.length - 1]
-    if (typeof last.insert !== 'string' || !last.insert.endsWith('\n') || hasBlockFormat(last)) break
-    const rest = last.insert.slice(0, -1)
-    if (rest) last.insert = rest
-    else trimmed.ops.pop()
-  }
-
-  const hasNewline = trimmed.ops.some(op => typeof op.insert === 'string' && op.insert.includes('\n'))
-  const isPlainInline = !trimmed.ops.some(hasBlockFormat) && !hasNewline
-
-  if (isPlainInline) {
-    // 单段行内内容：插在光标处，不切断当前行
-    quill.updateContents(new Delta().retain(index).concat(trimmed), 'user')
-    const end = index + trimmed.length()
-    quill.setSelection(end, 0, 'silent')
-    clearInlineFormatAt(quill, end)
-    return end
-  }
-
-  // 块级内容：先保证从行首开始，否则代码块 / 标题会把所在整行套上格式
-  const start = ensureLineStart(quill, index)
-  const last = trimmed.ops[trimmed.ops.length - 1]
-  const endsWithNewline = last && typeof last.insert === 'string' && last.insert.endsWith('\n')
-  const block = endsWithNewline ? trimmed : trimmed.concat(new Delta().insert('\n'))
-  quill.updateContents(new Delta().retain(start).concat(block), 'user')
-  // 停在最后一段的行尾：继续输入接在块内，回车才另起一段
-  const end = start + block.length() - 1
-  quill.setSelection(Math.max(start, end), 0, 'silent')
-  clearInlineFormatAt(quill, Math.max(start, end))
-  return start + block.length()
-}
-
-const insertMarkdown = (replaceAll) => {
+/** Markdown 导入：整段 HTML 交给编辑器解析，表格由 TipTap 的 Table 扩展接住 */
+const insertMarkdown = async (replaceAll) => {
   const html = markdownToHtml(markdownText.value)
   if (!html.trim()) {
     ElMessage.warning('还没有要转换的内容')
     return
   }
-  const quill = currentQuill()
-  if (!quill) return
+  if (!editorRef.value) return
   if (replaceAll) {
-    quill.setContents([], 'user')
+    articleModel.value.content = ''
+    await nextTick()
   }
-  // 文档末尾是 Quill 的收尾换行，默认落点要取它前面
-  let index = replaceAll ? 0 : (insertIndex === null ? Math.max(0, quill.getLength() - 1) : insertIndex)
-  splitMarkdownTables(html).forEach((segment) => {
-    if (segment.type === 'table') {
-      // 表格是只读嵌入块，同样先保证从行首开始，避免和当前行粘在一起
-      const start = ensureLineStart(quill, index)
-      quill.insertEmbed(start, 'tableEmbed', sanitizeImportedHtml(segment.html), 'user')
-      index = start + 1
-      quill.setSelection(index, 0, 'silent')
-    } else {
-      index = insertMarkdownDelta(quill, index, quill.clipboard.convert(segment.html))
-    }
-  })
+  editorRef.value.insertHTML(sanitizeImportedHtml(html))
   markdownDialog.value = false
   markdownText.value = ''
-}
-
-// 工具栏：snow 默认配置之外补 6 档字号，以及「插入公式 / 导入 Markdown」两个自定义按钮。
-// 这份配置走 quill-editor 的 `toolbar` prop——传对象时会被原样当作 modules.toolbar；
-// 而 `modules` prop 是「按 {name, module} 注册第三方模块」的意思，把配置塞进去会让 new Quill() 起不来。
-const quillToolbar = {
-  container: [
-    [{header: [1, 2, 3, 4, false]}],
-    [{size: [...SIZE_OPTIONS, false]}],
-    ['bold', 'italic', 'underline', 'strike'],
-    [{color: []}, {background: []}],
-    [{list: 'ordered'}, {list: 'bullet'}],
-    [{indent: '-1'}, {indent: '+1'}],
-    [{align: []}],
-    ['blockquote', 'code-block', 'link', 'image'],
-    ['formula', 'markdown'],
-    ['clean']
-  ],
-  handlers: {
-    formula: openFormulaDialog,
-    markdown: openMarkdownDialog,
-    image: openBodyImagePicker
-  }
 }
 
 const validateContent = (rule, value, callback) => {
@@ -817,8 +491,6 @@ const resetArticleForm = () => {
   pendingCover.value = null
   if (articleModelRef.value) articleModelRef.value.resetFields()
   if (coverRef.value) coverRef.value.clearFiles()
-  const quill = currentQuill()
-  if (quill) quill.setContents([])
 }
 
 /** 关抽屉：先落开关再清表单，清稿过程中出任何问题都不会把抽屉卡在打不开的状态 */
@@ -1384,18 +1056,16 @@ const refreshAfterDelete = async () => {
         </el-form-item>
 
         <el-form-item label="文章正文" prop="content" required :error="errorList.content">
-          <div class="editor-container" ref="editorContainerRef">
-            <quill-editor
-                ref="quillEditorRef"
-                theme="snow"
-                :toolbar="quillToolbar"
-                v-model:content="articleModel.content"
-                contentType="html"
-                @ready="onQuillReady"
+          <div class="editor-container">
+            <TipTapEditor
+                ref="editorRef"
+                v-model="articleModel.content"
                 @blur="handleEditorBlur"
             />
             <div class="editor-footer">
               <span class="word-count">字数 {{ wordCount }}</span>
+              <el-button size="small" link @click="openFormulaDialog">插入公式</el-button>
+              <el-button size="small" link @click="openMarkdownDialog">导入 Markdown</el-button>
               <SessionExpiryChip/>
               <span
                   v-if="bodyImageStats.count"

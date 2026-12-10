@@ -1,0 +1,275 @@
+<script setup>
+import {onBeforeUnmount, onMounted, ref, watch} from 'vue'
+import {EditorContent, useEditor} from '@tiptap/vue-3'
+import StarterKit from '@tiptap/starter-kit'
+import Image from '@tiptap/extension-image'
+import {TableKit} from '@tiptap/extension-table/kit'
+import TextAlign from '@tiptap/extension-text-align'
+import Placeholder from '@tiptap/extension-placeholder'
+import {ElMessage} from 'element-plus'
+import {
+  BODY_IMAGE_MAX_BASE64,
+  BODY_IMAGE_MAX_BASE64_TEXT,
+  base64Length,
+  bodyImageLimitError,
+  compressBodyImage,
+  measureBodyImages
+} from '@/utils/bodyImages.js'
+
+/**
+ * TipTap 编辑器（迁移 spike）：只保证内容进得去、改得动、出得来，样式先毛坯。
+ * 对外契约与用法见 defineExpose：插入纯文本 / HTML、取 HTML、聚焦。
+ */
+const props = defineProps({
+  modelValue: {type: String, default: ''}
+})
+const emit = defineEmits(['update:modelValue', 'blur'])
+
+const containerRef = ref()
+const editor = useEditor({
+  content: props.modelValue || '',
+  extensions: [
+    StarterKit.configure({heading: {levels: [1, 2, 3, 4]}}),
+    Image.configure({allowBase64: true}),
+    TableKit.configure({table: {resizable: false}}),
+    TextAlign.configure({types: ['heading', 'paragraph']}),
+    Placeholder.configure({placeholder: '开始写正文……'})
+  ],
+  onUpdate: ({editor: instance}) => emit('update:modelValue', instance.getHTML()),
+  onBlur: () => emit('blur')
+})
+
+// 外部换文章 / 恢复草稿时整篇替换；自己 emit 出去的值会原样回来，跳过避免打断光标
+watch(() => props.modelValue, (value) => {
+  const instance = editor.value
+  if (!instance) return
+  if ((value || '') === instance.getHTML()) return
+  instance.commands.setContent(value || '', {emitUpdate: false})
+})
+
+const isActive = (name, attrs) => editor.value?.isActive(name, attrs) || false
+const run = (chain) => chain.run()
+
+const insertTable = () => run(editor.value.chain().focus().insertTable({rows: 3, cols: 3, withHeaderRow: true}))
+
+const imageFiles = (dataTransfer) => {
+  const files = Array.from(dataTransfer?.files || []).filter(file => file.type && file.type.startsWith('image/'))
+  if (files.length) return files
+  return Array.from(dataTransfer?.items || [])
+      .filter(item => item.kind === 'file' && item.type && item.type.startsWith('image/'))
+      .map(item => item.getAsFile())
+      .filter(Boolean)
+}
+
+const insertImages = async (files) => {
+  const images = Array.from(files || []).filter(file => file && file.type && file.type.startsWith('image/'))
+  if (!images.length || !editor.value) return
+  let stats = measureBodyImages(editor.value.getHTML())
+  for (const file of images) {
+    const countError = bodyImageLimitError(stats, 1, 0)
+    if (countError) {
+      ElMessage.warning(`${countError}，请删减后再插入`)
+      break
+    }
+    try {
+      const {dataUrl} = await compressBodyImage(file)
+      const size = base64Length(dataUrl)
+      if (size > BODY_IMAGE_MAX_BASE64) {
+        ElMessage.error(`单张图片不能超过 ${BODY_IMAGE_MAX_BASE64_TEXT}`)
+        continue
+      }
+      const totalError = bodyImageLimitError(stats, 1, size)
+      if (totalError) {
+        ElMessage.warning(`${totalError}，请删减后再插入`)
+        break
+      }
+      editor.value.chain().focus().insertContent({type: 'image', attrs: {src: dataUrl}}).run()
+      stats = {count: stats.count + 1, totalBytes: stats.totalBytes + size}
+    } catch (error) {
+      ElMessage.error(error?.message || '图片处理失败')
+    }
+  }
+}
+
+const pickImage = () => {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = 'image/*'
+  input.multiple = true
+  input.addEventListener('change', () => insertImages(input.files))
+  input.click()
+}
+
+const onPaste = (event) => {
+  const files = imageFiles(event.clipboardData)
+  if (!files.length) return
+  event.preventDefault()
+  event.stopPropagation()
+  insertImages(files)
+}
+const onDrop = (event) => {
+  const files = imageFiles(event.dataTransfer)
+  if (!files.length) return
+  event.preventDefault()
+  event.stopPropagation()
+  insertImages(files)
+}
+
+onMounted(() => {
+  const container = containerRef.value
+  if (!container) return
+  container.addEventListener('paste', onPaste, true)
+  container.addEventListener('drop', onDrop, true)
+})
+onBeforeUnmount(() => {
+  const container = containerRef.value
+  if (!container) return
+  container.removeEventListener('paste', onPaste, true)
+  container.removeEventListener('drop', onDrop, true)
+})
+
+const insertText = (text) => {
+  if (!text || !editor.value) return
+  editor.value.chain().focus().insertContent(text).run()
+}
+const insertHTML = (html) => {
+  if (!html || !editor.value) return
+  editor.value.chain().focus().insertContent(html).run()
+}
+
+defineExpose({
+  getHTML: () => editor.value?.getHTML() || '',
+  insertText,
+  insertHTML,
+  focus: () => editor.value?.commands.focus()
+})
+</script>
+
+<template>
+  <div ref="containerRef" class="tiptap-editor">
+    <div v-if="editor" class="tpt-toolbar">
+      <button type="button" :class="{active: isActive('heading', {level: 1})}"
+              @click="editor.chain().focus().toggleHeading({level: 1}).run()">H1
+      </button>
+      <button type="button" :class="{active: isActive('heading', {level: 2})}"
+              @click="editor.chain().focus().toggleHeading({level: 2}).run()">H2
+      </button>
+      <button type="button" :class="{active: isActive('heading', {level: 3})}"
+              @click="editor.chain().focus().toggleHeading({level: 3}).run()">H3
+      </button>
+      <span class="sep"></span>
+      <button type="button" :class="{active: isActive('bold')}" @click="editor.chain().focus().toggleBold().run()">
+        <b>B</b></button>
+      <button type="button" :class="{active: isActive('italic')}" @click="editor.chain().focus().toggleItalic().run()">
+        <i>I</i></button>
+      <button type="button" :class="{active: isActive('underline')}"
+              @click="editor.chain().focus().toggleUnderline().run()"><u>U</u></button>
+      <button type="button" :class="{active: isActive('strike')}" @click="editor.chain().focus().toggleStrike().run()">
+        <s>S</s></button>
+      <span class="sep"></span>
+      <button type="button" :class="{active: isActive('bulletList')}"
+              @click="editor.chain().focus().toggleBulletList().run()">• 列表
+      </button>
+      <button type="button" :class="{active: isActive('orderedList')}"
+              @click="editor.chain().focus().toggleOrderedList().run()">1. 列表
+      </button>
+      <button type="button" :class="{active: isActive('blockquote')}"
+              @click="editor.chain().focus().toggleBlockquote().run()">引用
+      </button>
+      <button type="button" :class="{active: isActive('codeBlock')}"
+              @click="editor.chain().focus().toggleCodeBlock().run()">代码块
+      </button>
+      <span class="sep"></span>
+      <button type="button" :class="{active: isActive({textAlign: 'left'})}"
+              @click="editor.chain().focus().setTextAlign('left').run()">左
+      </button>
+      <button type="button" :class="{active: isActive({textAlign: 'center'})}"
+              @click="editor.chain().focus().setTextAlign('center').run()">中
+      </button>
+      <button type="button" :class="{active: isActive({textAlign: 'right'})}"
+              @click="editor.chain().focus().setTextAlign('right').run()">右
+      </button>
+      <span class="sep"></span>
+      <button type="button" @click="insertTable">表格</button>
+      <button type="button" @click="pickImage">图片</button>
+      <button type="button" @click="editor.chain().focus().unsetAllMarks().clearNodes().run()">清格式</button>
+    </div>
+    <EditorContent :editor="editor" class="tpt-content"/>
+  </div>
+</template>
+
+<style scoped>
+.tiptap-editor {
+  width: 100%;
+  border: 1px solid var(--at-border-warm, #e5e0d4);
+  border-radius: 4px;
+  background: var(--at-bg-card, #fff);
+}
+
+.tpt-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--at-border-warm, #e5e0d4);
+  position: sticky;
+  top: calc(-1 * var(--el-drawer-padding-primary, 20px));
+  z-index: 10;
+  background: var(--at-bg-stat, #f5f3ee);
+}
+
+.tpt-toolbar button {
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--at-text-regular, #57534c);
+}
+
+.tpt-toolbar button:hover {
+  background: var(--at-bg-tint, #efece4);
+}
+
+.tpt-toolbar button.active {
+  background: var(--at-celadon-tag-bg, #e3f1ef);
+}
+
+.tpt-toolbar .sep {
+  width: 1px;
+  margin: 2px 4px;
+  background: var(--at-border-warm, #e5e0d4);
+}
+
+.tpt-content {
+  padding: 12px 16px;
+  min-height: 350px;
+}
+
+.tpt-content :deep(.tiptap) {
+  min-height: 350px;
+  outline: none;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.tpt-content :deep(.tiptap p.is-editor-empty:first-child::before) {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: #b0aa9e;
+}
+
+.tpt-content :deep(.tiptap table) {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.tpt-content :deep(.tiptap table td),
+.tpt-content :deep(.tiptap table th) {
+  border: 1px solid #d9d4c8;
+  padding: 4px 8px;
+}
+</style>
