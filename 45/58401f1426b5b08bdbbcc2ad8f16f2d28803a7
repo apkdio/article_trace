@@ -1,0 +1,45 @@
+article_trace_front/src/views/user/ReportManage.vue
+  s_ab74ea15e793d1::t_028c99fc654a2d 213-214,217-218,220-223
+  s_ab74ea15e793d1::t_0002d5521eefe3 10-13
+  s_ab74ea15e793d1::t_d06aec7553a7b8 78,93,96,111,113,128,130,145
+article_trace_front/src/components/review/ArticleReviewPanel.vue
+  s_ab74ea15e793d1::t_2c6bc57b13bce1 15
+  s_ab74ea15e793d1::t_e741be767ad93e 154,160-167,169-183,186,192-207,209-223
+  s_ab74ea15e793d1::t_3ebf6b850274a4 261-263,265-267
+  s_ab74ea15e793d1::t_d15bdcdcac184e 36-38
+article_trace_front/src/utils/actionGuard.js
+  s_ab74ea15e793d1::t_c951fd18f8e4d5 1-20
+article_trace_front/src/views/user/AvatarReview.vue
+  s_ab74ea15e793d1::t_c94e88676ba74c 8-11
+  s_ab74ea15e793d1::t_58f32d133099d6 170-173
+  s_ab74ea15e793d1::t_a3377d91faa0fd 62,77,79
+  s_ab74ea15e793d1::t_63072016f66711 102
+article_trace_front/src/components/review/AuthorApplyPanel.vue
+  s_ab74ea15e793d1::t_03e18c7103b84d 125-128
+  s_ab74ea15e793d1::t_a69466e631e65c 75,77
+  s_ab74ea15e793d1::t_91690afc68547a 7
+  s_ab74ea15e793d1::t_4e84baa449bce5 57-60
+  s_ab74ea15e793d1::t_a3827d175fdb3d 96
+article_trace_front/src/components/review/ProfileReviewPanel.vue
+  s_ab74ea15e793d1::t_f32418310b82ae 104
+  s_ab74ea15e793d1::t_548d5f62acb79f 7
+  s_ab74ea15e793d1::t_d368093a22f856 79,81
+  s_ab74ea15e793d1::t_239134eb3e56c7 61-64
+  s_ab74ea15e793d1::t_ee086de6b0ef2d 167-170
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "4558401f1426b5b08bdbbcc2ad8f16f2d28803a7",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
