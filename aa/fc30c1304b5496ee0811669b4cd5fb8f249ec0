@@ -1,0 +1,22 @@
+article_trace_front/src/views/article/ArticleManage.vue
+  s_ab74ea15e793d1::t_d66f4e8a02aa5f 954,959-964,966-972
+  s_ab74ea15e793d1::t_8258ca07f67a02 1037-1038,1041-1048,1050-1058
+  s_ab74ea15e793d1::t_b56cf1c7d38c6e 950-952,955-958,973-985,987-1005,1007-1009
+  s_ab74ea15e793d1::t_125cbd7f288b8d 1402-1405
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "aafc30c1304b5496ee0811669b4cd5fb8f249ec0",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
