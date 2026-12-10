@@ -1,0 +1,39 @@
+article_trace_back/src/main/java/com/articleTraceBack/Utils/RichTextCleaner.java
+  s_ab74ea15e793d1::t_80845265c36e26 62-63
+article_trace_front/package-lock.json
+  s_ab74ea15e793d1::t_3c767871f932cf 12-13,18,1720-1732,1814-1826,2015-2019
+article_trace_front/package.json
+  s_ab74ea15e793d1::t_c53eff0f7ee66a 13-14,19
+article_trace_back/src/test/java/com/articleTraceBack/RichTextCleanerTest.java
+  s_ab74ea15e793d1::t_d0e2892e626580 99-100,108-109
+article_trace_front/src/components/editor/TipTapEditor.vue
+  s_ab74ea15e793d1::t_427b2229941b14 107
+  s_ab74ea15e793d1::t_4c07e0c3bf1140 43-47
+  s_ab74ea15e793d1::t_9a0ff943fcbe7a 33-42,48-63,65-66,68-93
+  s_ab74ea15e793d1::t_d392166f27fc67 180-197
+  s_ab74ea15e793d1::t_7bd579c7c3d942 10,12,29-32,94,104,106
+  s_ab74ea15e793d1::t_1e809e77aa2e5f 322-323
+  s_ab74ea15e793d1::t_8c925069517802 9
+  s_ab74ea15e793d1::t_2babfb4ed36729 11
+  s_ab74ea15e793d1::t_da4b36c16b0cf5 105
+  s_ab74ea15e793d1::t_31de0aefdd8bab 248-254,264-268,278-279,293-297
+  s_ab74ea15e793d1::t_09d3024260c3e3 64,67
+article_trace_front/src/views/article/ArticleManage.vue
+  s_ab74ea15e793d1::t_ebc2acd1fcf022 1064-1065
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "10846b9f3283363a9ef8f8e7523b5e6d3725895c",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
