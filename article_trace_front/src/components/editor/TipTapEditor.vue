@@ -50,7 +50,13 @@ watch(() => props.modelValue, (value) => {
 const isActive = (name, attrs) => editor.value?.isActive(name, attrs) || false
 const run = (chain) => chain.run()
 
-const insertTable = () => run(editor.value.chain().focus().insertTable({rows: 3, cols: 3, withHeaderRow: true}))
+const tableRows = ref(3)
+const tableCols = ref(3)
+const insertTable = () => run(editor.value.chain().focus().insertTable({
+  rows: tableRows.value,
+  cols: tableCols.value,
+  withHeaderRow: true
+}))
 
 const imageFiles = (dataTransfer) => {
   const files = Array.from(dataTransfer?.files || []).filter(file => file.type && file.type.startsWith('image/'))
@@ -190,9 +196,30 @@ defineExpose({
               @click="editor.chain().focus().setTextAlign('right').run()">右
       </button>
       <span class="sep"></span>
-      <button type="button" @click="insertTable">表格</button>
+      <el-popover placement="bottom" :width="240" trigger="click">
+        <template #reference>
+          <button type="button">表格</button>
+        </template>
+        <div class="tpt-table-pop">
+          <el-input-number v-model="tableRows" :min="1" :max="20" size="small" controls-position="right"/>
+          <span class="x">行 ×</span>
+          <el-input-number v-model="tableCols" :min="1" :max="10" size="small" controls-position="right"/>
+          <span class="x">列</span>
+          <el-button size="small" type="primary" @click="insertTable">插入</el-button>
+        </div>
+      </el-popover>
       <button type="button" @click="pickImage">图片</button>
       <button type="button" @click="editor.chain().focus().unsetAllMarks().clearNodes().run()">清格式</button>
+      <template v-if="editor.isActive('table')">
+        <span class="sep"></span>
+        <button type="button" @click="editor.chain().focus().addRowBefore().run()">上方加行</button>
+        <button type="button" @click="editor.chain().focus().addRowAfter().run()">下方加行</button>
+        <button type="button" @click="editor.chain().focus().deleteRow().run()">删行</button>
+        <button type="button" @click="editor.chain().focus().addColumnBefore().run()">左侧加列</button>
+        <button type="button" @click="editor.chain().focus().addColumnAfter().run()">右侧加列</button>
+        <button type="button" @click="editor.chain().focus().deleteColumn().run()">删列</button>
+        <button type="button" @click="editor.chain().focus().deleteTable().run()">删表</button>
+      </template>
     </div>
     <EditorContent :editor="editor" class="tpt-content"/>
   </div>
@@ -240,6 +267,18 @@ defineExpose({
   width: 1px;
   margin: 2px 4px;
   background: var(--at-border-warm, #e5e0d4);
+}
+
+.tpt-table-pop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+
+  .x {
+    font-size: 12px;
+    color: var(--at-text-regular, #57534c);
+  }
 }
 
 .tpt-content {
