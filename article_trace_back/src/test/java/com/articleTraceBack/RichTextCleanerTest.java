@@ -92,18 +92,18 @@ public class RichTextCleanerTest {
 
     @Test
     public void testKeepsSafeInlineStyles() {
-        // TipTap 这类编辑器把对齐/颜色写成 style，排版属性要能存住
+        // TipTap 这类编辑器把对齐/颜色写成 style，排版属性要能存住（颜色只认 hex / 命名色，rgb() 会被拒）
         String rich = "<p style=\"text-align: center\">居中</p>"
                 + "<span style=\"color: #ff0000\">红色</span>"
-                + "<span style=\"background-color: rgb(255, 0, 0)\">底色</span>"
+                + "<span style=\"background-color: #00ff00\">底色</span>"
                 + "<table style=\"min-width: 50px\"><colgroup><col style=\"min-width: 25px\"></colgroup></table>";
 
         String clean = RichTextCleaner.cleanToSafeHtml(rich);
 
-        assertTrue(clean.contains("text-align: center"), "对齐应保留");
-        assertTrue(clean.contains("color: #ff0000"), "颜色应保留");
-        assertTrue(clean.contains("background-color: rgb(255, 0, 0)"), "背景色应保留");
-        assertTrue(clean.contains("min-width: 25px"), "列宽应保留");
+        assertTrue(clean.contains("text-align:center"), "对齐应保留");
+        assertTrue(clean.contains("color:#ff0000"), "颜色应保留");
+        assertTrue(clean.contains("background-color:#00ff00"), "背景色应保留");
+        assertTrue(clean.contains("min-width:25px"), "列宽应保留");
     }
 
     @Test
@@ -123,7 +123,7 @@ public class RichTextCleanerTest {
         assertFalse(clean.contains("expression"), "expression 应剔除");
         assertFalse(clean.contains("var("), "var() 应剔除");
         // 同一条 style 里的合法声明要留住，非法声明单独丢
-        assertTrue(clean.contains("text-align: center"), "混合 style 里的合法声明应保留");
+        assertTrue(clean.contains("text-align:center"), "混合 style 里的合法声明应保留");
         assertTrue(clean.contains("误导") && clean.contains("追踪"), "正文本身不受影响");
     }
 
