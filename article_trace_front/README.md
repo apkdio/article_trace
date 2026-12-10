@@ -45,7 +45,7 @@ article_trace_front/
     │   └── site.js                 #   站点功能开关（免登录探测：注册/评论/申请/站名/logo）
     ├── assets/                     # 静态资源
     │   ├── main.scss               #   全局样式、宣纸竹青与沉香金珀昼夜设计令牌
-    │   ├── quill-content.scss      #   正文排版（对齐/缩进/字号/引用/代码块/表格/暗色防眩光）在展示侧的样式
+    │   ├── quill-content.scss      #   正文排版（标题/引用/代码块/表格/图片/暗色防眩光），展示端与编辑器共用
     │   └── *.jpg / *.png           #   封面/Logo/背景图
     ├── components/                 # 公共组件
     │   ├── UserLayout.vue          #   用户中心布局（侧边栏 + header）

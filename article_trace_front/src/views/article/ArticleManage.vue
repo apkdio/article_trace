@@ -1358,6 +1358,12 @@ const refreshAfterDelete = async () => {
   width: 100%;
   border: 1px solid var(--at-border-warm);
   border-radius: 4px;
+  transition: border-color 0.2s ease;
+
+  /* 光标落进编辑器时边框转竹青，与站内表单控件的聚焦反馈一致 */
+  &:focus-within {
+    border-color: var(--at-celadon);
+  }
 
   .editor-footer {
     display: flex;

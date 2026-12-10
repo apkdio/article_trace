@@ -10,6 +10,7 @@ import {TextStyleKit} from '@tiptap/extension-text-style'
 import Highlight from '@tiptap/extension-highlight'
 import {Extension} from '@tiptap/core'
 import {ElMessage, ElMessageBox} from 'element-plus'
+import {Brush, Link, Picture, RefreshLeft, RefreshRight} from '@element-plus/icons-vue'
 import {
   BODY_IMAGE_MAX_BASE64,
   BODY_IMAGE_MAX_BASE64_TEXT,
@@ -20,7 +21,8 @@ import {
 } from '@/utils/bodyImages.js'
 
 /**
- * TipTap 编辑器（迁移 spike）：只保证内容进得去、改得动、出得来，样式先毛坯。
+ * TipTap 编辑器（迁移 spike）：内容进得去、改得动、出得来。
+ * 正文排版与展示端共用 quill-content.scss（.tiptap 根节点），保证所见即所得。
  * 对外契约与用法见 defineExpose：插入纯文本 / HTML、取 HTML、聚焦。
  */
 const props = defineProps({
@@ -244,141 +246,397 @@ defineExpose({
 
 <template>
   <div ref="containerRef" class="tiptap-editor">
-    <div v-if="editor" class="tpt-toolbar">
-      <button type="button" :disabled="!editor.can().undo()" title="撤销"
-              @click="editor.chain().focus().undo().run()">↶
-      </button>
-      <button type="button" :disabled="!editor.can().redo()" title="重做"
-              @click="editor.chain().focus().redo().run()">↷
-      </button>
-      <span class="sep"></span>
-      <button type="button" :class="{active: isActive('heading', {level: 1})}"
-              @click="editor.chain().focus().toggleHeading({level: 1}).run()">H1
-      </button>
-      <button type="button" :class="{active: isActive('heading', {level: 2})}"
-              @click="editor.chain().focus().toggleHeading({level: 2}).run()">H2
-      </button>
-      <button type="button" :class="{active: isActive('heading', {level: 3})}"
-              @click="editor.chain().focus().toggleHeading({level: 3}).run()">H3
-      </button>
-      <el-select v-model="fontSize" size="small" placeholder="字号" style="width: 88px"
-                 @change="setFontSize">
-        <el-option label="默认" value=""/>
-        <el-option v-for="size in SIZE_OPTIONS" :key="size" :label="size" :value="size"/>
-      </el-select>
-      <span class="sep"></span>
-      <button type="button" :class="{active: isActive('bold')}" @click="editor.chain().focus().toggleBold().run()">
-        <b>B</b></button>
-      <button type="button" :class="{active: isActive('italic')}" @click="editor.chain().focus().toggleItalic().run()">
-        <i>I</i></button>
-      <button type="button" :class="{active: isActive('underline')}"
-              @click="editor.chain().focus().toggleUnderline().run()"><u>U</u></button>
-      <button type="button" :class="{active: isActive('strike')}" @click="editor.chain().focus().toggleStrike().run()">
-        <s>S</s></button>
-      <el-color-picker v-model="textColor" size="small" title="文字颜色" @change="setColor"/>
-      <el-color-picker v-model="highlightColor" size="small" title="背景色" @change="setHighlight"/>
-      <span class="sep"></span>
-      <button type="button" :class="{active: isActive('bulletList')}"
-              @click="editor.chain().focus().toggleBulletList().run()">• 列表
-      </button>
-      <button type="button" :class="{active: isActive('orderedList')}"
-              @click="editor.chain().focus().toggleOrderedList().run()">1. 列表
-      </button>
-      <button type="button" :class="{active: isActive('blockquote')}"
-              @click="editor.chain().focus().toggleBlockquote().run()">引用
-      </button>
-      <button type="button" :class="{active: isActive('codeBlock')}"
-              @click="editor.chain().focus().toggleCodeBlock().run()">代码块
-      </button>
-      <button type="button" @click="changeIndent(-1)">缩进-
-      </button>
-      <button type="button" @click="changeIndent(1)">缩进+
-      </button>
-      <button type="button" :class="{active: isActive('link')}" @click="editLink">链接</button>
-      <span class="sep"></span>
-      <button type="button" :class="{active: isActive({textAlign: 'left'})}"
-              @click="editor.chain().focus().setTextAlign('left').run()">左
-      </button>
-      <button type="button" :class="{active: isActive({textAlign: 'center'})}"
-              @click="editor.chain().focus().setTextAlign('center').run()">中
-      </button>
-      <button type="button" :class="{active: isActive({textAlign: 'right'})}"
-              @click="editor.chain().focus().setTextAlign('right').run()">右
-      </button>
-      <span class="sep"></span>
-      <el-popover placement="bottom" :width="240" trigger="click">
-        <template #reference>
-          <button type="button">表格</button>
-        </template>
-        <div class="tpt-table-pop">
-          <el-input-number v-model="tableRows" :min="1" :max="20" size="small" controls-position="right"/>
-          <span class="x">行 ×</span>
-          <el-input-number v-model="tableCols" :min="1" :max="10" size="small" controls-position="right"/>
-          <span class="x">列</span>
-          <el-button size="small" type="primary" @click="insertTable">插入</el-button>
+    <div v-if="editor" class="tpt-toolbars">
+      <div class="tpt-toolbar">
+        <div class="tpt-group">
+          <button type="button" class="tpt-btn" :disabled="!editor.can().undo()" title="撤销"
+                  @click="editor.chain().focus().undo().run()">
+            <el-icon><RefreshLeft/></el-icon>
+          </button>
+          <button type="button" class="tpt-btn" :disabled="!editor.can().redo()" title="重做"
+                  @click="editor.chain().focus().redo().run()">
+            <el-icon><RefreshRight/></el-icon>
+          </button>
         </div>
-      </el-popover>
-      <button type="button" @click="pickImage">图片</button>
-      <button type="button" @click="emit('formula')">公式</button>
-      <button type="button" @click="emit('markdown')">MD 导入</button>
-      <button type="button" @click="editor.chain().focus().unsetAllMarks().clearNodes().run()">清格式</button>
-      <template v-if="editor.isActive('table')">
-        <span class="sep"></span>
-        <button type="button" @click="editor.chain().focus().addRowBefore().run()">上方加行</button>
-        <button type="button" @click="editor.chain().focus().addRowAfter().run()">下方加行</button>
-        <button type="button" @click="editor.chain().focus().deleteRow().run()">删行</button>
-        <button type="button" @click="editor.chain().focus().addColumnBefore().run()">左侧加列</button>
-        <button type="button" @click="editor.chain().focus().addColumnAfter().run()">右侧加列</button>
-        <button type="button" @click="editor.chain().focus().deleteColumn().run()">删列</button>
-        <button type="button" @click="editor.chain().focus().deleteTable().run()">删表</button>
-      </template>
+
+        <div class="tpt-group">
+          <button type="button" class="tpt-btn tpt-btn-text" :class="{active: isActive('heading', {level: 1})}"
+                  title="一级标题" @click="editor.chain().focus().toggleHeading({level: 1}).run()">H1
+          </button>
+          <button type="button" class="tpt-btn tpt-btn-text" :class="{active: isActive('heading', {level: 2})}"
+                  title="二级标题" @click="editor.chain().focus().toggleHeading({level: 2}).run()">H2
+          </button>
+          <button type="button" class="tpt-btn tpt-btn-text" :class="{active: isActive('heading', {level: 3})}"
+                  title="三级标题" @click="editor.chain().focus().toggleHeading({level: 3}).run()">H3
+          </button>
+          <el-select v-model="fontSize" size="small" class="tpt-size" placeholder="字号"
+                     :validate-event="false" @change="setFontSize">
+            <el-option label="默认" value=""/>
+            <el-option v-for="size in SIZE_OPTIONS" :key="size" :label="size" :value="size"/>
+          </el-select>
+        </div>
+
+        <div class="tpt-group">
+          <button type="button" class="tpt-btn tpt-glyph" :class="{active: isActive('bold')}" title="加粗"
+                  @click="editor.chain().focus().toggleBold().run()"><b>B</b></button>
+          <button type="button" class="tpt-btn tpt-glyph" :class="{active: isActive('italic')}" title="斜体"
+                  @click="editor.chain().focus().toggleItalic().run()"><i>I</i></button>
+          <button type="button" class="tpt-btn tpt-glyph" :class="{active: isActive('underline')}" title="下划线"
+                  @click="editor.chain().focus().toggleUnderline().run()"><u>U</u></button>
+          <button type="button" class="tpt-btn tpt-glyph" :class="{active: isActive('strike')}" title="删除线"
+                  @click="editor.chain().focus().toggleStrike().run()"><s>S</s></button>
+          <!-- 取色器自带的触发器只有色块和「×」，看不出改的是字色还是底色：自绘图标做视觉，透明的真实触发器接管点击 -->
+          <span class="tpt-color" title="文字颜色">
+            <span class="tpt-color-icon"><b>A</b><i :style="{background: textColor || 'var(--at-text-regular)'}"></i></span>
+            <el-color-picker v-model="textColor" size="small" class="tpt-color-picker" @change="setColor"/>
+          </span>
+          <span class="tpt-color" title="背景色">
+            <span class="tpt-color-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14.5 4.5l5 5L11 18H6v-5z"/>
+                <path class="tpt-color-bar" d="M4.5 21.5h15" :style="{stroke: highlightColor}"/>
+              </svg>
+            </span>
+            <el-color-picker v-model="highlightColor" size="small" class="tpt-color-picker" @change="setHighlight"/>
+          </span>
+        </div>
+
+        <div class="tpt-group">
+          <button type="button" class="tpt-btn" :class="{active: isActive('bulletList')}" title="无序列表"
+                  @click="editor.chain().focus().toggleBulletList().run()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="5" cy="6.5" r="1.1" fill="currentColor" stroke="none"/>
+              <circle cx="5" cy="12" r="1.1" fill="currentColor" stroke="none"/>
+              <circle cx="5" cy="17.5" r="1.1" fill="currentColor" stroke="none"/>
+              <path d="M9.5 6.5h10M9.5 12h10M9.5 17.5h10"/>
+            </svg>
+          </button>
+          <button type="button" class="tpt-btn" :class="{active: isActive('orderedList')}" title="有序列表"
+                  @click="editor.chain().focus().toggleOrderedList().run()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <text x="2.4" y="9.2" font-size="7.5" font-weight="600" fill="currentColor" stroke="none">1</text>
+              <text x="2.4" y="14.7" font-size="7.5" font-weight="600" fill="currentColor" stroke="none">2</text>
+              <text x="2.4" y="20.2" font-size="7.5" font-weight="600" fill="currentColor" stroke="none">3</text>
+              <path d="M10 6.5h10M10 12h10M10 17.5h10"/>
+            </svg>
+          </button>
+          <button type="button" class="tpt-btn" :class="{active: isActive('blockquote')}" title="引用"
+                  @click="editor.chain().focus().toggleBlockquote().run()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 5v14"/>
+              <path d="M11 8h9M11 12h9M11 16h5.5"/>
+            </svg>
+          </button>
+          <button type="button" class="tpt-btn" :class="{active: isActive('codeBlock')}" title="代码块"
+                  @click="editor.chain().focus().toggleCodeBlock().run()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8.5 7.5 4 12l4.5 4.5"/>
+              <path d="M15.5 7.5 20 12l-4.5 4.5"/>
+            </svg>
+          </button>
+          <button type="button" class="tpt-btn" title="减少缩进" @click="changeIndent(-1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16M10 10h10M10 14h10M4 18h16"/>
+              <path d="M7.5 10 4.5 12l3 2"/>
+            </svg>
+          </button>
+          <button type="button" class="tpt-btn" title="增加缩进" @click="changeIndent(1)">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16M10 10h10M10 14h10M4 18h16"/>
+              <path d="M4.5 10l3 2-3 2"/>
+            </svg>
+          </button>
+          <button type="button" class="tpt-btn" :class="{active: isActive('link')}" title="链接" @click="editLink">
+            <el-icon><Link/></el-icon>
+          </button>
+        </div>
+
+        <div class="tpt-group">
+          <button type="button" class="tpt-btn" :class="{active: isActive({textAlign: 'left'})}" title="左对齐"
+                  @click="editor.chain().focus().setTextAlign('left').run()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>
+            </svg>
+          </button>
+          <button type="button" class="tpt-btn" :class="{active: isActive({textAlign: 'center'})}" title="居中"
+                  @click="editor.chain().focus().setTextAlign('center').run()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>
+            </svg>
+          </button>
+          <button type="button" class="tpt-btn" :class="{active: isActive({textAlign: 'right'})}" title="右对齐"
+                  @click="editor.chain().focus().setTextAlign('right').run()">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="tpt-group">
+          <el-popover placement="bottom" :width="240" trigger="click">
+            <template #reference>
+              <button type="button" class="tpt-btn" title="插入表格">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="4" y="5" width="16" height="14" rx="1.5"/>
+                  <path d="M4 10h16M4 14.5h16M10 5v14"/>
+                </svg>
+              </button>
+            </template>
+            <div class="tpt-table-pop">
+              <el-input-number v-model="tableRows" :min="1" :max="20" size="small" controls-position="right"/>
+              <span class="x">行 ×</span>
+              <el-input-number v-model="tableCols" :min="1" :max="10" size="small" controls-position="right"/>
+              <span class="x">列</span>
+              <el-button size="small" type="primary" @click="insertTable">插入</el-button>
+            </div>
+          </el-popover>
+          <button type="button" class="tpt-btn" title="插入图片" @click="pickImage">
+            <el-icon><Picture/></el-icon>
+          </button>
+          <button type="button" class="tpt-btn tpt-glyph tpt-glyph-italic" title="插入公式" @click="emit('formula')">
+            fx
+          </button>
+          <button type="button" class="tpt-btn tpt-btn-text" title="导入 Markdown" @click="emit('markdown')">M↓
+          </button>
+          <button type="button" class="tpt-btn" title="清除格式"
+                  @click="editor.chain().focus().unsetAllMarks().clearNodes().run()">
+            <el-icon><Brush/></el-icon>
+          </button>
+        </div>
+      </div>
+
+      <!-- 表格操作只在光标落进表格时出现，单独一行，不把主工具栏挤到换行 -->
+      <div v-if="editor.isActive('table')" class="tpt-toolbar tpt-toolbar-table">
+        <span class="tpt-table-label">表格</span>
+        <button type="button" class="tpt-btn tpt-btn-text" @click="editor.chain().focus().addRowBefore().run()">
+          上方加行
+        </button>
+        <button type="button" class="tpt-btn tpt-btn-text" @click="editor.chain().focus().addRowAfter().run()">
+          下方加行
+        </button>
+        <button type="button" class="tpt-btn tpt-btn-text" @click="editor.chain().focus().deleteRow().run()">删行
+        </button>
+        <button type="button" class="tpt-btn tpt-btn-text" @click="editor.chain().focus().addColumnBefore().run()">
+          左侧加列
+        </button>
+        <button type="button" class="tpt-btn tpt-btn-text" @click="editor.chain().focus().addColumnAfter().run()">
+          右侧加列
+        </button>
+        <button type="button" class="tpt-btn tpt-btn-text" @click="editor.chain().focus().deleteColumn().run()">删列
+        </button>
+        <button type="button" class="tpt-btn tpt-btn-text" @click="editor.chain().focus().deleteTable().run()">删表
+        </button>
+      </div>
     </div>
     <EditorContent :editor="editor" class="tpt-content"/>
   </div>
 </template>
 
 <style scoped>
+/* 外框由 ArticleManage 的 .editor-container 提供，这里不再画第二道边 */
 .tiptap-editor {
   width: 100%;
-  border: 1px solid var(--at-border-warm, #e5e0d4);
-  border-radius: 4px;
   background: var(--at-bg-card, #fff);
+}
+
+/* 两行工具栏共用一个吸顶容器：表格操作行出现时紧贴主工具栏一起吸顶，长文里编辑表格也够得着 */
+.tpt-toolbars {
+  position: sticky;
+  top: calc(-1 * var(--el-drawer-padding-primary, 20px));
+  z-index: 10;
+  border-bottom: 1px solid var(--at-border-warm, #e5e0d4);
+  border-radius: 4px 4px 0 0;
+  background: var(--at-bg-stat, #f5f3ee);
 }
 
 .tpt-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 6px;
-  border-bottom: 1px solid var(--at-border-warm, #e5e0d4);
-  position: sticky;
-  top: calc(-1 * var(--el-drawer-padding-primary, 20px));
-  z-index: 10;
-  background: var(--at-bg-stat, #f5f3ee);
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
 }
 
-.tpt-toolbar button {
-  border: 1px solid transparent;
+.tpt-toolbar-table {
+  border-top: 1px solid var(--at-divider-warm, #ece7dc);
+  background: var(--at-bg-card, #fff);
+}
+
+.tpt-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  border-left: 1px solid var(--at-border-warm, #e5e0d4);
+
+  &:first-child {
+    padding-left: 0;
+    border-left: none;
+  }
+}
+
+.tpt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
   background: transparent;
-  border-radius: 4px;
-  padding: 2px 8px;
-  cursor: pointer;
-  font-size: 13px;
   color: var(--at-text-regular, #57534c);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--at-bg-tint, #efece4);
+    color: var(--at-text-main, #2c2a26);
+  }
+
+  &.active {
+    background: var(--at-celadon-tag-bg, #e3f1ef);
+    color: var(--at-celadon, #2b7a78);
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    background: transparent;
+  }
+
+  .el-icon {
+    font-size: 16px;
+  }
+
+  /* 只作用于自绘图标；Element Plus 图标包在 .el-icon 里，走的是 fill */
+  > svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
 }
 
-.tpt-toolbar button:hover {
-  background: var(--at-bg-tint, #efece4);
+.tpt-btn-text {
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
 }
 
-.tpt-toolbar button.active {
-  background: var(--at-celadon-tag-bg, #e3f1ef);
+.tpt-glyph {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 14px;
 }
 
-.tpt-toolbar .sep {
-  width: 1px;
-  margin: 2px 4px;
-  background: var(--at-border-warm, #e5e0d4);
+.tpt-glyph-italic {
+  font-style: italic;
+  font-weight: 600;
+}
+
+.tpt-size {
+  width: 88px;
+}
+
+/* 字号下拉融进工具栏：去掉自带的白底与描边。表单校验报错时整项会被染红，这里一并压掉 */
+.tpt-toolbars .tpt-size :deep(.el-select__wrapper) {
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background-color: transparent;
+  box-shadow: none;
+  font-size: 13px;
+
+  &:hover {
+    background-color: var(--at-bg-tint, #efece4);
+  }
+
+  &.is-focused {
+    background-color: var(--at-bg-card, #fff);
+    box-shadow: 0 0 0 1px var(--at-celadon, #2b7a78) inset;
+  }
+}
+
+/* 取色器：自绘图标做视觉，真实触发器透明铺满接管点击 */
+.tpt-color {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--at-text-regular, #57534c);
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--at-bg-tint, #efece4);
+    color: var(--at-text-main, #2c2a26);
+  }
+}
+
+.tpt-color-icon {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  pointer-events: none;
+
+  b {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  i {
+    display: block;
+    width: 14px;
+    height: 3px;
+    margin-top: 1px;
+    border-radius: 1px;
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .tpt-color-bar {
+    stroke-width: 3;
+  }
+}
+
+/* 取色器的根节点不带父组件 scope 属性，规则要经包裹层 :deep 才能命中 */
+.tpt-color :deep(.tpt-color-picker) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.tpt-color :deep(.tpt-color-picker .el-color-picker__trigger) {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+}
+
+.tpt-table-label {
+  margin: 0 4px 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--at-text-secondary, #8a847a);
 }
 
 .tpt-table-pop {
@@ -394,15 +652,24 @@ defineExpose({
 }
 
 .tpt-content {
-  padding: 12px 16px;
-  min-height: 350px;
+  padding: 16px 20px;
 }
 
+/* 字号行高对齐阅读页（articleInfo 的 .article-detail-content），正文排版由 quill-content.scss 统一给 */
 .tpt-content :deep(.tiptap) {
   min-height: 350px;
   outline: none;
-  font-size: 15px;
-  line-height: 1.7;
+  font-size: 17px;
+  line-height: 1.9;
+  color: var(--at-text-main, #2c2a26);
+
+  > :first-child {
+    margin-top: 0;
+  }
+
+  p {
+    margin: 0 0 0.5em;
+  }
 }
 
 .tpt-content :deep(.tiptap p.is-editor-empty:first-child::before) {
@@ -410,17 +677,33 @@ defineExpose({
   float: left;
   height: 0;
   pointer-events: none;
-  color: #b0aa9e;
+  color: var(--at-text-secondary, #8a847a);
 }
 
-.tpt-content :deep(.tiptap table) {
-  border-collapse: collapse;
-  width: 100%;
+/* 编辑态没有灯箱：图片不该给「点击放大」的暗示，暗色下也不压暗 */
+.tpt-content :deep(.tiptap img) {
+  cursor: default;
+  filter: none;
+
+  &:hover {
+    transform: none;
+    filter: none;
+  }
 }
 
-.tpt-content :deep(.tiptap table td),
-.tpt-content :deep(.tiptap table th) {
-  border: 1px solid #d9d4c8;
-  padding: 4px 8px;
+/* 选中节点（图片 / 整张表）给一圈竹青描边 */
+.tpt-content :deep(.tiptap .ProseMirror-selectednode) {
+  outline: 2px solid var(--at-celadon, #2b7a78);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.tpt-content :deep(.tiptap .tableWrapper) {
+  overflow-x: auto;
+}
+
+.tpt-content :deep(.tiptap td.selectedCell),
+.tpt-content :deep(.tiptap th.selectedCell) {
+  background: var(--at-celadon-tag-bg, #e3f1ef);
 }
 </style>
