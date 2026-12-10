@@ -7,6 +7,10 @@ import {assessArticleService, deleteCommentService} from '@/api/article.js'
 import PageHeader from '@/components/PageHeader.vue'
 import {errorText} from '@/utils/errorText.js'
 import router from '@/router/index.js'
+import {useActionGuard} from '@/utils/actionGuard.js'
+
+// 提交锁：慢网下连点不再重复处置
+const {busyKey, isBusy, run} = useActionGuard()
 
 /** 筛选值 → 后端 status 参数；all 传 undefined，axios 会省略该参数（即查全部） */
 const FILTER_TO_STATUS = {pending: 0, handled: 1, rejected: 2, all: undefined}
@@ -71,8 +75,7 @@ const openTarget = (row) => {
 }
 
 /** 删除被举报的评论——复用评论原有的删除接口，不另造一套处置逻辑 */
-const removeComment = (row) => {
-  ElMessageBox.confirm(
+const removeComment = (row) => run(`comment:${row.id}`, () => ElMessageBox.confirm(
       `确定删除这条评论吗？删除后不可恢复。\n${row.targetSummary || ''}`,
       '删除评论',
       {type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', center: true}
@@ -87,12 +90,10 @@ const removeComment = (row) => {
     }
   }).catch((action) => {
     if (action === 'cancel') ElMessage.info('已取消！')
-  })
-}
+  }))
 
 /** 下架被举报的文章——复用文章审核接口，置为「已驳回」，前台不再可见 */
-const takeDownArticle = (row) => {
-  ElMessageBox.confirm(
+const takeDownArticle = (row) => run(`takeDown:${row.id}`, () => ElMessageBox.confirm(
       `确定下架「${row.targetSummary || ''}」吗？文章会被置为「已驳回」，前台不再可见。`,
       '下架文章',
       {type: 'warning', confirmButtonText: '下架', cancelButtonText: '取消', center: true}
@@ -107,11 +108,9 @@ const takeDownArticle = (row) => {
     }
   }).catch((action) => {
     if (action === 'cancel') ElMessage.info('已取消！')
-  })
-}
+  }))
 
-const dispose = (row) => {
-  ElMessageBox.confirm(
+const dispose = (row) => run(`dispose:${row.id}`, () => ElMessageBox.confirm(
       '认定这条举报成立并标记已处置？\n注意：本操作只改举报记录，违规内容请先用左侧的按钮处理。',
       '处置举报',
       {type: 'success', confirmButtonText: '认定违规', cancelButtonText: '取消', center: true}
@@ -126,11 +125,9 @@ const dispose = (row) => {
     }
   }).catch((action) => {
     if (action === 'cancel') ElMessage.info('已取消！')
-  })
-}
+  }))
 
-const reject = (row) => {
-  ElMessageBox.confirm(
+const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.confirm(
       '驳回这条举报（未认定违规）？举报人会收到「举报未成立」的通知。',
       '驳回举报',
       {type: 'info', confirmButtonText: '驳回', cancelButtonText: '取消', center: true}
@@ -145,8 +142,7 @@ const reject = (row) => {
     }
   }).catch((action) => {
     if (action === 'cancel') ElMessage.info('已取消！')
-  })
-}
+  }))
 </script>
 
 <template>
@@ -214,13 +210,17 @@ const reject = (row) => {
           <template v-if="row.status === 0">
             <el-button size="small" :icon="View" @click="openTarget(row)">查看</el-button>
             <el-button v-if="row.targetType === 'comment' && row.targetParentId" size="small" type="danger"
-                       :icon="Delete" @click="removeComment(row)">删评论
+                       :icon="Delete" :loading="isBusy('comment:' + row.id)" :disabled="busyKey != null"
+                       @click="removeComment(row)">删评论
             </el-button>
             <el-button v-else-if="row.targetType === 'article'" size="small" type="danger"
-                       :icon="CloseBold" @click="takeDownArticle(row)">下架
+                       :icon="CloseBold" :loading="isBusy('takeDown:' + row.id)" :disabled="busyKey != null"
+                       @click="takeDownArticle(row)">下架
             </el-button>
-            <el-button type="success" size="small" :icon="Select" @click="dispose(row)">处置</el-button>
-            <el-button type="info" size="small" @click="reject(row)">驳回</el-button>
+            <el-button type="success" size="small" :icon="Select" :loading="isBusy('dispose:' + row.id)"
+                       :disabled="busyKey != null" @click="dispose(row)">处置</el-button>
+            <el-button type="info" size="small" :loading="isBusy('reject:' + row.id)" :disabled="busyKey != null"
+                       @click="reject(row)">驳回</el-button>
           </template>
           <span v-else class="muted">已处理</span>
         </template>

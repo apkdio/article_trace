@@ -4,6 +4,7 @@ import {ElMessage, ElMessageBox} from 'element-plus'
 import {CloseBold, Select} from '@element-plus/icons-vue'
 import {listApplies, reviewApply} from '@/api/apply.js'
 import {errorText} from '@/utils/errorText.js'
+import {useActionGuard} from '@/utils/actionGuard.js'
 
 /**
  * 审核中心 · 作者申请面板。
@@ -53,8 +54,10 @@ const onSizeChange = (size) => {
 
 const who = (row) => row.nickname || row.username || ('用户#' + row.userId)
 
-const approve = (row) => {
-  ElMessageBox.confirm(
+// 提交锁：慢网下连点不再发第二次审核
+const {busyKey, isBusy, run} = useActionGuard()
+
+const approve = (row) => run(`approve:${row.id}`, () => ElMessageBox.confirm(
       `通过「${who(row)}」的作者申请？通过后对方立即获得发文权限，并被要求重新登录。`,
       '通过申请',
       {type: 'success', confirmButtonText: '通过', cancelButtonText: '取消', center: true}
@@ -69,11 +72,9 @@ const approve = (row) => {
     }
   }).catch((action) => {
     if (action === 'cancel') ElMessage.info('已取消！')
-  })
-}
+  }))
 
-const reject = (row) => {
-  ElMessageBox.prompt('拒绝理由会随站内信发给申请人，请写清楚。', `拒绝「${who(row)}」的申请`, {
+const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt('拒绝理由会随站内信发给申请人，请写清楚。', `拒绝「${who(row)}」的申请`, {
     confirmButtonText: '提交拒绝',
     cancelButtonText: '取消',
     inputType: 'textarea',
@@ -92,8 +93,7 @@ const reject = (row) => {
   }).catch((action) => {
     // 校验不通过时 action 不是 'cancel'，别误报「已取消」
     if (action === 'cancel') ElMessage.info('已取消！')
-  })
-}
+  }))
 
 defineExpose({load})
 </script>
@@ -122,8 +122,10 @@ defineExpose({load})
       <el-table-column prop="createTime" label="提交时间" width="180"/>
       <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
-          <el-button type="success" size="small" :icon="Select" @click="approve(row)">通过</el-button>
-          <el-button type="danger" size="small" :icon="CloseBold" @click="reject(row)">拒绝</el-button>
+          <el-button type="success" size="small" :icon="Select" :loading="isBusy('approve:' + row.id)"
+                     :disabled="busyKey != null" @click="approve(row)">通过</el-button>
+          <el-button type="danger" size="small" :icon="CloseBold" :loading="isBusy('reject:' + row.id)"
+                     :disabled="busyKey != null" @click="reject(row)">拒绝</el-button>
         </template>
       </el-table-column>
       <template #empty>

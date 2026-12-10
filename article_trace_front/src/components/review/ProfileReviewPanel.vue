@@ -4,6 +4,7 @@ import {ElMessage, ElMessageBox} from 'element-plus'
 import {CloseBold, Refresh, Select} from '@element-plus/icons-vue'
 import {listProfileApplies, reviewProfileApply} from '@/api/profile.js'
 import {errorText} from '@/utils/errorText.js'
+import {useActionGuard} from '@/utils/actionGuard.js'
 
 /** 筛选值 → 后端 status 参数；all 传 undefined，axios 会省略该参数（即查全部） */
 const FILTER_TO_STATUS = {pending: 0, approved: 1, rejected: 2, all: undefined}
@@ -57,8 +58,10 @@ const who = (row) => row.nickname || row.username || ('用户#' + row.userId)
 
 const typeText = (row) => TYPE_LABEL[row.type] || '资料'
 
-const approve = (row) => {
-  ElMessageBox.confirm(
+// 提交锁：慢网下连点不再发第二次审核
+const {busyKey, isBusy, run} = useActionGuard()
+
+const approve = (row) => run(`approve:${row.id}`, () => ElMessageBox.confirm(
       `确定通过「${who(row)}」的${typeText(row)}吗？通过后立即生效，且对方 7 天内不能再改。`,
       `通过${typeText(row)}`,
       {type: 'success', confirmButtonText: '通过', cancelButtonText: '取消', center: true}
@@ -73,11 +76,9 @@ const approve = (row) => {
     }
   }).catch((action) => {
     if (action === 'cancel') ElMessage.info('已取消！')
-  })
-}
+  }))
 
-const reject = (row) => {
-  ElMessageBox.prompt(
+const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
       '理由会通过站内信和邮件发给用户，请写清楚。',
       `拒绝「${who(row)}」的${typeText(row)}`,
       {
@@ -100,8 +101,7 @@ const reject = (row) => {
   }).catch((action) => {
     // 校验不通过时 action 不是 'cancel'，别误报「已取消」
     if (action === 'cancel') ElMessage.info('已取消！')
-  })
-}
+  }))
 </script>
 
 <template>
@@ -164,8 +164,10 @@ const reject = (row) => {
       <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
           <template v-if="row.status === 0">
-            <el-button type="success" size="small" :icon="Select" @click="approve(row)">通过</el-button>
-            <el-button type="danger" size="small" :icon="CloseBold" @click="reject(row)">拒绝</el-button>
+            <el-button type="success" size="small" :icon="Select" :loading="isBusy('approve:' + row.id)"
+                       :disabled="busyKey != null" @click="approve(row)">通过</el-button>
+            <el-button type="danger" size="small" :icon="CloseBold" :loading="isBusy('reject:' + row.id)"
+                       :disabled="busyKey != null" @click="reject(row)">拒绝</el-button>
           </template>
           <span v-else class="muted">已处理</span>
         </template>

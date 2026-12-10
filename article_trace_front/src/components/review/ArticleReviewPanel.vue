@@ -12,6 +12,7 @@ import {
   releaseArticleReviewLockService
 } from '@/api/article.js'
 import {startVersionWatch} from '@/utils/versionWatch.js'
+import {useActionGuard} from '@/utils/actionGuard.js'
 import SessionExpiryChip from '@/components/SessionExpiryChip.vue'
 
 /*
@@ -31,6 +32,9 @@ const pageSize = ref(10)
 const previewVisible = ref(false)
 const previewRow = ref({})
 const previewContentRef = ref()
+
+// 通过 / 驳回的提交锁：慢网下连点不再发第二次审核
+const {busyKey, isBusy, run} = useActionGuard()
 
 // 列表加载后作者又改过稿：轮询发现版本变化就标出来并禁用这一行的审核，避免白审
 const stale = ref({})
@@ -147,72 +151,76 @@ const openPreview = async (row) => {
 }
 
 /** 通过：直接确认 */
-const approve = async (row) => {
+const approve = (row) => run(`approve:${row.id}`, async () => {
   if (stale.value[row.id] != null) {
     ElMessage.warning(stale.value[row.id] === 2 ? '这篇文章刚被作者改过，请先刷新列表' : '这篇文章已被其他站长处理，请刷新列表')
     return
   }
   if (!(await lockReview(row.id))) return
-  ElMessageBox.confirm(
-      `通过「${row.title}」并立即对外发布？`,
-      '通过审核',
-      {type: 'success', confirmButtonText: '通过', cancelButtonText: '取消', center: true}
-  ).then(async () => {
-    try {
-      const res = await assessArticleService(row.id, STATE_PUBLISHED, undefined, row.version)
-      if (res.code === 0) {
-        ElMessage.success('已通过！')
-        await load()
-        emit('handled')
-      } else {
-        ElMessage.error(errorText(res.message, '操作失败！'))
-      }
-    } finally {
-      await releaseLock()
-    }
-  }).catch((action) => {
-    releaseLock()
+  try {
+    await ElMessageBox.confirm(
+        `通过「${row.title}」并立即对外发布？`,
+        '通过审核',
+        {type: 'success', confirmButtonText: '通过', cancelButtonText: '取消', center: true}
+    )
+  } catch (action) {
+    await releaseLock()
     if (action === 'cancel') ElMessage.info('已取消！')
-  })
-}
+    return
+  }
+  try {
+    const res = await assessArticleService(row.id, STATE_PUBLISHED, undefined, row.version)
+    if (res.code === 0) {
+      ElMessage.success('已通过！')
+      await load()
+      emit('handled')
+    } else {
+      ElMessage.error(errorText(res.message, '操作失败！'))
+    }
+  } finally {
+    await releaseLock()
+  }
+})
 
 /** 驳回：必须写理由，理由会展示给作者（作者改完可重投） */
-const reject = async (row) => {
+const reject = (row) => run(`reject:${row.id}`, async () => {
   if (stale.value[row.id] != null) {
     ElMessage.warning(stale.value[row.id] === 2 ? '这篇文章刚被作者改过，请先刷新列表' : '这篇文章已被其他站长处理，请刷新列表')
     return
   }
   if (!(await lockReview(row.id))) return
-  ElMessageBox.prompt(
-      `驳回「${row.title}」？理由会展示给作者，作者可修改后重新投稿。`,
-      '驳回文章',
-      {
-        confirmButtonText: '提交驳回',
-        cancelButtonText: '取消',
-        inputType: 'textarea',
-        inputPlaceholder: '例如：第三节引用缺少出处，请补充后再投',
-        inputValidator: (v) => (v && v.trim().length > 0) || '驳回理由不能为空',
-        center: true,
-      }
-  ).then(async ({value}) => {
-    try {
-      const res = await assessArticleService(row.id, STATE_REJECTED, value.trim(), row.version)
-      if (res.code === 0) {
-        ElMessage.success('已驳回！')
-        await load()
-        emit('handled')
-      } else {
-        ElMessage.error(errorText(res.message, '操作失败！'))
-      }
-    } finally {
-      await releaseLock()
-    }
-  }).catch((action) => {
-    releaseLock()
-    // 校验不通过时 action 不是 'cancel'，别误报「已取消」
+  let value
+  try {
+    ({value} = await ElMessageBox.prompt(
+        `驳回「${row.title}」？理由会展示给作者，作者可修改后重新投稿。`,
+        '驳回文章',
+        {
+          confirmButtonText: '提交驳回',
+          cancelButtonText: '取消',
+          inputType: 'textarea',
+          inputPlaceholder: '例如：第三节引用缺少出处，请补充后再投',
+          inputValidator: (v) => (v && v.trim().length > 0) || '驳回理由不能为空',
+          center: true,
+        }
+    ))
+  } catch (action) {
+    await releaseLock()
     if (action === 'cancel') ElMessage.info('已取消！')
-  })
-}
+    return
+  }
+  try {
+    const res = await assessArticleService(row.id, STATE_REJECTED, value.trim(), row.version)
+    if (res.code === 0) {
+      ElMessage.success('已驳回！')
+      await load()
+      emit('handled')
+    } else {
+      ElMessage.error(errorText(res.message, '操作失败！'))
+    }
+  } finally {
+    await releaseLock()
+  }
+})
 
 // 容器在切回本面板时可以重新拉一次
 defineExpose({load})
@@ -250,9 +258,13 @@ defineExpose({load})
            三个按钮在 200px 里放不下，「驳回」会被挤到第二行 -->
       <el-table-column label="操作" width="180" fixed="right">
         <template #default="{ row }">
-          <el-button type="success" size="small" :icon="Select" :disabled="stale[row.id] != null"
+          <el-button type="success" size="small" :icon="Select"
+                     :loading="isBusy('approve:' + row.id)"
+                     :disabled="stale[row.id] != null || busyKey != null"
                      @click="approve(row)">通过</el-button>
-          <el-button type="danger" size="small" :icon="CloseBold" :disabled="stale[row.id] != null"
+          <el-button type="danger" size="small" :icon="CloseBold"
+                     :loading="isBusy('reject:' + row.id)"
+                     :disabled="stale[row.id] != null || busyKey != null"
                      @click="reject(row)">驳回</el-button>
         </template>
       </el-table-column>
