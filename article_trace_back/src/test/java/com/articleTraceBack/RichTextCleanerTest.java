@@ -96,6 +96,8 @@ public class RichTextCleanerTest {
         String rich = "<p style=\"text-align: center\">居中</p>"
                 + "<span style=\"color: #ff0000\">红色</span>"
                 + "<span style=\"background-color: #00ff00\">底色</span>"
+                + "<span style=\"font-size: 18px\">字号</span>"
+                + "<p style=\"padding-left: 2em\">缩进</p>"
                 + "<table style=\"min-width: 50px\"><colgroup><col style=\"min-width: 25px\"></colgroup></table>";
 
         String clean = RichTextCleaner.cleanToSafeHtml(rich);
@@ -103,6 +105,8 @@ public class RichTextCleanerTest {
         assertTrue(clean.contains("text-align:center"), "对齐应保留");
         assertTrue(clean.contains("color:#ff0000"), "颜色应保留");
         assertTrue(clean.contains("background-color:#00ff00"), "背景色应保留");
+        assertTrue(clean.contains("font-size:18px"), "字号应保留");
+        assertTrue(clean.contains("padding-left:2em"), "缩进应保留");
         assertTrue(clean.contains("min-width:25px"), "列宽应保留");
     }
 

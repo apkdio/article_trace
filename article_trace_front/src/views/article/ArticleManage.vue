@@ -1061,11 +1061,11 @@ const refreshAfterDelete = async () => {
                 ref="editorRef"
                 v-model="articleModel.content"
                 @blur="handleEditorBlur"
+                @formula="openFormulaDialog"
+                @markdown="openMarkdownDialog"
             />
             <div class="editor-footer">
               <span class="word-count">字数 {{ wordCount }}</span>
-              <el-button size="small" link @click="openFormulaDialog">插入公式</el-button>
-              <el-button size="small" link @click="openMarkdownDialog">导入 Markdown</el-button>
               <SessionExpiryChip/>
               <span
                   v-if="bodyImageStats.count"

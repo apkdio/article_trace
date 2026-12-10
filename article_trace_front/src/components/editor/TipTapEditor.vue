@@ -6,7 +6,10 @@ import Image from '@tiptap/extension-image'
 import {TableKit} from '@tiptap/extension-table/kit'
 import TextAlign from '@tiptap/extension-text-align'
 import Placeholder from '@tiptap/extension-placeholder'
-import {ElMessage} from 'element-plus'
+import {TextStyleKit} from '@tiptap/extension-text-style'
+import Highlight from '@tiptap/extension-highlight'
+import {Extension} from '@tiptap/core'
+import {ElMessage, ElMessageBox} from 'element-plus'
 import {
   BODY_IMAGE_MAX_BASE64,
   BODY_IMAGE_MAX_BASE64_TEXT,
@@ -23,7 +26,72 @@ import {
 const props = defineProps({
   modelValue: {type: String, default: ''}
 })
-const emit = defineEmits(['update:modelValue', 'blur'])
+const emit = defineEmits(['update:modelValue', 'blur', 'formula', 'markdown'])
+
+const SIZE_OPTIONS = ['14px', '16px', '18px', '20px', '24px', '28px']
+
+/** 缩进：段落/标题额外挂一个 style padding-left，靠左/右缩进按钮改 */
+const Indent = Extension.create({
+  name: 'indent',
+  addGlobalAttributes() {
+    return [{
+      types: ['paragraph', 'heading'],
+      attributes: {
+        indent: {
+          default: 0,
+          parseHTML: (el) => {
+            const value = el.style.paddingLeft || ''
+            const em = value.match(/^([\d.]+)em$/)
+            if (em) return Math.round(parseFloat(em[1]) / 2)
+            const px = value.match(/^([\d.]+)px$/)
+            return px ? Math.round(parseFloat(px[1]) / 32) : 0
+          },
+          renderHTML: (attrs) => (attrs.indent ? {style: `padding-left: ${attrs.indent * 2}em`} : {})
+        }
+      }
+    }]
+  }
+})
+
+const fontSize = ref('')
+const textColor = ref('')
+const highlightColor = ref('#fff59d')
+
+const setFontSize = (size) => {
+  fontSize.value = size
+  if (!editor.value) return
+  if (!size) {
+    editor.value.chain().focus().unsetFontSize().run()
+    return
+  }
+  editor.value.chain().focus().setFontSize(size).run()
+}
+
+const setColor = (color) => {
+  if (!editor.value) return
+  if (!color) {
+    editor.value.chain().focus().unsetColor().run()
+    return
+  }
+  editor.value.chain().focus().setColor(color).run()
+}
+
+const setHighlight = (color) => {
+  if (!editor.value) return
+  if (!color) {
+    editor.value.chain().focus().unsetHighlight().run()
+    return
+  }
+  editor.value.chain().focus().toggleHighlight({color}).run()
+}
+
+const changeIndent = (delta) => {
+  if (!editor.value) return
+  const type = editor.value.isActive('heading') ? 'heading' : 'paragraph'
+  const current = editor.value.getAttributes(type).indent || 0
+  const next = Math.max(0, Math.min(8, current + delta))
+  editor.value.chain().focus().updateAttributes(type, {indent: next}).run()
+}
 
 const containerRef = ref()
 const editor = useEditor({
@@ -33,7 +101,10 @@ const editor = useEditor({
     Image.configure({allowBase64: true}),
     TableKit.configure({table: {resizable: false}}),
     TextAlign.configure({types: ['heading', 'paragraph']}),
-    Placeholder.configure({placeholder: '开始写正文……'})
+    Placeholder.configure({placeholder: '开始写正文……'}),
+    TextStyleKit,
+    Highlight.configure({multicolor: true}),
+    Indent
   ],
   onUpdate: ({editor: instance}) => emit('update:modelValue', instance.getHTML()),
   onBlur: () => emit('blur')
@@ -106,6 +177,26 @@ const pickImage = () => {
   input.click()
 }
 
+const editLink = async () => {
+  if (!editor.value) return
+  const current = editor.value.getAttributes('link').href || ''
+  try {
+    const {value} = await ElMessageBox.prompt('输入链接地址（留空则移除链接）', '插入链接', {
+      inputValue: current,
+      confirmButtonText: '确定',
+      cancelButtonText: '取消'
+    })
+    const href = (value || '').trim()
+    if (!href) {
+      editor.value.chain().focus().unsetLink().run()
+      return
+    }
+    editor.value.chain().focus().extendMarkRange('link').setLink({href}).run()
+  } catch {
+    // 取消
+  }
+}
+
 const onPaste = (event) => {
   const files = imageFiles(event.clipboardData)
   if (!files.length) return
@@ -154,6 +245,13 @@ defineExpose({
 <template>
   <div ref="containerRef" class="tiptap-editor">
     <div v-if="editor" class="tpt-toolbar">
+      <button type="button" :disabled="!editor.can().undo()" title="撤销"
+              @click="editor.chain().focus().undo().run()">↶
+      </button>
+      <button type="button" :disabled="!editor.can().redo()" title="重做"
+              @click="editor.chain().focus().redo().run()">↷
+      </button>
+      <span class="sep"></span>
       <button type="button" :class="{active: isActive('heading', {level: 1})}"
               @click="editor.chain().focus().toggleHeading({level: 1}).run()">H1
       </button>
@@ -163,6 +261,11 @@ defineExpose({
       <button type="button" :class="{active: isActive('heading', {level: 3})}"
               @click="editor.chain().focus().toggleHeading({level: 3}).run()">H3
       </button>
+      <el-select v-model="fontSize" size="small" placeholder="字号" style="width: 88px"
+                 @change="setFontSize">
+        <el-option label="默认" value=""/>
+        <el-option v-for="size in SIZE_OPTIONS" :key="size" :label="size" :value="size"/>
+      </el-select>
       <span class="sep"></span>
       <button type="button" :class="{active: isActive('bold')}" @click="editor.chain().focus().toggleBold().run()">
         <b>B</b></button>
@@ -172,6 +275,8 @@ defineExpose({
               @click="editor.chain().focus().toggleUnderline().run()"><u>U</u></button>
       <button type="button" :class="{active: isActive('strike')}" @click="editor.chain().focus().toggleStrike().run()">
         <s>S</s></button>
+      <el-color-picker v-model="textColor" size="small" title="文字颜色" @change="setColor"/>
+      <el-color-picker v-model="highlightColor" size="small" title="背景色" @change="setHighlight"/>
       <span class="sep"></span>
       <button type="button" :class="{active: isActive('bulletList')}"
               @click="editor.chain().focus().toggleBulletList().run()">• 列表
@@ -185,6 +290,11 @@ defineExpose({
       <button type="button" :class="{active: isActive('codeBlock')}"
               @click="editor.chain().focus().toggleCodeBlock().run()">代码块
       </button>
+      <button type="button" @click="changeIndent(-1)">缩进-
+      </button>
+      <button type="button" @click="changeIndent(1)">缩进+
+      </button>
+      <button type="button" :class="{active: isActive('link')}" @click="editLink">链接</button>
       <span class="sep"></span>
       <button type="button" :class="{active: isActive({textAlign: 'left'})}"
               @click="editor.chain().focus().setTextAlign('left').run()">左
@@ -209,6 +319,8 @@ defineExpose({
         </div>
       </el-popover>
       <button type="button" @click="pickImage">图片</button>
+      <button type="button" @click="emit('formula')">公式</button>
+      <button type="button" @click="emit('markdown')">MD 导入</button>
       <button type="button" @click="editor.chain().focus().unsetAllMarks().clearNodes().run()">清格式</button>
       <template v-if="editor.isActive('table')">
         <span class="sep"></span>

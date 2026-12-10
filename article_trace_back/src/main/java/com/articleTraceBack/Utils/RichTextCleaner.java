@@ -59,7 +59,8 @@ public class RichTextCleaner {
             .allowAttributes("href").matching(SAFE_LINK_HREF).onElements("a")
             .allowUrlProtocols("http", "https", "mailto", "data")
             .allowStyling(CssSchema.withProperties(List.of(
-                    "text-align", "color", "background-color", "width", "min-width")))
+                    "text-align", "color", "background-color", "font-size",
+                    "padding-left", "width", "min-width")))
             .toFactory();
 
     /** 按白名单清洗富文本并保留排版；正文会经 {@code v-html} 直渲染，因此保存与回显都必须调用。 */
