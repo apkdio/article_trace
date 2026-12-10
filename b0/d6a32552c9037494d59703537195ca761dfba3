@@ -1,0 +1,23 @@
+article_trace_back/src/test/java/com/articleTraceBack/RichTextCleanerTest.java
+  s_ab74ea15e793d1::t_d0ffcf416da52f 145-167
+article_trace_back/src/main/java/com/articleTraceBack/Utils/RichTextCleaner.java
+  s_ab74ea15e793d1::t_c01651a5936942 78-101
+  s_ab74ea15e793d1::t_d7f010deea178b 33-35
+  s_ab74ea15e793d1::t_9774ebc0cff5fd 14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "b0d6a32552c9037494d59703537195ca761dfba3",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
