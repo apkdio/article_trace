@@ -1,0 +1,19 @@
+article_trace_front/README.md
+  s_e6c88f1ab3893a::t_5ac8a1513210a2 15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "0ded692c03df5d3c0a9cb78ac037734e09f26d3f",
+  "prompts": {},
+  "sessions": {
+    "s_e6c88f1ab3893a": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_7k39pamrsvig",
+        "model": "MiniMax-M4"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
