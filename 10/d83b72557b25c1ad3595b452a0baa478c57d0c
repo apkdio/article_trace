@@ -1,0 +1,31 @@
+article_trace_front/src/views/article/ArticleManage.vue
+  s_e6c88f1ab3893a::t_fe7486f82159ae 1361-1366
+article_trace_front/README.md
+  s_e6c88f1ab3893a::t_9c4f92eabc45b9 48
+article_trace_front/src/assets/quill-content.scss
+  s_e6c88f1ab3893a::t_9d0226ab66e8fc 2,4-5,7-8
+article_trace_front/src/components/editor/TipTapEditor.vue
+  s_e6c88f1ab3893a::t_a24eaf903dac3f 13,24-25,250-259,261-272,274-287,302-429,447,453-486,488-490,492-546,549,572-573,635-639,655,658,662-672,680,683-691,694-707
+  s_e6c88f1ab3893a::t_00af6d3153adaf 547-548,550-553,555-571,574,576-617,622-626
+  s_e6c88f1ab3893a::t_b784955218361a 273
+  s_e6c88f1ab3893a::t_222c8065674570 249
+  s_e6c88f1ab3893a::t_d361eb793b780a 436
+  s_e6c88f1ab3893a::t_93379b117a979f 288-301
+  s_e6c88f1ab3893a::t_60ae4f16ed0ca6 620-621,629-632
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.54-trip",
+  "base_commit_sha": "10d83b72557b25c1ad3595b452a0baa478c57d0c",
+  "prompts": {},
+  "sessions": {
+    "s_e6c88f1ab3893a": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_7k39pamrsvig",
+        "model": "MiniMax-M4"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
