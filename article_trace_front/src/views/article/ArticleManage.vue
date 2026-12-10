@@ -947,51 +947,66 @@ const handleSubmitError = (message) => {
   }
 }
 
+// 保存中锁：慢网下单次点击也会走很久，禁掉重复提交
+const submitting = ref(false)
+
 const addOrUpdateArticle = async (state) => {
-  errorList.value = {}
-  // 图片超限直接拦在本地：发出去也只会被后端拒，还白传几 MB
-  const bodyImageError = bodyImageLimitError(measureBodyImages(articleModel.value.content), 0, 0)
-  if (bodyImageError) {
-    ElMessage.warning(`${bodyImageError}，请删减后再保存`)
-    return
-  }
-  if (state !== 0) {
-    if (userInfoStore().type !== 0) articleModel.value.state = 2
-    else articleModel.value.state = 1
-  } else articleModel.value.state = state
-  // validate() 不传回调返回 Promise（对象恒真），必须 await：否则标题空、未选分类照样发请求
-  const valid = await articleModelRef.value.validate().catch(() => false)
-  if (!valid) return
-  if (drawerTitle.value === '添加文章') {
-    try {
-      const resultData = await addArticleService(articleModel.value, pendingCover.value)
-      if (resultData.code === 0) {
-        ElMessage.success("添加成功！")
-        alertSensitiveHit(resultData.data)
-        closeDrawer()
-        await getArticles()
-      } else {
-        handleSubmitError(resultData.message)
-      }
-    } catch (error) {
-      ElMessage.error("添加失败！服务端响应失败！")
+  // 锁要在任何 await 之前置上：validate 本身是异步的，晚一步两次点击就都能进来
+  if (submitting.value) return
+  submitting.value = true
+  cancelVersionWatch()
+  try {
+    errorList.value = {}
+    // 图片超限直接拦在本地：发出去也只会被后端拒，还白传几 MB
+    const bodyImageError = bodyImageLimitError(measureBodyImages(articleModel.value.content), 0, 0)
+    if (bodyImageError) {
+      ElMessage.warning(`${bodyImageError}，请删减后再保存`)
+      return
     }
-  } else if (drawerTitle.value === '修改文章') {
-    try {
-      const resultData = await updateArticleService(articleModel.value, pendingCover.value)
-      if (resultData.code === 0) {
-        ElMessage.success("修改成功！")
-        alertSensitiveHit(resultData.data)
-        closeDrawer()
-        await getArticles()
-      } else {
-        handleSubmitError(resultData.message)
+    if (state !== 0) {
+      if (userInfoStore().type !== 0) articleModel.value.state = 2
+      else articleModel.value.state = 1
+    } else articleModel.value.state = state
+    // validate() 不传回调返回 Promise（对象恒真），必须 await：否则标题空、未选分类照样发请求
+    const valid = await articleModelRef.value.validate().catch(() => false)
+    if (!valid) return
+    if (drawerTitle.value === '添加文章') {
+      try {
+        const resultData = await addArticleService(articleModel.value, pendingCover.value)
+        if (resultData.code === 0) {
+          ElMessage.success("添加成功！")
+          alertSensitiveHit(resultData.data)
+          closeDrawer()
+          await getArticles()
+        } else {
+          handleSubmitError(resultData.message)
+        }
+      } catch (error) {
+        ElMessage.error("添加失败！服务端响应失败！")
       }
-    } catch (error) {
-      ElMessage.error("修改失败！服务端响应失败！")
+    } else if (drawerTitle.value === '修改文章') {
+      try {
+        const resultData = await updateArticleService(articleModel.value, pendingCover.value)
+        if (resultData.code === 0) {
+          ElMessage.success("修改成功！")
+          alertSensitiveHit(resultData.data)
+          closeDrawer()
+          await getArticles()
+        } else {
+          handleSubmitError(resultData.message)
+          // 失败多半是版本对不上：立刻核对一次，把冲突横幅亮出来，不必等下一轮轮询
+          await checkVersionConflict(true)
+        }
+      } catch (error) {
+        ElMessage.error("修改失败！服务端响应失败！")
+        await checkVersionConflict(true)
+      }
+    } else {
+      ElMessage.error("未知操作！")
     }
-  } else {
-    ElMessage.error("未知操作！")
+  } finally {
+    submitting.value = false
+    if (visibleDrawer.value && !versionConflict.value) watchArticleVersion()
   }
 }
 
@@ -1019,22 +1034,28 @@ const cancelVersionWatch = () => {
     stopVersionWatch = null
   }
 }
+/** 核对一次版本；发现变化就点亮冲突横幅（silent=true 时不再额外弹提示） */
+const checkVersionConflict = async (silent = false) => {
+  const id = articleModel.value.id
+  const baseVersion = articleModel.value.version
+  if (id == null || baseVersion == null) return false
+  const res = await getArticleVersionService(id)
+  if (res.code !== 0 || !res.data || res.data.version === baseVersion) return false
+  versionConflict.value = res.data.state === 2
+      ? '这篇文章在别处被修改过（可能来自另一台设备），当前内容无法再保存。请先复制需要保留的内容，再刷新列表。'
+      : '这篇文章刚被站长审核过（已通过或驳回），当前内容无法再保存。请先复制需要保留的内容，再刷新列表。'
+  cancelVersionWatch()
+  if (!silent) {
+    ElMessage.warning('检测到文章版本已变化')
+  }
+  return true
+}
+
 const watchArticleVersion = () => {
   cancelVersionWatch()
   versionConflict.value = ''
-  const id = articleModel.value.id
-  const baseVersion = articleModel.value.version
-  if (id == null || baseVersion == null) return
-  stopVersionWatch = startVersionWatch(async () => {
-    const res = await getArticleVersionService(id)
-    if (res.code !== 0 || !res.data || res.data.version === baseVersion) return
-    // state 变了 = 站长审过；state 没变 = 另一台设备保存过
-    versionConflict.value = res.data.state === 2
-        ? '这篇文章在别处被修改过（可能来自另一台设备），当前内容无法再保存。请先复制需要保留的内容，再刷新列表。'
-        : '这篇文章刚被站长审核过（已通过或驳回），当前内容无法再保存。请先复制需要保留的内容，再刷新列表。'
-    cancelVersionWatch()
-    ElMessage.warning('检测到文章版本已变化')
-  })
+  if (articleModel.value.id == null || articleModel.value.version == null) return
+  stopVersionWatch = startVersionWatch(() => checkVersionConflict(false))
 }
 const copyArticleBody = async () => {
   const html = articleModel.value.content || ''
@@ -1378,8 +1399,10 @@ const refreshAfterDelete = async () => {
 
       <template #footer>
         <div class="drawer-footer">
-          <el-button type="info" :disabled="Boolean(versionConflict)" @click="addOrUpdateArticle(0)" round size="large">存为草稿</el-button>
-          <el-button type="primary" :disabled="Boolean(versionConflict)" @click="addOrUpdateArticle(1)" round size="large">立即发布</el-button>
+          <el-button type="info" :disabled="Boolean(versionConflict) || submitting" :loading="submitting"
+                     @click="addOrUpdateArticle(0)" round size="large">存为草稿</el-button>
+          <el-button type="primary" :disabled="Boolean(versionConflict) || submitting" :loading="submitting"
+                     @click="addOrUpdateArticle(1)" round size="large">立即发布</el-button>
         </div>
       </template>
     </el-drawer>
