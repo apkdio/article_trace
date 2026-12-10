@@ -19,7 +19,6 @@
     "@tiptap/extension-text-style": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
     "@tiptap/vue-3": "^3.35.2",
-    "@vueup/vue-quill": "^1.2.0",
     "axios": "^1.13.3",
     "element-plus": "^2.13.1",
     "katex": "^0.18.9",

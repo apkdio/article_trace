@@ -90,9 +90,6 @@ const wordCount = computed(() => {
 const pendingCover = ref(null)
 const coverPreviewUrl = ref('')
 
-// 字号档位（TipTap spike 暂未接字号扩展，先留着常量供迁移对照）
-const SIZE_OPTIONS = ['14px', '16px', '18px', '20px', '24px', '28px']
-
 const previewContentRef = ref()
 const formulaDialog = ref(false)
 const formulaTex = ref('')
@@ -1362,143 +1359,6 @@ const refreshAfterDelete = async () => {
   border: 1px solid var(--at-border-warm);
   border-radius: 4px;
 
-  :deep(.ql-toolbar) {
-    position: sticky;
-    /* 抽屉内容区自带 --el-drawer-padding-primary 的上内边距：负偏移让吸顶时压到滚动区顶边，
-       否则上沿会露出一条正文 */
-    top: calc(-1 * var(--el-drawer-padding-primary, 20px));
-    z-index: 10;
-    border: none;
-    border-bottom: 1px solid var(--at-border-warm);
-    background: var(--at-bg-stat);
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-
-    button,
-    .ql-picker-label {
-      border-radius: 4px;
-      color: var(--at-text-regular);
-
-      &:hover,
-      &:focus {
-        background: var(--at-bg-tint) !important;
-      }
-
-      &.ql-active {
-        background: var(--at-celadon-tag-bg) !important;
-      }
-    }
-
-    .ql-picker-options {
-      background-color: var(--at-bg-card) !important;
-      border: 1px solid var(--at-border-warm) !important;
-
-      .ql-picker-item:hover {
-        background: var(--at-bg-tint) !important;
-      }
-      .ql-picker-item.ql-selected {
-        background: var(--at-celadon-tag-bg) !important;
-      }
-    }
-
-    .ql-stroke {
-      stroke: var(--at-text-regular) !important;
-    }
-    .ql-fill {
-      fill: var(--at-text-regular) !important;
-    }
-    .ql-picker {
-      color: var(--at-text-regular) !important;
-    }
-
-    button:hover .ql-stroke,
-    button.ql-active .ql-stroke,
-    .ql-picker-label:hover .ql-stroke,
-    .ql-picker-label.ql-active .ql-stroke {
-      stroke: var(--at-celadon) !important;
-    }
-
-    button:hover .ql-fill,
-    button.ql-active .ql-fill,
-    .ql-picker-label:hover .ql-fill,
-    .ql-picker-label.ql-active .ql-fill {
-      fill: var(--at-celadon) !important;
-    }
-
-    button:hover,
-    button.ql-active,
-    .ql-picker-label:hover,
-    .ql-picker-label.ql-active {
-      color: var(--at-celadon) !important;
-    }
-
-    /* 只有 markdown 按钮需要自己画图标：Quill 的内置图标表里没有它（formula / clean 都有 SVG），
-       再给 formula 补一个就成两个图标叠在一起了 */
-    button.ql-markdown {
-      display: inline-flex;
-      align-items: center;      /* 文字图标按按钮盒子居中，别跟着行盒往下沉 */
-      justify-content: center;
-      padding: 0;
-    }
-
-    .ql-markdown::before {
-      content: 'M↓';
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--at-text-regular);
-      line-height: 1;
-    }
-
-    button:hover .ql-markdown::before,
-    button.ql-active .ql-markdown::before {
-      color: var(--at-celadon);
-    }
-
-    /* 下拉文案：snow 只为 Normal/Small/Large/Huge 配了 ::before，自定义档位与中文标题都得自己补，
-       否则每一项都会落到兜底的 'Normal'。档位值要与脚本里的 SIZE_OPTIONS 一致 */
-    @each $size, $label in (14px: '14', 16px: '16', 18px: '18', 20px: '20', 24px: '24', 28px: '28') {
-      .ql-picker.ql-size .ql-picker-item[data-value='#{$size}']::before,
-      .ql-picker.ql-size .ql-picker-label[data-value='#{$size}']::before {
-        content: '#{$label}';
-      }
-    }
-
-    @each $level, $label in (1: '标题1', 2: '标题2', 3: '标题3', 4: '标题4') {
-      .ql-picker.ql-header .ql-picker-item[data-value='#{$level}']::before,
-      .ql-picker.ql-header .ql-picker-label[data-value='#{$level}']::before {
-        content: '#{$label}';
-      }
-    }
-
-    /* 未设值时 Quill 不写 data-value（配置里的 `false` 那一项就是这种），size 与 header 的默认都叫正文 */
-    .ql-picker.ql-size .ql-picker-item:not([data-value])::before,
-    .ql-picker.ql-size .ql-picker-label:not([data-value])::before,
-    .ql-picker.ql-header .ql-picker-item:not([data-value])::before,
-    .ql-picker.ql-header .ql-picker-label:not([data-value])::before {
-      content: '正文';
-    }
-  }
-
-  :deep(.ql-container) {
-    border: none;
-    min-height: 350px;
-    font-size: 15px;
-    background: var(--at-bg-card);
-    color: var(--at-text-main);
-  }
-
-  /* .ql-editor 是 height:100%，而父级高度只来自上面的 min-height（高度不确定）时百分比会退化成 auto：
-     编辑器只占内容高，下面被 min-height 撑出的那截不是编辑器，点上去没有光标（新建文章、短稿时最明显）。
-     下限放到编辑器自己身上，内容多了照常长高 */
-  :deep(.ql-editor) {
-    min-height: 350px;
-  }
-
-  /* 表格块在编辑器里给一层虚线轮廓：它是整块只读内容，不是普通段落 */
-  :deep(.ql-editor .ql-table-embed) {
-    outline: 1px dashed var(--at-border-warm);
-    outline-offset: -1px;
-  }
-
   .editor-footer {
     display: flex;
     align-items: center;
@@ -1628,10 +1488,6 @@ const refreshAfterDelete = async () => {
   display: flex;
   flex-direction: column;
   margin-top: 10px;
-}
-
-.ql-editor {
-  padding: 0;
 }
 
 :deep(.modern-table) {

@@ -12,7 +12,7 @@
 | 状态管理 | Pinia（+ 持久化插件） | 3.x |
 | 路由 | Vue Router | 4.6.x |
 | HTTP | Axios | 1.13.x |
-| 富文本 | @vueup/vue-quill | 1.2.x |
+| 富文本 | TipTap（`@tiptap/vue-3` + StarterKit / 表格 / 对齐 / 颜色等扩展） | 3.35.x |
 | 公式 | KaTeX（`katex` + auto-render）| 0.18.x |
 | Markdown | marked（仅导入转换）| 18.x |
 | 样式 | Sass | 1.97.x |
