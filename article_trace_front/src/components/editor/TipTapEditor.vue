@@ -433,10 +433,9 @@ defineExpose({
 </template>
 
 <style scoped>
-/* 外框由 ArticleManage 的 .editor-container 提供，这里不再画第二道边 */
+/* 外框与底色都由 ArticleManage 的 .editor-container 提供：这里若自带底色，方角会盖掉外框圆角处弯进来的那段边框 */
 .tiptap-editor {
   width: 100%;
-  background: var(--at-bg-card, #fff);
 }
 
 /* 两行工具栏共用一个吸顶容器：表格操作行出现时紧贴主工具栏一起吸顶，长文里编辑表格也够得着 */
@@ -445,7 +444,8 @@ defineExpose({
   top: calc(-1 * var(--el-drawer-padding-primary, 20px));
   z-index: 10;
   border-bottom: 1px solid var(--at-border-warm, #e5e0d4);
-  border-radius: 4px 4px 0 0;
+  /* 外框圆角 4px 减 1px 边框 = 3px，与边框内缘同心，角上不留缝 */
+  border-radius: 3px 3px 0 0;
   background: var(--at-bg-stat, #f5f3ee);
 }
 

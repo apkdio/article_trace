@@ -1358,6 +1358,8 @@ const refreshAfterDelete = async () => {
   width: 100%;
   border: 1px solid var(--at-border-warm);
   border-radius: 4px;
+  /* 底色放在外框上：子元素若自带底色，方角会盖掉圆角处弯进来的那段边框 */
+  background: var(--at-bg-card);
   transition: border-color 0.2s ease;
 
   /* 光标落进编辑器时边框转竹青，与站内表单控件的聚焦反馈一致 */
