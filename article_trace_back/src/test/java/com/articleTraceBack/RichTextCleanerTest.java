@@ -142,6 +142,30 @@ public class RichTextCleanerTest {
     }
 
     @Test
+    public void testKeepsNonAsciiAsPlainText() {
+        // 清洗器默认会把全角标点 / emoji 写成数字实体，存进对象存储后与原文混排，
+        // 不走 unescape 的下游（导出、直接读对象）会看到 &#xff0c; 这类乱码
+        String raw = "<p>中文，标点：测试？emoji 😀</p>";
+
+        String clean = RichTextCleaner.cleanToSafeHtml(raw);
+
+        assertTrue(clean.contains("中文，标点：测试？"), "全角标点应保持原字符：" + clean);
+        assertTrue(clean.contains("😀"), "emoji 应保持原字符：" + clean);
+        assertFalse(clean.contains("&#"), "不应残留数字实体：" + clean);
+    }
+
+    @Test
+    public void testAsciiEntitiesStayEncoded() {
+        // 只还原码点 ≥ 0x80 的实体：`&#60;` 解出来就是 `<`，会重新变成标签
+        String raw = "<p>a &lt; b &#60; c</p>";
+
+        String clean = RichTextCleaner.cleanToSafeHtml(raw);
+
+        assertFalse(clean.contains("<p>a < b"), "小于号不能解成标签：" + clean);
+        assertTrue(clean.contains("&lt;"), "ASCII 实体保持编码：" + clean);
+    }
+
+    @Test
     public void testNullAndEmptyAreSafe() {
         assertEquals("", RichTextCleaner.cleanToSafeHtml(null));
         assertEquals("", RichTextCleaner.cleanToSafeHtml(""));

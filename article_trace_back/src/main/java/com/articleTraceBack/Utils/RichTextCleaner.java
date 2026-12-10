@@ -11,6 +11,7 @@ import org.owasp.html.HtmlPolicyBuilder;
 import org.owasp.html.PolicyFactory;
 
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 // 富文本清洗工具
@@ -28,6 +29,9 @@ public class RichTextCleaner {
     /** 链接只认这三种前缀，挡掉 javascript: / vbscript: 之类的伪协议（策略里的 matching 是整串匹配） */
     private static final Pattern SAFE_LINK_HREF = Pattern.compile(
             "^(?:https?://\\S+|mailto:\\S+)$", Pattern.CASE_INSENSITIVE);
+
+    /** 清洗器输出的数字字符引用：{@code &#xff0c;} 或 {@code &#x1f600;} */
+    private static final Pattern NON_ASCII_ENTITY = Pattern.compile("&#(?:[xX]([0-9a-fA-F]{1,6})|(\\d{1,7}));");
 
     /**
      * 正文白名单：标签沿用原来 jsoup relaxed 那套，属性按元素放行。
@@ -71,7 +75,30 @@ public class RichTextCleaner {
         // 内联图片（base64）**保留**：编辑器插入的图就是这个形态，早先一刀切删掉，
         // 结果就是「编辑时看得见、保存后没了」。正文最终落在 RustFS 对象里、库里只有对象名，
         // 所以胖的是请求体而不是数据库；非位图的 data: 在 element policy 里整张丢掉。
-        return POLICY.sanitize(html);
+        return decodeNonAsciiEntities(POLICY.sanitize(html));
+    }
+
+    /**
+     * 数字实体还原：清洗器会把全角标点、emoji 这类字符写成 {@code &#xff0c;}，
+     * 与存量文章的原文字符混在一起，不走 unescape 的下游（导出、直接读对象的脚本）会看到乱码。
+     * 只还原码点 ≥ 0x80 的，`&#60;` 这类 ASCII 实体保持编码，避免解出 `<` 重新变成标签。
+     */
+    private static String decodeNonAsciiEntities(String html) {
+        Matcher matcher = NON_ASCII_ENTITY.matcher(html);
+        StringBuilder out = new StringBuilder(html.length());
+        while (matcher.find()) {
+            int codePoint = matcher.group(1) != null
+                    ? Integer.parseInt(matcher.group(1), 16)
+                    : Integer.parseInt(matcher.group(2));
+            boolean printable = codePoint >= 0x80
+                    && Character.isValidCodePoint(codePoint)
+                    && !(codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE);
+            matcher.appendReplacement(out, printable
+                    ? Matcher.quoteReplacement(new String(Character.toChars(codePoint)))
+                    : Matcher.quoteReplacement(matcher.group()));
+        }
+        matcher.appendTail(out);
+        return out.toString();
     }
 
     /** 清洗富文本为纯文本（去标签 / 脚本 / 图片），用于敏感词校验 */
