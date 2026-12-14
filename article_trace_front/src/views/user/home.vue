@@ -28,6 +28,8 @@ const getHitokoto = async () => {
 const getUserInfo = async () => {
   if (!checkType([0, 1])) router.push({name: "ReaderHome"})
   try {
+    // 「我的发布」随发稿/删稿变化，store 里的值是登录时取的，进首页必须重新拉一次
+    await userInfoStore().fetchUserInfo()
     if (userInfoStore().type === 0) {
       await userInfoStore().fetchArticlesCount()
     }
