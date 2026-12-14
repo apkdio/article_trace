@@ -6,6 +6,10 @@
  */
 .article-body,
 .tiptap {
+  // 旧文章里有直接敲的制表符（Quill 编辑器靠 pre-wrap 才显示），展示端不保留就会被折叠成一个空格
+  white-space: pre-wrap;
+  tab-size: 4;
+
   .ql-align-center {
     text-align: center;
   }
