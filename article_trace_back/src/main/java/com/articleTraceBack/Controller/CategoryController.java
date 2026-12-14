@@ -47,17 +47,18 @@ public class CategoryController {
         return Result.success(categoryService.findAllCategory());
     }
 
-    /** 更新分类（仅创建人） */
+    /** 更新分类（创建人，或站长） */
     @PatchMapping("/update/{id}")
     public Result<String> updateCategory(@RequestBody @Validated Category category,
                                          @PathVariable("id") int id) {
-        int uid = CurrentUser.require().id();
+        CurrentUser.Session session = CurrentUser.require();
+        int uid = session.id();
         Category existing = categoryService.findById(id);
         if (existing == null) {
             throw new BusinessException("error", "类别不存在！");
         }
-        // 与 deleteCategory 保持一致：只能改自己创建的分类
-        if (!Objects.equals(existing.getCreateUser(), uid)) {
+        // 创建人管自己的分类；站长管全站分类，不受创建人限制
+        if (session.type() != 0 && !Objects.equals(existing.getCreateUser(), uid)) {
             throw new BusinessException("error", "非法用户更新请求！");
         }
         String newCategoryName = category.getCategoryName();
@@ -77,15 +78,15 @@ public class CategoryController {
         return Result.success();
     }
 
-    /** 删除分类（仅创建人），关联文章的分类置空 */
+    /** 删除分类（创建人，或站长），关联文章的分类置空 */
     @DeleteMapping("/delete/{id}")
     public Result<String> deleteCategory(@PathVariable("id") int id) {
-        int uid = CurrentUser.require().id();
+        CurrentUser.Session session = CurrentUser.require();
         Category ca = categoryService.findById(id);
         if (ca == null) {
             throw new BusinessException("error", "文章类别不存在！");
         }
-        if (ca.getCreateUser() != uid) {
+        if (session.type() != 0 && !Objects.equals(ca.getCreateUser(), session.id())) {
             throw new BusinessException("error", "非法用户删除请求！");
         }
         if (!categoryService.delete(id)) {

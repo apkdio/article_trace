@@ -6,6 +6,7 @@ import {userInfoStore} from "@/stores/userInfo.js";
 import {checkPersonInfo} from "@/api/checkPersonInfo.js";
 import router from "@/router/index.js";
 import {confirmCompleteProfile} from "@/utils/confirm.js";
+import {errorText} from "@/utils/errorText.js";
 import PageHeader from "@/components/PageHeader.vue";
 import StatCard from "@/components/StatCard.vue";
 import {checkType} from "@/api/user.js";
@@ -93,14 +94,20 @@ function deleteObject(id) {
     cancelButtonText: "取消",
     type: "warning",
     buttonSize: "default"
-  }).then(() => {
-    deleteCategory(id).then(res => {
+  }).then(async () => {
+    try {
+      const res = await deleteCategory(id)
       if (res.code === 0) {
-        ElMessage.success("删除成功");
-        getCategories();
+        ElMessage.success("删除成功")
+        getCategories()
+      } else {
+        ElMessage.error(errorText(res.message, "删除失败！"))
       }
-    })
+    } catch (err) {
+      ElMessage.error(errorText(err?.message, "删除失败！"))
+    }
   }).catch(() => {
+    ElMessage.info("取消删除！")
   })
 }
 
