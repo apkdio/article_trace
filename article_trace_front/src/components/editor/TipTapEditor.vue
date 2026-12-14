@@ -9,6 +9,7 @@ import Placeholder from '@tiptap/extension-placeholder'
 import {TextStyleKit} from '@tiptap/extension-text-style'
 import Highlight from '@tiptap/extension-highlight'
 import {Extension} from '@tiptap/core'
+import {normalizeIncomingHtml} from '@/components/editor/legacyHtml.js'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import {Brush, Link, Picture, RefreshLeft, RefreshRight} from '@element-plus/icons-vue'
 import {
@@ -97,7 +98,7 @@ const changeIndent = (delta) => {
 
 const containerRef = ref()
 const editor = useEditor({
-  content: props.modelValue || '',
+  content: normalizeIncomingHtml(props.modelValue),
   extensions: [
     StarterKit.configure({heading: {levels: [1, 2, 3, 4]}}),
     Image.configure({allowBase64: true}),
@@ -117,7 +118,7 @@ watch(() => props.modelValue, (value) => {
   const instance = editor.value
   if (!instance) return
   if ((value || '') === instance.getHTML()) return
-  instance.commands.setContent(value || '', {emitUpdate: false})
+  instance.commands.setContent(normalizeIncomingHtml(value), {emitUpdate: false})
 })
 
 const isActive = (name, attrs) => editor.value?.isActive(name, attrs) || false
@@ -214,17 +215,41 @@ const onDrop = (event) => {
   insertImages(files)
 }
 
+/**
+ * Tab 在浏览器里默认是「焦点跳到下一个控件」，编辑器里要改成缩进：
+ * 列表内缩进/提升一级，其余位置插一个制表宽度的空格（用不换行空格，发布后 HTML 折叠空白也能看见）。
+ */
+const TAB_SPACES = '\u00a0\u00a0\u00a0\u00a0'
+const onKeyDown = (event) => {
+  if (event.key !== 'Tab' || event.ctrlKey || event.metaKey || event.altKey) return
+  const instance = editor.value
+  if (!instance || !instance.isFocused) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (instance.isActive('listItem')) {
+    const command = event.shiftKey ? instance.chain().focus().liftListItem('listItem') : instance.chain().focus().sinkListItem('listItem')
+    command.run()
+    return
+  }
+  if (event.shiftKey) return
+  // 代码块里用真空格，复制代码出去不会带一堆 &nbsp;
+  const padding = instance.isActive('codeBlock') ? '    ' : TAB_SPACES
+  instance.chain().focus().insertContent(padding).run()
+}
+
 onMounted(() => {
   const container = containerRef.value
   if (!container) return
   container.addEventListener('paste', onPaste, true)
   container.addEventListener('drop', onDrop, true)
+  container.addEventListener('keydown', onKeyDown, true)
 })
 onBeforeUnmount(() => {
   const container = containerRef.value
   if (!container) return
   container.removeEventListener('paste', onPaste, true)
   container.removeEventListener('drop', onDrop, true)
+  container.removeEventListener('keydown', onKeyDown, true)
 })
 
 const insertText = (text) => {
