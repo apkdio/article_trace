@@ -14,7 +14,7 @@ public final class PageUtil {
 
     /** 页码小于 1 时归一到第 1 页 */
     public static int normalizePageNum(int pageNum) {
-        return pageNum < 1 ? 1 : pageNum;
+        return Math.max(pageNum, 1);
     }
 
     /** 每页条数非法时取默认值，过大时截到上限 */
