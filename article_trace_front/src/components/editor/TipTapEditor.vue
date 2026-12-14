@@ -58,7 +58,20 @@ const Indent = Extension.create({
 
 const fontSize = ref('')
 const textColor = ref('')
-const highlightColor = ref('#fff59d')
+const highlightColor = ref('')
+
+/**
+ * 工具栏控件要跟着光标/选区走：否则下拉框一直停在上次选的值，
+ * 换一段文字再点同一个字号时「值没变」，change 不触发，等于点了没反应。
+ */
+const syncToolbarState = () => {
+  const instance = editor.value
+  if (!instance) return
+  const textStyle = instance.getAttributes('textStyle') || {}
+  fontSize.value = textStyle.fontSize || ''
+  textColor.value = textStyle.color || ''
+  highlightColor.value = instance.getAttributes('highlight').color || ''
+}
 
 const setFontSize = (size) => {
   fontSize.value = size
@@ -109,7 +122,11 @@ const editor = useEditor({
     Highlight.configure({multicolor: true}),
     Indent
   ],
-  onUpdate: ({editor: instance}) => emit('update:modelValue', instance.getHTML()),
+  onUpdate: ({editor: instance}) => {
+    syncToolbarState()
+    emit('update:modelValue', instance.getHTML())
+  },
+  onSelectionUpdate: () => syncToolbarState(),
   onBlur: () => emit('blur')
 })
 
