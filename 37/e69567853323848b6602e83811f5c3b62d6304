@@ -1,0 +1,26 @@
+article_trace_front/src/components/editor/legacyHtml.js
+  s_ab74ea15e793d1::t_53b3086464f8cd 1-33,36-67
+  s_ab74ea15e793d1::t_73edc830fb052a 34-35
+article_trace_front/src/components/editor/TipTapEditor.vue
+  s_ab74ea15e793d1::t_a02c4e0ada0e64 218-234,238-239,245,252
+  s_ab74ea15e793d1::t_2b7b3427c7a6ab 101
+  s_ab74ea15e793d1::t_72b868b69d6fc6 12
+  s_ab74ea15e793d1::t_69e4b45e4246c0 121
+  s_ab74ea15e793d1::t_ce6fc14662fc91 235-237
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "37e69567853323848b6602e83811f5c3b62d6304",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
