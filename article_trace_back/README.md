@@ -234,9 +234,9 @@ article_trace_back/
 
 桶名不是写死的：由 `RUSTFS_PIC_BUCKET` / `RUSTFS_CONTENT_BUCKET` / `RUSTFS_AVATAR_BUCKET` 统一驱动（`.env` → compose → 容器配置 `application-container.yml` 里的 `${RUSTFS_*_BUCKET:...}` 占位符）。**建桶（`rustfs-init`）与后端读写用的是同一组值**，改就一起改，避免「桶建成新名字、后端仍连旧名字」。
 
-> **两个地址各管一头**：`S3.endpoint` 只用来签预签名 URL——它会被写进 URL 的 host，所以必须是**浏览器能访问到的地址**（上公网就是对象存储的对外域名）；`S3.internalEndpoint` 是**服务端自己读写对象**的地址，留空则与前者同值。上公网后不填后者，服务端每次读正文都要绕公网一圈（站点在海外时尤其明显），详情页延迟全压在这一跳上——详见下方「正文读取与缓存」。
+> **两个地址各管一头**：`S3.endpoint` 只用来签预签名 URL——它会被写进 URL 的 host，所以必须是**浏览器能访问到的地址**（上公网就是对象存储的对外域名）；`S3.internalEndpoint` 是**服务端自己读写对象**的地址，留空则与前者同值。
 
-对象归属由**类型字符串**决定，而不是散落的桶名常量：`json` → content、`image` → pic、`avatar` → avatar，`upload` / `delete` / `exists` / `getPciUrl` / `getThumbUrl` / `generateThumbFor` 都按它解析目标桶。预签名的 Redis 缓存键是 `桶名:对象名`——两个桶可能出现同名对象，只用对象名会串味。
+对象归属由**类型字符串**决定，而不是散落的桶名常量：`json` → content、`image` → pic、`avatar` → avatar，`upload` / `delete` / `exists` / `getPciUrl` / `getThumbUrl` / `generateThumbFor` 都按它解析目标桶。预签名的 Redis 缓存键是 `桶名:对象名`——两个桶可能出现同名对象。
 
 **缩略图机制**：上传图片时自动生成缩略图（Thumbnailator 等比缩放至 400px 宽，JPEG 质量 0.8），以 `thumb_` 前缀与原图同桶存储；删除图片时连带删除缩略图。封面、头像、评论头像、作者卡头像均返回缩略图 URL（`*ThumbSrc`），列表/小尺寸展示用缩略图、详情/预览用原图。存量图片可通过 `thumbnail.backfill.enabled=true` 启动时一次性补齐（无封面/头像的记录自动跳过）。
 
@@ -244,7 +244,7 @@ article_trace_back/
 
 - 白名单：content 桶按每篇文章的 `max(1, cv-9)..cv` 加草稿槽展开；pic 桶收封面、`user.user_pic`、`comments.user_pic` 及各自的 `thumb_`；avatar 桶只收 `status=0` 的待审头像。
 - 只做正向清理：库里有、对象没有（缩略图生成失败等）只计数不修。
-- 三道闸：`dryRun`（默认 true，只出报表）、`deleteLimit`（单轮上限）、`abortRatio`（孤儿占比超阈值本轮不删）。
+- 三种配置：`dryRun`（默认 true，只出报表）、`deleteLimit`（单轮上限）、`abortRatio`（孤儿占比超阈值本轮不删）。
 - 形态白名单：content 只认 `_v{n}.json` 与迁移前的老对象名 `时间戳-用户id[-随机8位].json`；图片只认常见扩展名，其它形态只报告。
 - 开关与参数：`rustfs.reconcile.{enabled,cron,dryRun,graceHours,deleteLimit,abortRatio}`，四份配置同步。
 
@@ -284,7 +284,7 @@ flowchart LR
 | `Exception` | 兜底，统一结构，不把堆栈甩给调用方 |
 
 
-> **业务失败统一抛 `BusinessException`，由这里唯一出口返回**：写操作不再用 `boolean` 表示失败（`false` 丢原因、Controller 只能拼「xxx失败！」），成功返回 `void`/结果，预期内的失败 `throw new BusinessException(field, 文案)`（登录的 `needCaptcha` / `remaining` / `blocked` 走 `payload` 一并带回）；Controller 只保留入口校验，同样用抛异常表达。查询/判断类（`findArticleById`、`canTransfer`、`verify`、`owns`、`checkPass`、`update` 的内部结果）继续返回 `boolean`。各模块已迁移完；**空列表不再是错误**：`/article/list`、`/reader/getArticles`、`/reader/comments`、`/user/accountManage` 都返回 `code=0` + 空页，由前端渲染空状态。
+> **业务失败统一抛 `BusinessException`，由这里唯一出口返回**：写操作不再用 `boolean` 表示失败，成功返回 `void`，预期内的失败 `throw new BusinessException(field, 文案)`（登录的 `needCaptcha` / `remaining` / `blocked` 走 `payload` 一并带回）；Controller 只保留入口校验，同样用抛异常表达。查询/判断类（`findArticleById`、`canTransfer`、`verify`、`owns`、`checkPass`、`update` 的内部结果）继续返回 `boolean`。各模块已迁移完；**空列表不再是错误**：`/article/list`、`/reader/getArticles`、`/reader/comments`、`/user/accountManage` 都返回 `code=0` + 空页，由前端渲染空状态。
 
 ### 11. 管理员自动初始化（AdminInitializer）
 
