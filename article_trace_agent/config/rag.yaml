@@ -17,9 +17,9 @@ chunk:
 
 # 检索
 retrieval:
-  dense_top_k: 10           # 稠密检索候选数（RRF 前）
-  sparse_top_k: 10          # BM25 候选数（RRF 前）
-  final_top_k: 8            # RRF 融合后的分块数
+  dense_top_k: 30           # 稠密检索候选数（RRF 前）
+  sparse_top_k: 30          # BM25 候选数（RRF 前）
+  final_top_k: 30           # RRF 融合后的分块数（要能凑满 10 篇文章，分块可能同属一篇）
 
 # 稀疏检索（BM25）
 sparse:
@@ -34,5 +34,5 @@ rrf:
 
 # 文章级结果（按 article_id 分组后）
 article:
-  top_k: 5                  # 返回给用户的文章数
+  top_k: 10                 # 返回给用户的文章数（对齐首页一页）
   context_chunks: 4         # 喂给 LLM 的命中分块数
