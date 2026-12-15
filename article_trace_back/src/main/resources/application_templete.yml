@@ -150,18 +150,21 @@ email:
   # 邮件模板里的 logo 地址。必须是**公网可访问的绝对 URL** ——
   # 邮件客户端读不到项目内的相对路径，本地路径在收件人那里会显示成裂图。
   logoUrl: ${MAIL_LOGO_URL:}
-apply-remind:
-  cron: "0 0 0/12 * * ?"   # 每 12 小时检查待审作者申请与头像，有则提醒站长
+review-remind:
+  cron: "0 0 0/12 * * ?"   # 每 12 小时检查五类待审（文章/头像/作者申请/资料/举报），有则提醒站长
 notification:
   scenes:                        # 场景 → 投递渠道: inbox(仅站内) / mail(仅邮件) / both / none
     author-apply-submitted: both
     author-apply-approved: inbox
     author-apply-rejected: inbox
+    article-remind: mail
     author-apply-remind: mail
     avatar-submitted: both
     avatar-approved: inbox
     avatar-rejected: both
     avatar-remind: mail
+    profile-remind: mail
+    report-remind: mail
     profile-approved: inbox
     profile-rejected: both
     report-submitted: both

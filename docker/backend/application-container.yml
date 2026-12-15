@@ -147,19 +147,22 @@ email:
   subjectPrefix: "[文迹]"
   logoUrl: ${MAIL_LOGO_URL:}            # 邮件模板 logo 地址；推荐 https://域名/logo2.png（由 Nginx 托管）
 
-apply-remind:
-  cron: "0 0 0/12 * * ?"          # 每 12 小时检查待审作者申请与头像，有则提醒站长
+review-remind:
+  cron: "0 0 0/12 * * ?"          # 每 12 小时检查五类待审（文章/头像/作者申请/资料/举报），有则提醒站长
 
 notification:
   scenes:                               # 场景 → 渠道：inbox(仅站内) / mail(仅邮件) / both / none
     author-apply-submitted: both
     author-apply-approved: inbox
     author-apply-rejected: inbox
+    article-remind: mail
     author-apply-remind: mail
     avatar-submitted: both
     avatar-approved: inbox
     avatar-rejected: both
     avatar-remind: mail
+    profile-remind: mail
+    report-remind: mail
     profile-approved: inbox
     profile-rejected: both
     report-submitted: both

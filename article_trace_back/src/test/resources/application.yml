@@ -105,18 +105,21 @@ email:
   from: test@example.invalid
   subjectPrefix: "[文迹]"
   logoUrl: "https://example.invalid/logo2.png"
-apply-remind:
+review-remind:
   cron: "0 0 0/12 * * ?"
 notification:
   scenes:
     author-apply-submitted: both
     author-apply-approved: inbox
     author-apply-rejected: inbox
+    article-remind: mail
     author-apply-remind: mail
     avatar-submitted: both
     avatar-approved: inbox
     avatar-rejected: both
     avatar-remind: mail
+    profile-remind: mail
+    report-remind: mail
     profile-approved: inbox
     profile-rejected: both
     report-submitted: both
