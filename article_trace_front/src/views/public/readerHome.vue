@@ -34,6 +34,7 @@ onMounted(async () => {
                         <UserFilled/>
                     </el-icon>
                     <span>个人中心</span>
+                    <small class="menu-mini-label">我的</small>
                 </template>
                 <el-menu-item index="/reader/info">
                     <el-icon>

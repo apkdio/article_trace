@@ -1,7 +1,7 @@
 <script setup>
-import {ref, onMounted} from 'vue'
+import {ref, computed, onMounted, onBeforeUnmount} from 'vue'
 import {useRoute} from 'vue-router'
-import {CaretBottom, HomeFilled, SwitchButton, Sunny, Moon} from '@element-plus/icons-vue'
+import {CaretBottom, DArrowLeft, HomeFilled, SwitchButton, Sunny, Moon} from '@element-plus/icons-vue'
 import avatar from '@/assets/defaultLogo.jpg'
 import {checkTime} from '@/utils/timeCheck.js'
 import {userInfoStore} from '@/stores/userInfo.js'
@@ -16,8 +16,35 @@ defineProps({
     defaultNickname: {type: String, default: '匿名用户'}
 })
 
+const ASIDE_STORAGE_KEY = 'article_trace_aside_collapsed'
 const timeCheck = ref()
 const route = useRoute()
+
+const isCollapsed = ref(localStorage.getItem(ASIDE_STORAGE_KEY) === '1')
+const isMobile = ref(false)
+// 窄屏强制收成 72px 窄轨，但不写回 localStorage，避免手机端访问把桌面端习惯改掉
+const effectiveCollapsed = computed(() => isMobile.value || isCollapsed.value)
+
+const toggleCollapse = () => {
+    if (isMobile.value) return
+    isCollapsed.value = !isCollapsed.value
+    localStorage.setItem(ASIDE_STORAGE_KEY, isCollapsed.value ? '1' : '0')
+}
+
+let mobileMedia = null
+const onMediaChange = (e) => {
+    isMobile.value = e.matches
+}
+
+onMounted(() => {
+    mobileMedia = window.matchMedia('(max-width: 768px)')
+    isMobile.value = mobileMedia.matches
+    mobileMedia.addEventListener('change', onMediaChange)
+})
+
+onBeforeUnmount(() => {
+    mobileMedia?.removeEventListener('change', onMediaChange)
+})
 
 const logout = (command) => {
     switch (command) {
@@ -32,17 +59,41 @@ const logout = (command) => {
 
 <template>
     <el-container class="layout-container">
-        <el-aside width="200px">
-            <div class="el-aside__logo"></div>
+        <el-aside :width="effectiveCollapsed ? '72px' : '200px'" :class="{ 'is-collapsed': effectiveCollapsed }">
+            <div class="el-aside__logo" :title="effectiveCollapsed ? '文迹' : ''"></div>
             <el-menu
                 :default-active="defaultActive"
+                :collapse="effectiveCollapsed"
+                :collapse-transition="false"
                 background-color="transparent"
+                popper-effect="light"
+                popper-class="aside-menu-popper"
                 :router="true"
                 unique-opened
                 class="custom-menu"
             >
                 <slot name="menu"></slot>
             </el-menu>
+            <el-tooltip
+                v-if="!isMobile"
+                effect="light"
+                content="展开边栏"
+                placement="right"
+                :disabled="!effectiveCollapsed"
+            >
+                <div
+                    class="aside-collapse-toggle"
+                    role="button"
+                    tabindex="0"
+                    :aria-label="effectiveCollapsed ? '展开边栏' : '收起边栏'"
+                    @click="toggleCollapse"
+                    @keydown.enter.prevent="toggleCollapse"
+                    @keydown.space.prevent="toggleCollapse"
+                >
+                    <el-icon class="toggle-icon"><DArrowLeft/></el-icon>
+                    <span class="toggle-label">收起边栏</span>
+                </div>
+            </el-tooltip>
         </el-aside>
 
         <el-container>
@@ -103,15 +154,31 @@ const logout = (command) => {
         border-right: 1px solid var(--at-border-warm);
         display: flex;
         flex-direction: column;
+        overflow: hidden;
+        transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 
         &__logo {
             height: 80px;
             margin: 10px 0;
             background: url('@/assets/logo.png') no-repeat center / 90px auto;
             opacity: 0.85;
+            flex-shrink: 0;
+            transition: height 0.24s, margin 0.24s;
+        }
+
+        &.is-collapsed .el-aside__logo {
+            height: 56px;
+            margin: 8px 0 4px;
+            background-image: url('@/assets/logo_only.png');
+            background-size: 38px auto;
         }
 
         .custom-menu {
+            flex: 1;
+            min-height: 0;
+            width: 100%;
+            overflow-y: auto;
+            overflow-x: hidden;
             border-right: none;
 
             :deep(.el-menu-item), :deep(.el-sub-menu__title) {
@@ -123,12 +190,34 @@ const logout = (command) => {
                 align-items: center;
                 color: var(--at-text-regular);
 
-                span {
+                span:not(.review-badge) {
                     display: inline-block;
                     height: 48px;
                     line-height: 48px;
                     vertical-align: middle;
                 }
+            }
+
+            :deep(.menu-mini-label) {
+                display: none;
+            }
+
+            /* 审核中心角标：默认插槽里跟在图标后，展开态靠 order 推到最右，折叠态缩成图标右上角小红点 */
+            :deep(.review-badge) {
+                order: 99;
+                margin-left: auto;
+                align-self: center;
+                box-sizing: border-box;
+                min-width: 18px;
+                height: 18px;
+                text-align: center;
+                background: #f56c6c;
+                color: #fff;
+                border-radius: 9px;
+                padding: 0 6px;
+                font-size: 12px;
+                line-height: 18px;
+                flex-shrink: 0;
             }
 
             :deep(.el-menu--inline) {
@@ -151,6 +240,112 @@ const logout = (command) => {
                     font-weight: 600;
                     box-shadow: 0 2px 8px rgba(44, 42, 38, 0.05);
                 }
+            }
+
+            /* 方案三折叠态（72px 窄轨 + 底部 2 字微标签 + Hover 右侧弹出） */
+            &.el-menu--collapse {
+                width: 100%;
+
+                :deep(> .el-menu-item),
+                :deep(> .el-sub-menu > .el-sub-menu__title) {
+                    margin: 4px 6px;
+                    padding: 6px 0;
+                    height: 54px;
+                    line-height: 1;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: center;
+                    align-items: center;
+                    gap: 4px;
+                }
+
+                :deep(.el-menu-item .el-menu-tooltip__trigger) {
+                    padding: 0;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: center;
+                    align-items: center;
+                    gap: 4px;
+                }
+
+                :deep(.el-icon) {
+                    margin: 0;
+                    width: auto;
+                    font-size: 18px;
+                    line-height: 1;
+                }
+
+                :deep(> .el-sub-menu > .el-sub-menu__title > span:not(.menu-mini-label)),
+                :deep(.el-sub-menu__icon-arrow) {
+                    display: none;
+                }
+
+                :deep(.menu-mini-label) {
+                    display: block;
+                    width: auto;
+                    height: auto;
+                    visibility: visible;
+                    overflow: visible;
+                    font-size: 11px;
+                    line-height: 1;
+                    letter-spacing: 0.5px;
+                    color: inherit;
+                }
+
+                :deep(> .el-sub-menu.is-active > .el-sub-menu__title) {
+                    background-color: var(--at-bg-card);
+                    color: var(--at-celadon);
+                    font-weight: 600;
+                    box-shadow: 0 2px 8px rgba(44, 42, 38, 0.05);
+                }
+
+                :deep(.review-badge) {
+                    position: absolute;
+                    top: 5px;
+                    right: 14px;
+                    margin-left: 0;
+                    min-width: 15px;
+                    height: 15px;
+                    line-height: 15px;
+                    padding: 0 4px;
+                    font-size: 10px;
+                    box-shadow: 0 0 0 2px var(--at-bg-aside);
+                }
+            }
+        }
+
+        .aside-collapse-toggle {
+            height: 42px;
+            flex-shrink: 0;
+            border-top: 1px solid var(--at-border-warm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: var(--at-text-secondary);
+            font-size: 12.5px;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.18s, color 0.18s;
+
+            &:hover {
+                background: var(--at-bg-tint);
+                color: var(--at-celadon);
+            }
+
+            .toggle-icon {
+                font-size: 15px;
+                transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+        }
+
+        &.is-collapsed .aside-collapse-toggle {
+            .toggle-label {
+                display: none;
+            }
+
+            .toggle-icon {
+                transform: rotate(180deg);
             }
         }
     }
@@ -273,64 +468,6 @@ const logout = (command) => {
 
 @media (max-width: 768px) {
     .layout-container {
-        .el-aside {
-            width: 64px !important;
-            transition: width 0.3s;
-
-            &__logo {
-                background-size: 60px auto !important;
-                height: 50px;
-                margin: 5px 0;
-            }
-        }
-
-        :deep(.custom-menu) {
-            .el-menu-item,
-            .el-sub-menu__title {
-                padding: 0 !important;
-                margin: 4px 0 !important;
-                display: flex !important;
-                justify-content: center !important;
-                align-items: center !important;
-                width: 100% !important;
-
-                span {
-                    display: none !important;
-                }
-
-                .el-sub-menu__icon-arrow {
-                    display: none !important;
-                }
-
-                .el-icon {
-                    margin: 0 !important;
-                    font-size: 20px;
-                    color: var(--at-text-regular);
-                }
-
-                &.is-active {
-                    .el-icon {
-                        color: var(--at-celadon);
-                    }
-                }
-            }
-
-            .el-menu--inline {
-                margin: 0 !important;
-                padding: 0 !important;
-                background-color: rgba(44, 42, 38, 0.025) !important;
-
-                .el-menu-item {
-                    padding-left: 0 !important;
-                    background-color: transparent !important;
-
-                    &:hover {
-                        background-color: rgba(43, 122, 120, 0.1) !important;
-                    }
-                }
-            }
-        }
-
         .el-header {
             padding: 0 12px;
 
@@ -378,6 +515,55 @@ const logout = (command) => {
             font-size: 10px;
             height: 20px !important;
             color: #ccc;
+        }
+    }
+}
+</style>
+
+<style lang="scss">
+/* 折叠态 Hover 子菜单弹出卡：Teleport 到 body 下，需要用 popper-class 独立适配昼夜主题。
+   ElSubMenu 的弹出壳带 .is-pure（单层 Tooltip 不带），先把外壳背景和 4px 方边框清掉，避免在 10px 圆角外露出白角 */
+.el-popper.is-pure.is-light.aside-menu-popper {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    border-radius: 10px;
+}
+
+.el-menu--popup-container.aside-menu-popper {
+    .el-menu--popup {
+        min-width: 168px;
+        padding: 6px;
+        border-radius: 10px;
+        background-color: var(--at-bg-card);
+        border: 1px solid var(--at-border-warm);
+        box-shadow: var(--at-shadow-dropdown);
+
+        .el-menu-item {
+            height: 40px;
+            line-height: 40px;
+            border-radius: 6px;
+            margin: 2px 0;
+            padding: 0 12px;
+            color: var(--at-text-regular);
+            font-size: 13.5px;
+            gap: 8px;
+
+            .el-icon {
+                margin-right: 2px;
+                font-size: 16px;
+            }
+
+            &:hover {
+                background-color: var(--at-bg-tint);
+                color: var(--at-text-main);
+            }
+
+            &.is-active {
+                background-color: var(--at-celadon-tag-bg);
+                color: var(--at-celadon);
+                font-weight: 600;
+            }
         }
     }
 }

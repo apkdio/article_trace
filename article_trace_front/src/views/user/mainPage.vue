@@ -38,30 +38,32 @@ onMounted(() => {
                 <el-icon>
                     <HomeFilled/>
                 </el-icon>
-                <span>首页</span>
+                <small class="menu-mini-label">首页</small>
+                <template #title><span>首页</span></template>
             </el-menu-item>
             <el-menu-item index="/article/category">
                 <el-icon>
                     <Management/>
                 </el-icon>
-                <span>文章分类</span>
+                <small class="menu-mini-label">分类</small>
+                <template #title><span>文章分类</span></template>
             </el-menu-item>
             <el-menu-item index="/article/list">
                 <el-icon>
                     <Promotion/>
                 </el-icon>
-                <span>文章管理</span>
+                <small class="menu-mini-label">文章</small>
+                <template #title><span>文章管理</span></template>
             </el-menu-item>
             <el-menu-item index="/review/center" v-if="userInfoStore().type === 0">
                 <el-icon>
                     <Avatar/>
                 </el-icon>
-                <span>审核中心</span>
-                <!-- 用普通 span 而不是 el-badge：后者的角标是绝对定位，塞进 flex 行里会「浮」在半空。
-                     注意必须自己给 align-self + 固定高度：菜单项是 flex 容器，不加就会被拉伸到整行高（48px），
-                     红底铺满就变成一条长胶囊。 -->
-                <span v-if="reviewPending > 0"
-                      style="margin-left:auto;align-self:center;box-sizing:border-box;min-width:18px;height:18px;text-align:center;background:#f56c6c;color:#fff;border-radius:9px;padding:0 6px;font-size:12px;line-height:18px;">{{ reviewPending > 99 ? '99+' : reviewPending }}</span>
+                <small class="menu-mini-label">审核</small>
+                <span v-if="reviewPending > 0" class="review-badge">
+                    {{ reviewPending > 99 ? '99+' : reviewPending }}
+                </span>
+                <template #title><span>审核中心</span></template>
             </el-menu-item>
 
             <el-sub-menu index="/user">
@@ -70,6 +72,7 @@ onMounted(() => {
                         <UserFilled/>
                     </el-icon>
                     <span>个人中心</span>
+                    <small class="menu-mini-label">我的</small>
                 </template>
                 <el-menu-item index="/user/info">
                     <el-icon>
