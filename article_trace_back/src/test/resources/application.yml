@@ -5,7 +5,7 @@
 # 所以这里是完整的一份，不是增量补丁 —— 主配置里改了什么，这里要跟着同步。
 #
 # 存在的意义：把测试的读写引到**独立的库与 Redis DB**，避免用例之间互相踩踏、
-# 也避免污染开发库（此前测试直连 article_trace，AuthorApplyRemindTaskTest 会清空全库待审申请）。
+# 也避免污染开发库（此前测试直连 article_trace，ApplyRemindTaskTest 会清空全库待审申请）。
 #
 # 覆盖项集中在三处：datasource.url / redis.database+articleDB / 各类任务开关。
 # =============================================================================
@@ -105,8 +105,8 @@ email:
   from: test@example.invalid
   subjectPrefix: "[文迹]"
   logoUrl: "https://example.invalid/logo2.png"
-author-apply:
-  remindCron: "0 0 0/12 * * ?"
+apply-remind:
+  cron: "0 0 0/12 * * ?"
 notification:
   scenes:
     author-apply-submitted: both

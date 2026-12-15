@@ -126,8 +126,7 @@ article_trace_back/
     │       ├── SyncSensitiveWordLoader.java #   敏感词库热更新
     │       ├── AgentSyncTask.java           #   知识库增量同步 + 全量对账（gRPC）
     │       ├── MailRetryTask.java           #   失败邮件重试
-    │       ├── AuthorApplyRemindTask.java   #   待审作者申请提醒（每 12 小时邮件站长）
-    │       ├── AvatarApplyRemindTask.java   #   待审头像提醒（每 12 小时邮件站长）
+    │       ├── ApplyRemindTask.java         #   待审作者申请 / 头像提醒（每 12 小时邮件站长）
     │       └── NotificationCleanupTask.java #   站内信清理（30 天）
     └── resources/
         ├── application.yml                  # 实际配置（含密钥，已 gitignore）
@@ -499,8 +498,8 @@ email:
   from: ${MAIL_FROM:}                # 发件人，留空则用 spring.mail.username
   subjectPrefix: "[文迹]"            # 邮件主题前缀
   logoUrl: ${MAIL_LOGO_URL:}         # 邮件模板 logo 地址（须公网可达的绝对 URL）
-author-apply:
-  remindCron: "0 0 0/12 * * ?"       # 每 12 小时检查待审作者申请，有则邮件提醒站长
+apply-remind:
+  cron: "0 0 0/12 * * ?"           # 每 12 小时检查待审作者申请与头像，有则提醒站长
 notification:
   scenes:                            # 场景 → 渠道: inbox(仅站内) / mail(仅邮件) / both / none
     author-apply-submitted: both
@@ -1026,8 +1025,7 @@ python scripts/init_test_db.py
 | `AvatarApplyServiceTest` | 头像提交 / 审批主流程：待审期间 `user_pic` 不变、通过时先搬进 pic 桶、拒绝只丢待审对象、转正失败回退待审；各环节的通知也一并断言（`RustFsUtil` 已 mock）|
 | `ReportServiceTest` | 举报提交 / 处置主流程：举报自己、重复举报、对象不存在、理由不合法一律拒绝且不留记录；处置走条件更新只能成功一次；**断言内容不被本服务动过**（删评论仍归原接口），并核到双方的通知 |
 | `AvatarApplyConcurrencyTest` | 并发提交只落一条待审；并发审批只有一个成功，且 `user_pic` 与最终状态一致 |
-| `AuthorApplyRemindTaskTest` | 待审作者申请的定时邮件提醒 |
-| `AvatarApplyRemindTaskTest` | 待审头像的定时邮件提醒 |
+| `ApplyRemindTaskTest` | 待审作者申请与头像的定时邮件提醒 |
 | `AgentSessionServiceTest` | agent 会话索引与清理（**需 agent 已启动**）|
 | `NotificationServiceTest` · `NotificationControllerTest` · `NotificationCleanupTest` | 站内信投递、接口、清理 |
 | `AgentDisabledTest` | agent 关闭时主业务降级 |
