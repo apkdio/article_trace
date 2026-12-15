@@ -1,0 +1,36 @@
+article_trace_back/src/main/java/com/articleTraceBack/scheduledTask/ReviewRemindTask.java
+  s_ab74ea15e793d1::t_27bbf86e2ab39a 4,10-11,13-14,16,21,26-43,46-47,51-56,59-63,65-67,69
+article_trace_back/src/test/resources/application.yml
+  s_ab74ea15e793d1::t_bc3993c6881b87 108,115,121-122
+article_trace_back/src/main/java/com/articleTraceBack/Service/Support/ReviewSummary.java
+  s_ab74ea15e793d1::t_409e4000df53c8 1-54
+article_trace_back/README.md
+  s_ab74ea15e793d1::t_ec39fd3a317010 129,503,1032
+  s_ab74ea15e793d1::t_bc3993c6881b87 502,509,515-516
+docker/backend/application-container.yml
+  s_ab74ea15e793d1::t_ec39fd3a317010 151
+  s_ab74ea15e793d1::t_bc3993c6881b87 150,158,164-165
+article_trace_back/src/main/java/com/articleTraceBack/Controller/ReviewController.java
+  s_ab74ea15e793d1::t_606e6da79b1894 3,14,24,26-27,36
+article_trace_back/src/test/java/com/articleTraceBack/ReviewRemindTaskTest.java
+  s_ab74ea15e793d1::t_aba852f25a5c30 5,9-10,12,16-17,19,27,33-34,36,38,42-43,45-46,48,51-55,58,66-68,75-80,87-91,95-97,99-116,123,125-126,130-146,158-160,163-175,177,179-180,184-194,196,198-235
+article_trace_back/src/main/resources/application_templete.yml
+  s_ab74ea15e793d1::t_bc3993c6881b87 153,160,166-167
+  s_ab74ea15e793d1::t_ec39fd3a317010 154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "eb8817c22ac8472d5a22a61199067847ce602683",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
