@@ -288,8 +288,9 @@ public class UserServiceImpl implements UserService {
             expireTime = shortTime;
         }
         try {
-            stringRedisTemplate.opsForValue().set(username, token, expireTime, TimeUnit.MILLISECONDS);
-            return stringRedisTemplate.opsForValue().get(username) != null;
+            String tokenKey = RedisKeys.loginToken(username);
+            stringRedisTemplate.opsForValue().set(tokenKey, token, expireTime, TimeUnit.MILLISECONDS);
+            return stringRedisTemplate.opsForValue().get(tokenKey) != null;
         } catch (Exception e) {
             log.error("set redis token failed", e);
             return false;
@@ -298,8 +299,9 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public boolean deleteRedisToken(String username) {
-        stringRedisTemplate.delete(username);
-        return stringRedisTemplate.opsForValue().get(username) == null;
+        String tokenKey = RedisKeys.loginToken(username);
+        stringRedisTemplate.delete(tokenKey);
+        return stringRedisTemplate.opsForValue().get(tokenKey) == null;
     }
 
     @Override

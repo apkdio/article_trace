@@ -1,5 +1,6 @@
 package com.articleTraceBack.Service.Support;
 
+import com.articleTraceBack.constant.RedisKeys;
 import com.articleTraceBack.Service.NotificationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -42,11 +43,12 @@ public class SessionExpiryNotifier {
             return 0;
         }
         try {
-            Long ttl = redis.getExpire(username, TimeUnit.SECONDS);
+            String tokenKey = RedisKeys.loginToken(username);
+            Long ttl = redis.getExpire(tokenKey, TimeUnit.SECONDS);
             if (ttl == null || ttl <= 0) {
                 return 0;
             }
-            String token = redis.opsForValue().get(username);
+            String token = redis.opsForValue().get(tokenKey);
             if (token == null) {
                 return 0;
             }

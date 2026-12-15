@@ -1,5 +1,6 @@
 package com.articleTraceBack;
 
+import com.articleTraceBack.constant.RedisKeys;
 import com.articleTraceBack.Service.UserService;
 import com.articleTraceBack.mapper.AuthorApplyMapper;
 import com.articleTraceBack.mapper.UserMapper;
@@ -83,9 +84,9 @@ public class UserDeleteCascadeTest {
         user.setCreateTime(LocalDateTime.now());
         userMapper.insert(user);
 
-        stringRedisTemplate.opsForValue().set(username, "token-to-be-cleared");
+        stringRedisTemplate.opsForValue().set(RedisKeys.loginToken(username), "token-to-be-cleared");
 
         userService.deleteUser(user.getId());
-        assertNull(stringRedisTemplate.opsForValue().get(username), "注销后 Redis 令牌应被清除");
+        assertNull(stringRedisTemplate.opsForValue().get(RedisKeys.loginToken(username)), "注销后 Redis 令牌应被清除");
     }
 }

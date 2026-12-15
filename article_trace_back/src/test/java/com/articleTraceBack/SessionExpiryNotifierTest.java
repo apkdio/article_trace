@@ -1,5 +1,6 @@
 package com.articleTraceBack;
 
+import com.articleTraceBack.constant.RedisKeys;
 import com.articleTraceBack.Service.Support.SessionExpiryNotifier;
 import com.articleTraceBack.mapper.NotificationMapper;
 import com.articleTraceBack.mapper.UserMapper;
@@ -45,7 +46,7 @@ public class SessionExpiryNotifierTest {
     /** 造一个会话：Redis 里按用户名存 token，TTL 可控 */
     private String login(int userId, long ttlSeconds) {
         String username = userMapper.selectById(userId).getUsername();
-        redis.opsForValue().set(username, "zz-test-token-" + System.nanoTime(), ttlSeconds, TimeUnit.SECONDS);
+        redis.opsForValue().set(RedisKeys.loginToken(username), "zz-test-token-" + System.nanoTime(), ttlSeconds, TimeUnit.SECONDS);
         return username;
     }
 

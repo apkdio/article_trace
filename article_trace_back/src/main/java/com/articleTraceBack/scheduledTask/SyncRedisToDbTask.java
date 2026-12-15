@@ -34,7 +34,7 @@ public class SyncRedisToDbTask {
                     + "return #entries / 2",
             Long.class);
 
-    @Value("${spring.data.redis.viewKey}")
+    @Value("${spring.data.redis.viewKey:" + RedisKeys.VIEW_KEY_DEFAULT + "}")
     private String viewKey;
 
     private final StringRedisTemplate redisTemplate;
@@ -57,7 +57,7 @@ public class SyncRedisToDbTask {
             return;
         }
 
-        String processingKey = viewKey + ":processing";
+        String processingKey = RedisKeys.viewProcessingKey(viewKey);
         try {
             // 1. 把本轮累积的增量并入 processing。累加而非覆盖，所以上一轮的残留不会被冲掉。
             Long merged = redisTemplate.execute(MERGE_VIEWS_SCRIPT, List.of(viewKey, processingKey));

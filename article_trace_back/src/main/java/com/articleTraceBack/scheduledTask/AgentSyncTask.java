@@ -1,5 +1,6 @@
 package com.articleTraceBack.scheduledTask;
 
+import com.articleTraceBack.constant.RedisKeys;
 import com.articleTraceBack.Service.CategoryService;
 import com.articleTraceBack.Service.UserService;
 import com.articleTraceBack.Utils.ArticleContentKeys;
@@ -57,9 +58,9 @@ public class AgentSyncTask {
     private boolean enabled;
     @Value("${rpc.agent.sync.batchSize:100}")
     private int batchSize;
-    @Value("${rpc.agent.sync.ingestKey:agent:ingest:pending}")
+    @Value("${rpc.agent.sync.ingestKey:" + RedisKeys.AGENT_INGEST_SET + "}")
     private String ingestKey;
-    @Value("${rpc.agent.sync.deleteKey:agent:delete:pending}")
+    @Value("${rpc.agent.sync.deleteKey:" + RedisKeys.AGENT_DELETE_SET + "}")
     private String deleteKey;
 
     public AgentSyncTask(ArticleAgentClient agentClient, ArticleMapper articleMapper,

@@ -144,6 +144,7 @@ article_trace_back/
 - **JWT 有效期**：勾选「记住我」为 72 小时（`longTime`），否则 24 小时（`shortTime`）。
 - **Cookie 安全开关**：`JWT.cookieSecure`（容器侧由 `JWT_COOKIE_SECURE` 透传）。
 - **双重校验**：拦截器解析 JWT 后，再与 Redis 中存储的 Token 比对，实现单点登录。
+- **会话键**：`login:token:<用户名>`（`constant/RedisKeys.loginToken`），删除该键即把用户踢下线；2026-12 之前存的是裸用户名，升级后旧会话全部失效、需要重新登录一次。
 - **校验失败分三种**：无令牌 / 解析失败 → `NotLoggedInException`（401 + `expired:false`）；JWT 到期，或 Redis 里的令牌被清掉/顶掉 → `SessionExpiredException`（401 + `expired:true`）；身份有效但角色不允许 → `ForbiddenException`（403）。前端只对 401 清会话登出，403 只提示。
 - **ThreadLocal**：校验通过后，用户信息写入 `ThreadLocalUtil`，业务层无侵入读取；请求结束在 `afterCompletion` 中清理。
 - **权限分级**（`spring.tokenCheck.notAllowUrl`）：

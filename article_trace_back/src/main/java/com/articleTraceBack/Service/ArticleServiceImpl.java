@@ -54,11 +54,11 @@ public class ArticleServiceImpl implements ArticleService {
     private final AgentRecall agentRecall;
     @Qualifier("stringRedisTemplateArticle")
     private final StringRedisTemplate stringRedisTemplateArticle;
-    @Value("${spring.data.redis.viewKey}")
+    @Value("${spring.data.redis.viewKey:" + RedisKeys.VIEW_KEY_DEFAULT + "}")
     private String ARTICLE_PENDING_VIEWS_KEY;
-    @Value("${rpc.agent.sync.ingestKey:agent:ingest:pending}")
+    @Value("${rpc.agent.sync.ingestKey:" + RedisKeys.AGENT_INGEST_SET + "}")
     private String AGENT_INGEST_KEY;
-    @Value("${rpc.agent.sync.deleteKey:agent:delete:pending}")
+    @Value("${rpc.agent.sync.deleteKey:" + RedisKeys.AGENT_DELETE_SET + "}")
     private String AGENT_DELETE_KEY;
 
     private static final long HOT_ARTICLES_TTL_MINUTES = 5;
@@ -743,7 +743,7 @@ public class ArticleServiceImpl implements ArticleService {
         if (article == null || article.getState() == null || article.getState() != 1) {
             return;
         }
-        String dedupKey = ARTICLE_PENDING_VIEWS_KEY + ":" + username + ":" + articleId;
+        String dedupKey = RedisKeys.viewDedupKey(ARTICLE_PENDING_VIEWS_KEY, username, articleId);
         // 原子去重：抢占成功才算一次新浏览，避免并发下同一人把计数刷高
         Boolean firstView = stringRedisTemplateArticle.opsForValue()
                 .setIfAbsent(dedupKey, "", 1, TimeUnit.DAYS);

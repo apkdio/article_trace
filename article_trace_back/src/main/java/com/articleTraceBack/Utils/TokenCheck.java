@@ -1,5 +1,6 @@
 package com.articleTraceBack.Utils;
 
+import com.articleTraceBack.constant.RedisKeys;
 import com.articleTraceBack.exception.ForbiddenException;
 import com.articleTraceBack.exception.NotLoggedInException;
 import com.articleTraceBack.exception.SessionExpiredException;
@@ -84,7 +85,7 @@ public class TokenCheck implements AsyncHandlerInterceptor {
         }
         String redisToken;
         try {
-            redisToken = stringRedisTemplate.opsForValue().get(userInfo.get("name").toString());
+            redisToken = stringRedisTemplate.opsForValue().get(RedisKeys.loginToken(userInfo.get("name").toString()));
         } catch (Exception e) {
             // Redis 故障时无法确认会话：按过期处理要求重登，避免误放行
             throw new SessionExpiredException();
