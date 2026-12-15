@@ -1,0 +1,31 @@
+article_trace_back/src/main/java/com/articleTraceBack/scheduledTask/ApplyRemindTask.java
+  s_ab74ea15e793d1::t_6dbd80465b37d8 3,11-16,20,25,29-32,37-38,40-58,64,68
+article_trace_back/src/test/java/com/articleTraceBack/ApplyRemindTaskTest.java
+  s_ab74ea15e793d1::t_18bd205e5c2295 3,5,9,13,26,28,30,34,37,40-41,44-47,53-56,68-69,71-73,75,79-103,105-110,112-120,126,131,134,136,141,144,146,149
+docker/backend/application-container.yml
+  s_ab74ea15e793d1::t_934033ef2c6db2 150-151
+article_trace_back/src/test/resources/application.yml
+  s_ab74ea15e793d1::t_934033ef2c6db2 108-109
+  s_ab74ea15e793d1::t_87dadb93654661 8
+article_trace_back/README.md
+  s_ab74ea15e793d1::t_934033ef2c6db2 501-502
+  s_ab74ea15e793d1::t_87dadb93654661 129,1028
+article_trace_back/src/main/resources/application_templete.yml
+  s_ab74ea15e793d1::t_934033ef2c6db2 153-154
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "5f46fe0e9dd615e5b36ca80985913ee910cbb7e4",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
