@@ -2,7 +2,7 @@ package com.articleTraceBack;
 
 import com.articleTraceBack.Utils.CurrentUser;
 
-import com.articleTraceBack.Controller.ReaderController;
+import com.articleTraceBack.Controller.ArticleController;
 import com.articleTraceBack.Controller.UserController;
 import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.Utils.RustFsUtil;
@@ -53,7 +53,7 @@ public class ReaderInteractionControllerTest {
     private static final int ROLE_READER = CurrentUser.ROLE_READER;
 
     @Autowired
-    private ReaderController readerController;
+    private ArticleController articleController;
 
     @Autowired
     private UserController userController;
@@ -145,20 +145,20 @@ public class ReaderInteractionControllerTest {
         Article a = newArticle(author, "zz赞测试", 1);
         loginAs(reader, ROLE_READER);
 
-        Result<Map<String, Object>> first = readerController.like(a.getId());
+        Result<Map<String, Object>> first = articleController.like(a.getId());
         assertEquals(0, first.getCode());
         assertEquals(true, first.getData().get("liked"));
         assertEquals(1L, first.getData().get("likeCount"));
 
-        Result<Map<String, Object>> again = readerController.like(a.getId());
+        Result<Map<String, Object>> again = articleController.like(a.getId());
         assertEquals(true, again.getData().get("liked"));
         assertEquals(1L, again.getData().get("likeCount"), "重复点赞不重复计数");
 
-        Result<Map<String, Object>> off = readerController.unlike(a.getId());
+        Result<Map<String, Object>> off = articleController.unlike(a.getId());
         assertEquals(false, off.getData().get("liked"));
         assertEquals(0L, off.getData().get("likeCount"));
 
-        Result<Map<String, Object>> offAgain = readerController.unlike(a.getId());
+        Result<Map<String, Object>> offAgain = articleController.unlike(a.getId());
         assertEquals(false, offAgain.getData().get("liked"), "取消未点赞不报错");
         assertEquals(0L, offAgain.getData().get("likeCount"));
     }
@@ -170,20 +170,20 @@ public class ReaderInteractionControllerTest {
         Article a = newArticle(author, "zz收藏测试", 1);
         loginAs(reader, ROLE_READER);
 
-        Result<Map<String, Object>> first = readerController.favorite(a.getId());
+        Result<Map<String, Object>> first = articleController.favorite(a.getId());
         assertEquals(0, first.getCode());
         assertEquals(true, first.getData().get("favorited"));
         assertEquals(1L, first.getData().get("favoriteCount"));
 
-        Result<Map<String, Object>> again = readerController.favorite(a.getId());
+        Result<Map<String, Object>> again = articleController.favorite(a.getId());
         assertEquals(true, again.getData().get("favorited"));
         assertEquals(1L, again.getData().get("favoriteCount"), "重复收藏不重复计数");
 
-        Result<Map<String, Object>> off = readerController.unfavorite(a.getId());
+        Result<Map<String, Object>> off = articleController.unfavorite(a.getId());
         assertEquals(false, off.getData().get("favorited"));
         assertEquals(0L, off.getData().get("favoriteCount"));
 
-        Result<Map<String, Object>> offAgain = readerController.unfavorite(a.getId());
+        Result<Map<String, Object>> offAgain = articleController.unfavorite(a.getId());
         assertEquals(false, offAgain.getData().get("favorited"), "取消未收藏不报错");
         assertEquals(0L, offAgain.getData().get("favoriteCount"));
     }
@@ -200,17 +200,17 @@ public class ReaderInteractionControllerTest {
 
         for (Article a : hidden) {
             for (Runnable op : List.<Runnable>of(
-                    () -> readerController.like(a.getId()),
-                    () -> readerController.unlike(a.getId()),
-                    () -> readerController.favorite(a.getId()),
-                    () -> readerController.unfavorite(a.getId()))) {
+                    () -> articleController.like(a.getId()),
+                    () -> articleController.unlike(a.getId()),
+                    () -> articleController.favorite(a.getId()),
+                    () -> articleController.unfavorite(a.getId()))) {
                 BusinessException ex = assertThrows(BusinessException.class, op::run);
                 assertEquals("文章不存在！", ex.getMessage(), "未发布文章与不存在同一句话");
             }
         }
 
         BusinessException missing = assertThrows(BusinessException.class,
-                () -> readerController.like(999999999));
+                () -> articleController.like(999999999));
         assertEquals("文章不存在！", missing.getMessage());
     }
 
@@ -220,8 +220,8 @@ public class ReaderInteractionControllerTest {
         Article a = newArticle(author, "zz匿名测试", 1);
         ThreadLocalUtil.remove();
 
-        assertThrows(NotLoggedInException.class, () -> readerController.like(a.getId()));
-        assertThrows(NotLoggedInException.class, () -> readerController.favorite(a.getId()));
+        assertThrows(NotLoggedInException.class, () -> articleController.like(a.getId()));
+        assertThrows(NotLoggedInException.class, () -> articleController.favorite(a.getId()));
         assertThrows(NotLoggedInException.class, () -> userController.favorites(1, 10, null, null));
     }
 
@@ -240,9 +240,9 @@ public class ReaderInteractionControllerTest {
         Article draft = newArticle(author, token + "-草稿", 0);
 
         loginAs(reader, ROLE_READER);
-        readerController.favorite(a1.getId());
-        readerController.favorite(a3.getId());
-        readerController.favorite(a2.getId());
+        articleController.favorite(a1.getId());
+        articleController.favorite(a3.getId());
+        articleController.favorite(a2.getId());
         // 草稿直接落库模拟「收藏后作者撤回」：收藏记录还在，但列表不应展示
         interactionMapper.insertFavorite(reader, draft.getId(), LocalDateTime.now());
 
@@ -281,7 +281,7 @@ public class ReaderInteractionControllerTest {
         int reader = newUser(ROLE_READER);
         Article a = newArticle(author, "zz下架恢复", 1);
         loginAs(reader, ROLE_READER);
-        readerController.favorite(a.getId());
+        articleController.favorite(a.getId());
         assertEquals(1, userController.favorites(1, 10, null, null).getData().getTotal());
 
         Article toPending = new Article();
@@ -308,23 +308,23 @@ public class ReaderInteractionControllerTest {
         given(rustFsUtil.getContent(anyString())).willReturn("");
 
         ThreadLocalUtil.remove();
-        Article anonymous = readerController.getArticleById(a.getId()).getData();
+        Article anonymous = articleController.getArticleById(a.getId()).getData();
         assertEquals(0L, anonymous.getLikeCount());
         assertEquals(0L, anonymous.getFavoriteCount());
         assertEquals(false, anonymous.getLiked());
         assertEquals(false, anonymous.getFavorited());
 
         loginAs(reader, ROLE_READER);
-        readerController.like(a.getId());
-        readerController.favorite(a.getId());
-        Article mine = readerController.getArticleById(a.getId()).getData();
+        articleController.like(a.getId());
+        articleController.favorite(a.getId());
+        Article mine = articleController.getArticleById(a.getId()).getData();
         assertEquals(1L, mine.getLikeCount());
         assertEquals(1L, mine.getFavoriteCount());
         assertEquals(true, mine.getLiked());
         assertEquals(true, mine.getFavorited());
 
         loginAs(other, ROLE_READER);
-        Article others = readerController.getArticleById(a.getId()).getData();
+        Article others = articleController.getArticleById(a.getId()).getData();
         assertEquals(1L, others.getLikeCount());
         assertEquals(1L, others.getFavoriteCount());
         assertEquals(false, others.getLiked(), "别人点过不算自己点过");

@@ -2,6 +2,7 @@ package com.articleTraceBack.Controller;
 
 import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.Service.CategoryService;
+import com.articleTraceBack.Service.UserService;
 import com.articleTraceBack.Service.Support.ArticlePublishPolicy;
 import com.articleTraceBack.Service.Support.ArticleReviewLock;
 import com.articleTraceBack.Service.Support.ArticleSensitivityGuard;
@@ -12,11 +13,16 @@ import com.articleTraceBack.exception.ForbiddenException;
 import com.articleTraceBack.Utils.PageUtil;
 import com.articleTraceBack.Utils.RichTextCleaner;
 import com.articleTraceBack.Utils.CurrentUser;
+import com.articleTraceBack.Utils.IPUtil;
+import com.articleTraceBack.config.SiteFeatureProperties;
 import com.articleTraceBack.pojo.Article;
 import com.articleTraceBack.pojo.ArticleHistoryEntry;
 import com.articleTraceBack.pojo.ArticleSnapshot;
+import com.articleTraceBack.pojo.Comment;
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.pojo.Result;
+import com.articleTraceBack.pojo.User;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -26,6 +32,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import com.articleTraceBack.annotation.AllowAnonymous;
 import com.articleTraceBack.annotation.RequireRole;
 
 @RestController
@@ -35,15 +42,20 @@ public class ArticleController {
     private final CategoryService categoryService;
     private final ArticleService articleService;
     private final ArticleReviewLock articleReviewLock;
+    private final UserService userService;
+    private final SiteFeatureProperties siteFeatures;
     @Value("${Password.masterPass}")
     private String masterPassword;
 
 
     public ArticleController(CategoryService categoryService, ArticleService articleService,
-                             ArticleReviewLock articleReviewLock) {
+                             ArticleReviewLock articleReviewLock, UserService userService,
+                             SiteFeatureProperties siteFeatures) {
         this.categoryService = categoryService;
         this.articleService = articleService;
         this.articleReviewLock = articleReviewLock;
+        this.userService = userService;
+        this.siteFeatures = siteFeatures;
     }
 
     /** 我的文章分页（可按分类 / 状态 / 关键词筛选） */
@@ -400,5 +412,180 @@ public class ArticleController {
                                                       @PathVariable("version") int version) {
         CurrentUser.Session me = CurrentUser.require();
         return Result.success(articleService.readHistory(id, version, me.id()));
+    }
+
+    /** 公开文章分页（分类 / 关键词 / 作者筛选，仅已发布）；带关键词时由 service 决定混合召回还是标题匹配 */
+    @AllowAnonymous
+    @GetMapping("/public/list")
+    public Result<PageBean<Article>> getArticles(
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize,
+            @RequestParam(required = false) Integer categoryId,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Integer searchType,
+            @RequestParam(required = false) String nickName) {
+        pageNum = PageUtil.normalizePageNum(pageNum);
+        pageSize = PageUtil.normalizePageSize(pageSize);
+        if (searchType != null && search == null) {
+            searchType = null;
+        }
+        return Result.success(articleService.findAllArticlesInPublic(pageNum,
+                pageSize, categoryId, 1, search, searchType, nickName));
+    }
+
+    /** 公开文章详情（未发布不可见） */
+    @AllowAnonymous
+    @GetMapping("/public/{id}")
+    public Result<Article> getArticleById(@PathVariable int id) {
+        Article article = articleService.findArticleByIdWithEntity(id);
+        if (article == null) {
+            throw new BusinessException("文章不存在!");
+        }
+        if (article.getState() != 1) {
+            throw new BusinessException("文章未发布！");
+        }
+        article.setViews(article.getViews() != null ? article.getViews() : 0L);
+        CurrentUser.Session me = CurrentUser.optional();
+        articleService.fillDetailStats(article, me == null ? null : me.id());
+        return Result.success(article);
+    }
+
+    /** 热门文章 Top10 */
+    @AllowAnonymous
+    @GetMapping("/public/hot")
+    public Result<List<Article>> hotArticles() {
+        List<Article> articles = articleService.getViewsTop10();
+        return Result.success(articles);
+    }
+
+    /** 上报浏览量（登录按用户名去重，匿名按 IP+UA） */
+    @AllowAnonymous
+    @PatchMapping("/public/{articleId}/views")
+    public void addViews(@PathVariable int articleId, HttpServletRequest request) {
+        CurrentUser.Session me = CurrentUser.optional();
+        String username;
+        if (me != null) {
+            username = me.username();
+        } else {
+            username = IPUtil.mixOf(request);
+        }
+        articleService.addViews(username, articleId);
+    }
+
+    /** 文章评论分页（公开） */
+    @AllowAnonymous
+    @GetMapping("/{articleId}/comments")
+    public Result<PageBean<Comment>> getComments(
+            @PathVariable int articleId,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        pageNum = PageUtil.normalizePageNum(pageNum);
+        pageSize = PageUtil.normalizePageSize(pageSize);
+        int totalComments = articleService.findAllCommentsCount(articleId);
+        PageBean<Comment> allComments = new PageBean<>();
+        if (totalComments == 0) {
+            // 空评论不是错误：返回空页，前端显示「暂无评论」占位
+            return Result.success(new PageBean<>(0, List.of()));
+        }
+        int pageTotal = PageUtil.pageTotal(totalComments, pageSize);
+        if (pageNum > pageTotal) pageNum = pageTotal;
+        List<Comment> comments = articleService.findAllComments(pageNum, pageSize, articleId);
+        allComments.setTotal(totalComments);
+        allComments.setItems(comments);
+        return Result.success(allComments);
+    }
+
+    /** 发表评论（需登录，含敏感词与长度校验）；articleId 以路径为准 */
+    @PostMapping("/{articleId}/comments")
+    public Result<String> addComment(@PathVariable int articleId,
+                                     @RequestBody @Validated Comment comment) {
+        int id = CurrentUser.require().id();
+        // 单用户态下关闭「新增」评论；列表接口 getComments 不动，历史评论照常展示
+        if (!siteFeatures.isCommentEnabled()) {
+            throw new BusinessException("评论功能暂未开放！");
+        }
+        comment.setArticleId(articleId);
+        User addComment = userService.findUserById(id);
+        if (addComment == null || addComment.getNickname() == null || addComment.getEmail() == null) {
+            throw new BusinessException("请完善用户信息！");
+        }
+        String commentWord = comment.getContent();
+        List<AhoCorasickUtil.Match> matches = articleService.containsSensitive(commentWord);
+        if (!matches.isEmpty()) {
+            throw new BusinessException("评论内容含有敏感词！");
+        }
+        if (comment.getContent().length() > 200) {
+            throw new BusinessException("评论内容过长！");
+        }
+        if (!Objects.equals(comment.getUserId(), id)) {
+            throw new BusinessException("非本人添加！");
+        }
+        if (!articleService.addComment(comment)) {
+            throw new BusinessException("添加失败！");
+        }
+        return Result.success();
+    }
+
+    /** 删除评论（站长 / 文章作者 / 评论本人） */
+    @DeleteMapping("/comments/{commentId}")
+    public Result<String> deleteComment(@PathVariable int commentId,
+                                        @RequestParam int articleId) {
+        CurrentUser.Session me = CurrentUser.require();
+        int userId = me.id();
+        if (me.isMaster()) {
+            if (!articleService.deleteComment(commentId)) {
+                throw new BusinessException("删除失败！");
+            }
+            return Result.success();
+        } else if (me.isAuthor()) {
+            // 文章可能已被并发删除，取不到就当「作者这一路」不成立，继续往下走评论人判定
+            Article article = articleService.findArticleMetaById(articleId);
+            if (article != null && userId == article.getCreateUser()) {
+                if (!articleService.deleteComment(commentId)) {
+                    throw new BusinessException("删除失败！");
+                }
+                return Result.success();
+            }
+        }
+        // 评论已被删除（重复点删除）时没有归属可判，直接当作删除失败
+        Comment comment = articleService.findCommentById(commentId);
+        if (comment == null) {
+            throw new BusinessException("评论不存在或已被删除！");
+        }
+        if (userId == comment.getUserId()) {
+            if (!articleService.deleteComment(commentId)) {
+                throw new BusinessException("删除失败！");
+            }
+            return Result.success();
+        }
+        throw new BusinessException("非本人删除！");
+    }
+
+    /** 点赞（幂等，需登录） */
+    @PutMapping("/{articleId}/like")
+    public Result<Map<String, Object>> like(@PathVariable int articleId) {
+        int userId = CurrentUser.require().id();
+        return Result.success(articleService.like(articleId, userId));
+    }
+
+    /** 取消点赞（幂等，需登录） */
+    @DeleteMapping("/{articleId}/like")
+    public Result<Map<String, Object>> unlike(@PathVariable int articleId) {
+        int userId = CurrentUser.require().id();
+        return Result.success(articleService.unlike(articleId, userId));
+    }
+
+    /** 收藏（幂等，需登录） */
+    @PutMapping("/{articleId}/favorite")
+    public Result<Map<String, Object>> favorite(@PathVariable int articleId) {
+        int userId = CurrentUser.require().id();
+        return Result.success(articleService.favorite(articleId, userId));
+    }
+
+    /** 取消收藏（幂等，需登录） */
+    @DeleteMapping("/{articleId}/favorite")
+    public Result<Map<String, Object>> unfavorite(@PathVariable int articleId) {
+        int userId = CurrentUser.require().id();
+        return Result.success(articleService.unfavorite(articleId, userId));
     }
 }

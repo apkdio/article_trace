@@ -26,7 +26,7 @@ export function addArticleService(articleData, coverFile) {
 }
 
 export function getArticleDetail(id) {
-    return request.get("/reader/article/" + id)
+    return request.get("/article/public/" + id)
 }
 
 export function updateArticleService(articleData, coverFile) {
@@ -82,32 +82,33 @@ export function assessArticleService(id, state, rejectReason, version) {
 }
 
 export function getPublicArticlesService(conditions) {
-    return request.get("/reader/getArticles", {params: conditions})
+    return request.get("/article/public/list", {params: conditions})
 }
 
 export function getTopArticlesService() {
-    return request.get("/reader/article/hotArticles")
+    return request.get("/article/public/hot")
 }
 
 export function getWriterInfoService(nickName) {
-    return request.get("/reader/writerInfo", {params: {nickName: nickName}})
+    return request.get("/user/writerInfo", {params: {nickName: nickName}})
 }
 export function getMasterInfoService() {
-    return request.get("/reader/masterInfo")
+    return request.get("/user/masterInfo")
 }
 
 export function addViewService(articleId) {
-    request.patch("/reader/article/addViews/" + articleId).catch()
+    request.patch("/article/public/" + articleId + "/views").catch()
 }
 
 export function getCommentsService(conditions) {
-    return request.get("/reader/comments", {params: conditions})
+    const {articleId, ...params} = conditions
+    return request.get(`/article/${articleId}/comments`, {params})
 }
 
 export function addCommentService(commentData) {
-    return request.post("/reader/addComment", commentData)
+    return request.post(`/article/${commentData.articleId}/comments`, commentData)
 }
 
 export function deleteCommentService(id, articleId) {
-    return request.delete("/reader/deleteComment", {params: {commentId: id, articleId: articleId}})
+    return request.delete(`/article/comments/${id}`, {params: {articleId}})
 }

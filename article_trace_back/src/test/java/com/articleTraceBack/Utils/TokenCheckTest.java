@@ -1,6 +1,6 @@
 package com.articleTraceBack.Utils;
 
-import com.articleTraceBack.Controller.ReaderController;
+import com.articleTraceBack.Controller.ArticleController;
 import com.articleTraceBack.Controller.UserController;
 import com.articleTraceBack.annotation.AllowAnonymous;
 import com.articleTraceBack.annotation.RequireRole;
@@ -227,13 +227,14 @@ class TokenCheckTest {
      */
     @Test
     void realEndpointsEnforceStrictSessionAndAnonymousRead() throws Exception {
-        ReaderController reader = new ReaderController(null, null, null);
+        ArticleController article = new ArticleController(null, null, null, null, null);
         UserController userController = new UserController(null, null, null, null, null, null, null, null);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        HandlerMethod like = new HandlerMethod(reader, ReaderController.class.getMethod("like", int.class));
-        HandlerMethod addComment = new HandlerMethod(reader, ReaderController.class.getMethod("addComment", Comment.class));
-        HandlerMethod detail = new HandlerMethod(reader, ReaderController.class.getMethod("getArticleById", int.class));
+        HandlerMethod like = new HandlerMethod(article, ArticleController.class.getMethod("like", int.class));
+        HandlerMethod addComment = new HandlerMethod(article,
+                ArticleController.class.getMethod("addComment", int.class, Comment.class));
+        HandlerMethod detail = new HandlerMethod(article, ArticleController.class.getMethod("getArticleById", int.class));
         HandlerMethod favorites = new HandlerMethod(userController,
                 UserController.class.getMethod("favorites", int.class, int.class, String.class, Integer.class));
 

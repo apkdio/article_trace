@@ -32,10 +32,9 @@ article_trace_back/
     ├── java/com/articleTraceBack/
     │   ├── ArticleTraceBackApplication.java # 启动类（@EnableScheduling）
     │   ├── Controller/                      # 控制层（REST 接口）
-    │   │   ├── ArticleController.java       #   文章：增删改查/审核/封面
+    │   │   ├── ArticleController.java       #   文章：增删改查/审核/封面/公开阅读/评论/点赞收藏
     │   │   ├── CategoryController.java      #   分类：增删改查
-    │   │   ├── ReaderController.java        #   读者：文章浏览/评论/点赞收藏/作者信息（统一走 ArticleService + UserService）
-    │   │   ├── UserController.java          #   用户：注册/登录/信息/账号管理
+    │   │   ├── UserController.java          #   用户：注册/登录/信息/账号管理/作者与站长信息
     │   │   ├── AgentController.java         #   检索问答/会话管理/探活
     │   │   ├── NotificationController.java  #   站内信（列表/未读数/已读/删除）
     │   │   ├── AuthorApplyController.java   #   作者申请（提交/列表/审批）
@@ -207,7 +206,7 @@ article_trace_back/
 
 作者创建分类，支持增删改查；**更新与删除均校验**。分类名全局唯一（`uk_category_name`）。更新按「进入接口时读到的 `update_time`」条件更新，两个窗口并发改名时后到者落空并提示刷新。文章关联分类外键，分类删除后文章 `category_id` 置空。
 
-### 5. 评论模块（ReaderController / ArticleServiceImpl）
+### 5. 评论模块（ArticleController / ArticleServiceImpl）
 
 - 登录读者可评论，评论内容经敏感词过滤，长度 ≤ 200。
 - **分级删除**：站长删任意评论；作者删自己文章下的评论；读者删自己的评论。
@@ -292,7 +291,7 @@ flowchart LR
 | `Exception` | 兜底，统一结构，不把堆栈甩给调用方 |
 
 
-> **业务失败统一抛 `BusinessException`，由这里唯一出口返回**：写操作不再用 `boolean` 表示失败，成功返回 `void`，预期内的失败 `throw new BusinessException(field, 文案)`（登录的 `needCaptcha` / `remaining` / `blocked` 走 `payload` 一并带回）；Controller 只保留入口校验，同样用抛异常表达。查询/判断类（`canTransfer`、`verify`、`owns`、`update` 的内部结果）继续返回 `boolean`。各模块已迁移完；**空列表不再是错误**：`/article/list`、`/reader/getArticles`、`/reader/comments`、`/user/accountManage` 都返回 `code=0` + 空页，由前端渲染空状态。
+> **业务失败统一抛 `BusinessException`，由这里唯一出口返回**：写操作不再用 `boolean` 表示失败，成功返回 `void`，预期内的失败 `throw new BusinessException(field, 文案)`（登录的 `needCaptcha` / `remaining` / `blocked` 走 `payload` 一并带回）；Controller 只保留入口校验，同样用抛异常表达。查询/判断类（`canTransfer`、`verify`、`owns`、`update` 的内部结果）继续返回 `boolean`。各模块已迁移完；**空列表不再是错误**：`/article/list`、`/article/public/list`、`/article/{articleId}/comments`、`/user/accountManage` 都返回 `code=0` + 空页，由前端渲染空状态。
 
 ### 11. 管理员自动初始化（AdminInitializer）
 
@@ -313,7 +312,7 @@ agent 是**可选**依赖，由 `rpc.agent.enabled`（默认 `true`）统一控�
 | `AgentSyncTask` | 两个定时任务直接返回，不读取/推送 Redis 待处理集合 |
 | `ArticleServiceImpl` | 文章增删改审核时**照常写入** Redis 待同步集合——意向先落队列，agent 关着也照记（删除意向丢一次，索引里就永久留一条幽灵；集合按文章 id 去重，无消费者也不会无界增长） |
 | `AgentSessionService` | 不写会话索引；`clearAll` 仍清掉本地索引残留（不调 RPC） |
-| `AgentRecall`（公开列表搜索） | 召回直接返回 `null` → 公开列表降级为**标题匹配**（`/reader/getArticles` 照常可用，响应 `mode=title`） |
+| `AgentRecall`（公开列表搜索） | 召回直接返回 `null` → 公开列表降级为**标题匹配**（`/article/public/list` 照常可用，响应 `mode=title`） |
 
 > 关闭期间的文章变更照常进同步队列，重新启用后由增量同步消费；即便队列被清掉，全量对账的**幽灵条目清理**（`ListIds`）也能兜回来。
 >
@@ -321,7 +320,7 @@ agent 是**可选**依赖，由 `rpc.agent.enabled`（默认 `true`）统一控�
 
 ### 站内搜索与降级
 
-搜索没有单独的接口，直接走公开列表 `GET /reader/getArticles`：前端一直在传 `search` / `searchType`，由服务端选路。
+搜索没有单独的接口，直接走公开列表 `GET /article/public/list`：前端一直在传 `search` / `searchType`，由服务端选路。
 
 | 请求 | 行为 | `mode` |
 |---|---|---|
@@ -780,6 +779,8 @@ notification:
 | POST | `/user/register` | 注册（校验邮箱验证码 + 邮箱唯一）|
 | POST | `/user/login` | 登录（失败 3 次后需携带图形验证码；10 次锁定 5 分钟）|
 | GET | `/user/loginCheck` | 登录态校验 |
+| GET | `/user/writerInfo` | 作者信息（公开）；按昵称查头像、签名、发文数等 |
+| GET | `/user/masterInfo` | 站长信息（公开） |
 | GET | `/user/userInfo` | 获取个人信息 |
 | GET | `/user/favorites` | 我的收藏分页（需登录，所有角色共用）；按收藏时间倒序，`search / searchType`（0 标题 / 1 作者）可选，只返回已发布文章，每条带 `favoriteTime` |
 | GET | `/user/nowLogo` | **只**取当前生效头像三个字段（`userPic` / `userPicSrc` / `userPicThumbSrc`），比 `userInfo` 轻；头像页提交/重置后、以及前端应用启动时回写 store 用它 |
@@ -809,8 +810,22 @@ notification:
 | PATCH | `/article/assess` | 审核文章（站长）：`state=1` 通过 / `state=3` 驳回，驳回必须带 `rejectReason`；可带 `version`（审阅行的版本，不带则用入口读数） |
 | GET | `/article/history/{id}` | 时光机：本人文章的已发布版本列表（`contentVersion / title / savedAt / current`） |
 | GET | `/article/history/{id}/{v}` | 时光机：取某一版正文（只读） |
+| GET | `/article/public/list` | 公开文章分页（分类/搜索/作者）；带关键词时混合召回，agent 不可用则标题匹配，响应 `mode` 标明 |
+| GET | `/article/public/{id}` | 公开文章详情（附带 `likeCount / favoriteCount / liked / favorited`，未登录 `liked / favorited` 固定 `false`）|
+| GET | `/article/public/hot` | 热门文章 Top10 |
+| PATCH | `/article/public/{articleId}/views` | 增加浏览量 |
+| GET | `/article/{articleId}/comments` | 评论分页（公开） |
+| POST | `/article/{articleId}/comments` | 发表评论（需登录，含敏感词与长度校验；`articleId` 以路径为准） |
+| DELETE | `/article/comments/{commentId}?articleId=` | 删除评论（站长 / 文章作者 / 评论本人） |
+| PUT | `/article/{articleId}/like` | 点赞（幂等，需登录）；返回 `liked / likeCount` |
+| DELETE | `/article/{articleId}/like` | 取消点赞（幂等，需登录）；返回 `liked / likeCount` |
+| PUT | `/article/{articleId}/favorite` | 收藏（幂等，需登录）；返回 `favorited / favoriteCount` |
+| DELETE | `/article/{articleId}/favorite` | 取消收藏（幂等，需登录）；返回 `favorited / favoriteCount` |
 
 > 时光机两个接口**只认作者本人**（`create_user == 当前用户`），站长看别人的文章同样 403；**只读**，没有恢复/写入接口。
+>
+> 公开阅读与互动：`/article/public/**`、评论列表与 `/user/writerInfo`、`/user/masterInfo` 标 `@AllowAnonymous`；评论发布 / 删除与点赞 / 收藏默认需要登录（未登录 401）。公开接口**不回 `username`（登录名）**——昵称 / 个签 / 头像 / 邮箱（联系用）够公开页用了，
+> 登录名与密码是一对，公开等于把爆破目标送出去。`email` 是有意保留的联系方式。
 
 ### 分类 `/category`
 
@@ -820,27 +835,6 @@ notification:
 | GET | `/category` | 分类列表 |
 | PATCH | `/category/update/{id}` | 更新分类 |
 | DELETE | `/category/delete/{id}` | 删除分类 |
-
-### 读者 `/reader`
-
-| 方法 | 路径 | 说明 |
-|---|---|---|
-| GET | `/reader/getArticles` | 公开文章分页（分类/搜索/作者）；带关键词时混合召回，agent 不可用则标题匹配，响应 `mode` 标明 |
-| GET | `/reader/article/{id}` | 文章详情（附带 `likeCount / favoriteCount / liked / favorited`，未登录 `liked / favorited` 固定 `false`）|
-| GET | `/reader/writerInfo` | 作者信息 |
-| GET | `/reader/masterInfo` | 站长信息 |
-| POST | `/reader/addComment` | 发表评论 |
-| DELETE | `/reader/deleteComment` | 删除评论 |
-| GET | `/reader/comments` | 评论分页 |
-| PATCH | `/reader/article/addViews/{id}` | 增加浏览量 |
-| GET | `/reader/article/hotArticles` | 热门文章 Top10 |
-| PUT | `/reader/like/{articleId}` | 点赞（幂等，需登录）；返回 `liked / likeCount` |
-| DELETE | `/reader/like/{articleId}` | 取消点赞（幂等，需登录）；返回 `liked / likeCount` |
-| PUT | `/reader/favorite/{articleId}` | 收藏（幂等，需登录）；返回 `favorited / favoriteCount` |
-| DELETE | `/reader/favorite/{articleId}` | 取消收藏（幂等，需登录）；返回 `favorited / favoriteCount` |
-
-> 除点赞 / 收藏（需登录，未登录 401）外，其余接口未登录可读，但**不回 `username`（登录名）**——昵称 / 个签 / 头像 / 邮箱（联系用）够公开页用了，
-> 登录名与密码是一对，公开等于把爆破目标送出去。`email` 是有意保留的联系方式。
 
 ### 作者申请 `/applyAuthor`
 
@@ -892,7 +886,7 @@ notification:
 | `GET` | `/report/manage/list` | 举报列表（站长），可按 `status` 筛（0 待处理 / 1 已处置 / 2 已驳回）|
 | `PATCH` | `/report/manage/handle/{id}` | 处置（站长）：`handled=true` 认定违规，`false` 驳回举报 |
 
-**举报只记不改内容**：删评论仍走 `/reader/deleteComment`，下架文章仍走 `/article/assess`，
+**举报只记不改内容**：删评论仍走 `DELETE /article/comments/{commentId}`，下架文章仍走 `/article/assess`，
 站长在举报列表里点的就是这批既有的按钮。处置逻辑只有一份，也不会出现「举报中心删不掉、别处能删」这类不一致；
 代价是「认定违规」与「处理内容」是两步——**处置标记不会自动删除内容**，页面文案也照实这么写。
 
@@ -942,7 +936,7 @@ notification:
 | DELETE | `/agent/sessions/{id}` | 删除会话 |
 | GET | `/agent/health` | 健康与入库统计；`enabled` 是 Java 总开关，`ok` 是 agent 上报的 LLM 可用性 |
 
-> **问答与搜索是两条能力线**：站内搜索只需要召回，不依赖生成模型；agent 只跑召回时（未配 LLM 或端点不可达），`/agent/health` 返回 `ok=false`，前端据此隐藏问答入口，`/ask` 与会话接口回「AI 助手未启用」且不创建会话，搜索与入库照常。搜索没有独立接口，走 `/reader/getArticles`（见「站内搜索与降级」）。
+> **问答与搜索是两条能力线**：站内搜索只需要召回，不依赖生成模型；agent 只跑召回时（未配 LLM 或端点不可达），`/agent/health` 返回 `ok=false`，前端据此隐藏问答入口，`/ask` 与会话接口回「AI 助手未启用」且不创建会话，搜索与入库照常。搜索没有独立接口，走 `/article/public/list`（见「站内搜索与降级」）。
 
 ## 部署
 

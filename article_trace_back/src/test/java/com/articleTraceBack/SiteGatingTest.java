@@ -1,7 +1,7 @@
 package com.articleTraceBack;
 
 import com.articleTraceBack.Controller.AuthorApplyController;
-import com.articleTraceBack.Controller.ReaderController;
+import com.articleTraceBack.Controller.ArticleController;
 import com.articleTraceBack.Controller.UserController;
 import com.articleTraceBack.Utils.ThreadLocalUtil;
 import com.articleTraceBack.exception.BusinessException;
@@ -38,7 +38,7 @@ public class SiteGatingTest {
     private UserController userController;
 
     @Autowired
-    private ReaderController readerController;
+    private ArticleController articleController;
 
     @Autowired
     private AuthorApplyController authorApplyController;
@@ -56,7 +56,7 @@ public class SiteGatingTest {
         ThreadLocalUtil.set(new HashMap<>(java.util.Map.of("id", 1, "name", "u", "type", 2)));
         try {
             BusinessException ex = assertThrows(BusinessException.class,
-                    () -> readerController.addComment(new Comment()), "评论关闭时必须拒");
+                    () -> articleController.addComment(1, new Comment()), "评论关闭时必须拒");
             assertTrue(ex.getMessage().contains("暂未开放"), "提示要说明评论已关");
         } finally {
             ThreadLocalUtil.remove();
