@@ -1,0 +1,23 @@
+article_trace_back/src/test/java/com/articleTraceBack/Utils/TokenCheckTest.java
+  s_ab74ea15e793d1::t_7fffca4aad3ba3 148-151,153,155-156,158-160
+article_trace_back/src/main/java/com/articleTraceBack/Utils/TokenCheck.java
+  s_ab74ea15e793d1::t_7c228d61e98cf3 52-57,59,61
+article_trace_back/README.md
+  s_ab74ea15e793d1::t_98db096b6b6ac8 162,590
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "67e72e41bde7871d3a9d235b78fa97a8cd78026b",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
