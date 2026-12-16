@@ -34,6 +34,7 @@ import static org.mockito.Mockito.mock;
 class TokenCheckTest {
     private static String[] writerRules;
     private static String[] readerRules;
+    private static String[] readerLoginRules;
 
     @BeforeAll
     @SuppressWarnings("unchecked")
@@ -46,6 +47,8 @@ class TokenCheckTest {
                     (Map<String, Object>) ((Map<String, Object>) spring.get("tokenCheck")).get("notAllowUrl");
             writerRules = ((String) notAllow.get("writer")).split(",");
             readerRules = ((String) notAllow.get("reader")).split(",");
+            readerLoginRules = ((String) ((Map<String, Object>) spring.get("tokenCheck"))
+                    .get("readerLoginUrls")).split(",");
         }
     }
 
@@ -144,6 +147,7 @@ class TokenCheckTest {
     @Test
     void readerInteractionRequiresLogin() {
         TokenCheck check = new TokenCheck(null, null);
+        ReflectionTestUtils.setField(check, "readerLoginUrls", readerLoginRules);
         for (String uri : new String[]{"/reader/like/3", "/reader/favorite/3", "/reader/favorites"}) {
             MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
             assertThrows(NotLoggedInException.class,

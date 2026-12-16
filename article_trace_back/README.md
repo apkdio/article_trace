@@ -159,7 +159,7 @@ article_trace_back/
 | 作者（writer） | 账号管理、文章审核、删除他人等 |
 | 读者（reader） | 分类管理、文章管理全部接口   |
 
-拦截器对 `/reader/**` 默认放行（浏览文章无需登录），仅 `addComment` / `deleteComment` 要求登录。
+拦截器对 `/reader/**` 默认放行（浏览文章无需登录），需要登录的接口列在 `spring.tokenCheck.readerLoginUrls`（`addComment` / `deleteComment` 与点赞、收藏、我的收藏；四份配置同步）。
 
 ### 2. 用户模块（UserController / UserServiceImpl）
 
@@ -587,7 +587,7 @@ notification:
 - **写直接落 MySQL**：方法并在 `ArticleServiceImpl`（不另开服务，复用文章常量与关键词归一化）里，先校验文章存在且 `state = 1`（未发布与不存在同一句「文章不存在！」，不泄露未发布内容）再 `insert`；重复操作撞唯一索引 `DuplicateKeyException` 视为幂等成功；取消按 `(user_id, article_id)` 幂等删。
 - **计数实时 `COUNT`**：不引 Redis 缓冲（需要精确读回「我点过没有」且允许取消，量级也远小于浏览量）；详情接口把 `likeCount / favoriteCount / liked / favorited` 填进 `Article` 的瞬态字段，未登录固定 `false`。
 - **我的收藏**：`ArticleFavoriteMapper.findMyFavorites / countMyFavorites` 联表 `article / user / category`，只返回 `a.state = 1` 且按收藏时间倒序；`search / searchType` 口径同公开列表（0 标题 / 1 作者，空串不过滤）；`total` 与列表同条件。
-- **鉴权**：`/reader` 下点赞 / 收藏 / 我的收藏在 `TokenCheck` 里要求登录（`READER_LOGIN_PATTERNS`），其余阅读接口仍匿名可读。
+- **鉴权**：`/reader` 下点赞 / 收藏 / 我的收藏在 `TokenCheck` 里要求登录（配置项 `spring.tokenCheck.readerLoginUrls`，四份配置同步），其余阅读接口仍匿名可读。
 - 一致性取舍（为什么不照搬浏览量的 Redis 缓冲、下架收藏如何展示等）见本机 `docs/reader-interaction-plan.md`（临时开发文档，不入库）。
 
 ## 数据库设计

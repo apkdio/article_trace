@@ -51,6 +51,8 @@ spring:
       # 规则按 Ant 通配符匹配：要拦子路径必须写 /xxx/**（字面量 /review 拦不住 /review/summary）
       writer: /user/accountManage,/user/articleManage,/user/delete/**,/article/assess,/article/manageArticles,/article/count,/user/changeType,/applyAuthor/manage/**,/avatar/manage/**,/profile/manage/**,/report/manage/**,/review/**
       reader: /category/**,/article/**,/applyAuthor/manage/**,/avatar/manage/**,/profile/manage/**,/report/manage/**,/review/**
+    # /reader 下必须登录的接口（其余 /reader/** 匿名可读，登录则带上身份）；规则按 Ant 通配符匹配
+    readerLoginUrls: /reader/addComment,/reader/deleteComment,/reader/like/**,/reader/favorite/**,/reader/favorites
   application:
     name: articleTraceBack
     admin:
