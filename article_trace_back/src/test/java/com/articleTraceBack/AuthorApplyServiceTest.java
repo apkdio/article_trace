@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /**
  * 作者申请-审批集成测试。
@@ -91,7 +92,7 @@ public class AuthorApplyServiceTest {
         applyService.submit(testUserId, "想写文章");
         AuthorApply mine = applyService.findMine(testUserId);
         assertNotNull(mine, "应能查到我提交的申请");
-        assertEquals(AuthorApply.STATUS_PENDING, mine.getStatus());
+        assertEquals(ApplyStatus.PENDING, mine.getStatus());
         assertEquals("想写文章", mine.getReason());
 
         // 2. 重复提交被拒
@@ -106,7 +107,7 @@ public class AuthorApplyServiceTest {
 
         // 5. 状态变为通过，且用户被提升为作者
         AuthorApply after = applyMapper.selectById(mine.getId());
-        assertEquals(AuthorApply.STATUS_APPROVED, after.getStatus());
+        assertEquals(ApplyStatus.APPROVED, after.getStatus());
         assertNotNull(after.getReviewTime());
         assertEquals(1, userMapper.selectById(testUserId).getType(), "通过后应升级为作者");
 
@@ -128,7 +129,7 @@ public class AuthorApplyServiceTest {
         applyService.review(mine.getId(), false, "暂不符合要求", testUserId);
 
         AuthorApply after = applyMapper.selectById(mine.getId());
-        assertEquals(AuthorApply.STATUS_REJECTED, after.getStatus());
+        assertEquals(ApplyStatus.REJECTED, after.getStatus());
         assertEquals("暂不符合要求", after.getRejectReason());
         // 拒绝不改身份
         assertEquals(2, userMapper.selectById(testUserId).getType(), "拒绝后身份不应变化");

@@ -32,7 +32,7 @@ public class NotificationController {
         this.sessionExpiryNotifier = sessionExpiryNotifier;
     }
 
-    /** 我的站内信分页（倒序）；type 可选：system / apply，不传或 all 查全部 */
+    /** 我的站内信分页（倒序）；type 可选：system / audit / report（旧值 apply / avatar 仍归 audit），不传或 all 查全部 */
     @GetMapping("/list")
     public Result<PageBean<Notification>> list(@RequestParam(required = false) String type,
                                                @RequestParam(defaultValue = "1") int pageNum,

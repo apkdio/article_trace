@@ -17,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.LocalDateTime;
 import java.util.List;
 import com.articleTraceBack.constant.NotifyScene;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /** 作者申请-审批实现；通知渠道由 {@code notification.scenes} 配置决定。 */
 @Slf4j
@@ -42,7 +43,7 @@ public class AuthorApplyServiceImpl implements AuthorApplyService {
     public void submit(int userId, String reason) {
         // 已有待审申请 → 不允许重复提交
         QueryWrapper<AuthorApply> wrapper = new QueryWrapper<>();
-        wrapper.eq("user_id", userId).eq("status", AuthorApply.STATUS_PENDING);
+        wrapper.eq("user_id", userId).eq("status", ApplyStatus.PENDING);
         if (applyMapper.selectCount(wrapper) > 0) {
             throw new BusinessException("已有待审核的申请，请勿重复提交！");
         }
@@ -50,7 +51,7 @@ public class AuthorApplyServiceImpl implements AuthorApplyService {
         AuthorApply apply = new AuthorApply();
         apply.setUserId(userId);
         apply.setReason(reason);
-        apply.setStatus(AuthorApply.STATUS_PENDING);
+        apply.setStatus(ApplyStatus.PENDING);
         apply.setCreateTime(LocalDateTime.now());
         try {
             if (applyMapper.insert(apply) != 1) {
@@ -92,7 +93,7 @@ public class AuthorApplyServiceImpl implements AuthorApplyService {
 
     @Override
     public int pendingCount() {
-        return applyMapper.countByStatus(AuthorApply.STATUS_PENDING);
+        return applyMapper.countByStatus(ApplyStatus.PENDING);
     }
 
     @Override
@@ -123,8 +124,8 @@ public class AuthorApplyServiceImpl implements AuthorApplyService {
         // 拒绝：单表 CAS + 通知；通知失败不产生状态不一致，维持无事务
         UpdateWrapper<AuthorApply> updateWrapper = new UpdateWrapper<>();
         updateWrapper.eq("id", applyId)
-                .eq("status", AuthorApply.STATUS_PENDING)
-                .set("status", AuthorApply.STATUS_REJECTED)
+                .eq("status", ApplyStatus.PENDING)
+                .set("status", ApplyStatus.REJECTED)
                 .set("review_user", reviewerId)
                 .set("review_time", LocalDateTime.now())
                 .set("reject_reason", rejectReason);
@@ -143,8 +144,8 @@ public class AuthorApplyServiceImpl implements AuthorApplyService {
         transactionTemplate.executeWithoutResult(status -> {
             UpdateWrapper<AuthorApply> cas = new UpdateWrapper<>();
             cas.eq("id", applyId)
-                    .eq("status", AuthorApply.STATUS_PENDING)
-                    .set("status", AuthorApply.STATUS_APPROVED)
+                    .eq("status", ApplyStatus.PENDING)
+                    .set("status", ApplyStatus.APPROVED)
                     .set("review_user", reviewerId)
                     .set("review_time", LocalDateTime.now());
             if (applyMapper.update(null, cas) != 1) {

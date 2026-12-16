@@ -31,6 +31,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.articleTraceBack.constant.ArticleState;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /**
  * 待审提醒任务：审核中心五类待办（文章 / 头像 / 作者申请 / 资料 / 举报）各自有待审时提醒站长，
@@ -154,7 +155,7 @@ public class ReviewRemindTaskTest {
         AvatarApply apply = new AvatarApply();
         apply.setUserId(master.getId());
         apply.setPendingPic("zz-test-remind.png");
-        apply.setStatus(AvatarApply.STATUS_PENDING);
+        apply.setStatus(ApplyStatus.PENDING);
         apply.setCreateTime(LocalDateTime.now());
         avatarApplyMapper.insert(apply);
         avatarApplyId = apply.getId();
@@ -171,7 +172,7 @@ public class ReviewRemindTaskTest {
         AuthorApply apply = new AuthorApply();
         apply.setUserId(master.getId());
         apply.setReason("测试待审提醒");
-        apply.setStatus(AuthorApply.STATUS_PENDING);
+        apply.setStatus(ApplyStatus.PENDING);
         apply.setCreateTime(LocalDateTime.now());
         authorApplyMapper.insert(apply);
         authorApplyId = apply.getId();
@@ -190,7 +191,7 @@ public class ReviewRemindTaskTest {
         apply.setType(ProfileApply.TYPE_NICKNAME);
         apply.setPendingValue("zz-待审昵称");
         apply.setBaseValue("home测试");
-        apply.setStatus(ProfileApply.STATUS_PENDING);
+        apply.setStatus(ApplyStatus.PENDING);
         apply.setCreateTime(LocalDateTime.now());
         profileApplyMapper.insert(apply);
         profileApplyId = apply.getId();
@@ -208,7 +209,7 @@ public class ReviewRemindTaskTest {
         report.setTargetType("article");
         report.setTargetId(105);
         report.setReason("测试待审提醒");
-        report.setStatus(Report.STATUS_PENDING);
+        report.setStatus(ApplyStatus.PENDING);
         report.setCreateTime(LocalDateTime.now());
         reportMapper.insert(report);
         reportId = report.getId();
@@ -222,10 +223,10 @@ public class ReviewRemindTaskTest {
     public void noRemindWhenNothingPending() {
         // 清空五类待办后应一条提醒都不产生
         articleMapper.delete(new QueryWrapper<Article>().eq("state", 2));
-        authorApplyMapper.delete(new QueryWrapper<AuthorApply>().eq("status", AuthorApply.STATUS_PENDING));
-        avatarApplyMapper.delete(new QueryWrapper<AvatarApply>().eq("status", AvatarApply.STATUS_PENDING));
-        profileApplyMapper.delete(new QueryWrapper<ProfileApply>().eq("status", ProfileApply.STATUS_PENDING));
-        reportMapper.delete(new QueryWrapper<Report>().eq("status", Report.STATUS_PENDING));
+        authorApplyMapper.delete(new QueryWrapper<AuthorApply>().eq("status", ApplyStatus.PENDING));
+        avatarApplyMapper.delete(new QueryWrapper<AvatarApply>().eq("status", ApplyStatus.PENDING));
+        profileApplyMapper.delete(new QueryWrapper<ProfileApply>().eq("status", ApplyStatus.PENDING));
+        reportMapper.delete(new QueryWrapper<Report>().eq("status", ApplyStatus.PENDING));
 
         remindTask.remindPendingReviews();
 

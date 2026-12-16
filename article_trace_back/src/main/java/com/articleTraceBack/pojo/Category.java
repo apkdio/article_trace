@@ -13,6 +13,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import com.articleTraceBack.constant.ContentLimits;
 
 @Data
 public class Category {
@@ -20,12 +21,14 @@ public class Category {
     private Integer id;//主键ID
 
     @NotBlank(message = "分类名称不能为空！")
-    @Size(max = 20, message = "分类名称长度不能超过 20 个字符！")
+    @Size(max = ContentLimits.CATEGORY_NAME_MAX,
+            message = "分类名称长度不能超过 " + ContentLimits.CATEGORY_NAME_MAX + " 个字符！")
     @Pattern(regexp = "^\\S(.*\\S)?$", message = "分类名称首尾不能是空格！")
     private String categoryName;//分类名称
 
     @NotNull(message = "分类别名不能为空！")
-    @Size(max = 30, message = "分类别名长度不能超过 30 个字符！")
+    @Size(max = ContentLimits.CATEGORY_ALIAS_MAX,
+            message = "分类别名长度不能超过 " + ContentLimits.CATEGORY_ALIAS_MAX + " 个字符！")
     private String categoryAlias;//分类别名
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)

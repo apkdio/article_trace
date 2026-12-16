@@ -6,6 +6,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import com.articleTraceBack.constant.RedisKeys;
+import com.articleTraceBack.constant.ContentLimits;
 
 /**
  * 单篇文章的审核占用：同一时间只让一个站长进入审核。
@@ -18,8 +20,7 @@ import java.time.Duration;
 public class ArticleReviewLock {
 
     /** 占用的自然过期时间：放弃审核时最迟这么久后别人能接手 */
-    private static final Duration TTL = Duration.ofMinutes(10);
-    private static final String PREFIX = "article:review-lock:";
+    private static final Duration TTL = Duration.ofMinutes(ContentLimits.REVIEW_LOCK_MINUTES);
 
     private final StringRedisTemplate redis;
 
@@ -33,7 +34,7 @@ public class ArticleReviewLock {
      * @return true = 可以审核（占用成功，或 Redis 故障放行）
      */
     public boolean tryLock(int articleId, int userId, String username) {
-        String key = PREFIX + articleId;
+        String key = RedisKeys.articleReviewLockKey(articleId);
         String reviewer = userId + ":" + username;
         try {
             Boolean acquired = redis.opsForValue().setIfAbsent(key, reviewer, TTL);
@@ -54,7 +55,7 @@ public class ArticleReviewLock {
 
     /** 释放占用；只删自己持有的那个，避免误删别人刚抢到的锁 */
     public void release(int articleId, int userId) {
-        String key = PREFIX + articleId;
+        String key = RedisKeys.articleReviewLockKey(articleId);
         try {
             String current = redis.opsForValue().get(key);
             if (current != null && current.startsWith(userId + ":")) {

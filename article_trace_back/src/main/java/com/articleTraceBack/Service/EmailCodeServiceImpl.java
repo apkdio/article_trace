@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import com.articleTraceBack.constant.NotifyScene;
+import com.articleTraceBack.constant.RedisKeys;
 
 /** 邮箱验证码实现：冷却检查 → 生成 6 位码 → 异步投递 → 写 Redis（5 分钟）；校验一次性，成功即删。 */
 @Slf4j
@@ -31,15 +32,6 @@ public class EmailCodeServiceImpl implements EmailCodeService {
 
     /** 邮件主题（最终主题还会被 email.subjectPrefix 加上 [文迹] 前缀） */
     private static final String MAIL_SUBJECT = "邮箱验证码";
-
-    private static final String KEY_CODE = "email:code:%s:%s";
-    private static final String KEY_COOLDOWN = "email:code:cooldown:%s:%s";
-    /** 同一邮箱在同一场景下的连续失败次数 */
-    private static final String KEY_FAIL = "email:code:fail:%s:%s";
-    /** 失败超阈值后的邮箱锁定；独立于验证码寿命，否则锁的时长会随「第几次才用尽」漂移 */
-    private static final String KEY_LOCK = "email:code:lock:%s:%s";
-    /** 同一来源（IP+UA）的请求计数，防止脚本换着邮箱扫 */
-    private static final String KEY_CLIENT = "email:code:client:%s";
 
     /** 连续失败达到该次数即作废验证码并锁定邮箱 */
     private static final long FAIL_THRESHOLD = 5;
@@ -110,7 +102,7 @@ public class EmailCodeServiceImpl implements EmailCodeService {
 
             // 1. 冷却检查（防止刷验证码）
             Boolean acquired = stringRedisTemplate.opsForValue()
-                    .setIfAbsent(String.format(KEY_COOLDOWN, scene, normalized), "1",
+                    .setIfAbsent(RedisKeys.emailCodeCooldownKey(scene, normalized), "1",
                             COOLDOWN_SECONDS, TimeUnit.SECONDS);
             if (!Boolean.TRUE.equals(acquired)) {
                 log.info("email code rejected by cooldown: email={}, scene={}", normalized, scene);
@@ -125,7 +117,7 @@ public class EmailCodeServiceImpl implements EmailCodeService {
 
             // 4. 暂存 Redis
             stringRedisTemplate.opsForValue()
-                    .set(String.format(KEY_CODE, scene, normalized), code,
+                    .set(RedisKeys.emailCodeKey(scene, normalized), code,
                             CODE_TTL_MINUTES, TimeUnit.MINUTES);
 
             log.info("email code sent: email={}, scene={}", normalized, scene);
@@ -164,10 +156,10 @@ public class EmailCodeServiceImpl implements EmailCodeService {
         String normalized = EmailNormalizer.normalize(email);
         try {
             Long result = stringRedisTemplate.execute(VERIFY_SCRIPT,
-                    List.of(String.format(KEY_CODE, scene, normalized),
-                            String.format(KEY_FAIL, scene, normalized),
-                            String.format(KEY_LOCK, scene, normalized),
-                            String.format(KEY_CLIENT, (clientKey == null || clientKey.isBlank())
+                    List.of(RedisKeys.emailCodeKey(scene, normalized),
+                            RedisKeys.emailCodeFailKey(scene, normalized),
+                            RedisKeys.emailCodeLockKey(scene, normalized),
+                            RedisKeys.emailCodeClientKey((clientKey == null || clientKey.isBlank())
                                     ? "unknown" : clientKey)),
                     code.trim(),
                     String.valueOf(LOCK_SECONDS), String.valueOf(FAIL_THRESHOLD),
@@ -186,7 +178,7 @@ public class EmailCodeServiceImpl implements EmailCodeService {
             return 0;
         }
         String normalized = EmailNormalizer.normalize(email);
-        Long ttl = stringRedisTemplate.getExpire(String.format(KEY_LOCK, scene, normalized),
+        Long ttl = stringRedisTemplate.getExpire(RedisKeys.emailCodeLockKey(scene, normalized),
                 TimeUnit.SECONDS);
         return (ttl == null || ttl < 0) ? 0 : ttl;
     }

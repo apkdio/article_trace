@@ -27,6 +27,8 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 import com.articleTraceBack.annotation.AllowAnonymous;
 import com.articleTraceBack.annotation.RequireRole;
+import com.articleTraceBack.constant.ApplyStatus;
+import com.articleTraceBack.constant.ContentLimits;
 
 @RestController
 @RequestMapping("/user")
@@ -38,8 +40,6 @@ public class UserController {
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
 
-    /** 头像上限：与前端 utils/upload.js 的 MAX_IMAGE_SIZE 同口径，`>=` 即拒（恰好 2MB 也不放行） */
-    private static final long MAX_LOGO_SIZE = 2L * 1024 * 1024;
 
     private final UserService userService;
     private final ArticleService articleService;
@@ -381,8 +381,8 @@ public class UserController {
         if (userLogo.getContentType() == null || !userLogo.getContentType().contains("image")) {
             throw new BusinessException("file", "文件不是图片文件！");
         }
-        if (userLogo.getSize() >= MAX_LOGO_SIZE) {
-            throw new BusinessException("file", "文件过大（不能超过 " + (MAX_LOGO_SIZE / 1024 / 1024) + "MB）！");
+        if (userLogo.getSize() >= ContentLimits.AVATAR_MAX_BYTES) {
+            throw new BusinessException("file", "文件过大（不能超过 " + (ContentLimits.AVATAR_MAX_BYTES / 1024 / 1024) + "MB）！");
         }
         if (!FileCheckUtil.isAcceptableImage(userLogo)) {
             throw new BusinessException("file", "不是一个图片文件！");
@@ -397,7 +397,7 @@ public class UserController {
         // 先探一次待审状态，这样「重复提交」和「上传失败」能给出不同的提示，
         // 而不是把存储故障报成「已提交过」。
         AvatarApply mine = avatarApplyService.findMine(userId);
-        if (mine != null && mine.getStatus() == AvatarApply.STATUS_PENDING) {
+        if (mine != null && mine.getStatus() == ApplyStatus.PENDING) {
             throw new BusinessException("error", "已有待审核的头像，请勿重复提交！");
         }
         avatarApplyService.submit(userId, userLogo);
@@ -501,7 +501,7 @@ public class UserController {
         // 审批通过后又会把那张图设回去——用户会以为「重置没生效」。
         // 前端在待审期间已禁用按钮，这里是不走界面的兜底。
         AvatarApply mine = avatarApplyService.findMine(userId);
-        if (mine != null && mine.getStatus() == AvatarApply.STATUS_PENDING) {
+        if (mine != null && mine.getStatus() == ApplyStatus.PENDING) {
             throw new BusinessException("error", "有待审核的头像，请等审核结果出来再重置！");
         }
         userService.removeUserLogo(username);

@@ -40,7 +40,6 @@ spring:
       port: ${REDIS_PORT:6379}
       timeout: 1500
       password: ${REDIS_PASSWORD}
-      viewKey: "article:view"
       lettuce:
         shutdown-timeout: 100ms
         pool:
@@ -132,8 +131,6 @@ rpc:
       cron: "0 */5 * * * ?"               # 增量同步：每 5 分钟
       fullSyncCron: "0 0 1 * * ?"         # 全量对账：每天凌晨 1 点
       batchSize: ${AGENT_SYNC_BATCH_SIZE:100}
-      ingestKey: "agent:ingest:pending"
-      deleteKey: "agent:delete:pending"
 
 email:
   from: ${MAIL_FROM:}                   # 发件人，留空则用 spring.mail.username

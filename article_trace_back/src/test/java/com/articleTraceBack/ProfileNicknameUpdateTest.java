@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /**
  * 个人资料修改链路：昵称与个签的规则判定、7 天锁定期、内容命中落待审、读者不开放个签。
@@ -90,7 +91,7 @@ public class ProfileNicknameUpdateTest {
         ProfileApply pending = profileApplyMapper.selectOne(new QueryWrapper<ProfileApply>()
                 .eq("user_id", userId)
                 .eq("type", ProfileApply.TYPE_NICKNAME)
-                .eq("status", ProfileApply.STATUS_PENDING));
+                .eq("status", ApplyStatus.PENDING));
         assertNotNull(pending, "应当落一条待审记录");
         assertEquals("微信abc123", pending.getPendingValue());
     }
@@ -129,7 +130,7 @@ public class ProfileNicknameUpdateTest {
         ProfileApply pending = profileApplyMapper.selectOne(new QueryWrapper<ProfileApply>()
                 .eq("user_id", userId)
                 .eq("type", ProfileApply.TYPE_SIGNATURE)
-                .eq("status", ProfileApply.STATUS_PENDING));
+                .eq("status", ApplyStatus.PENDING));
         assertNotNull(pending, "应当按个签类型落待审");
     }
 

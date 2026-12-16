@@ -21,6 +21,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import com.articleTraceBack.constant.NotifyScene;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /** 头像上传审核实现：审批走乐观 CAS（条件更新带 {@code status=待审}，影响行数为 0 视为已被处理）；通知渠道由 {@code notification.scenes} 决定。 */
 @Slf4j
@@ -51,7 +52,7 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
     public void submit(int userId, MultipartFile file) {
         // 已有待审记录 → 不允许重复提交
         QueryWrapper<AvatarApply> wrapper = new QueryWrapper<>();
-        wrapper.eq("user_id", userId).eq("status", AvatarApply.STATUS_PENDING);
+        wrapper.eq("user_id", userId).eq("status", ApplyStatus.PENDING);
         if (applyMapper.selectCount(wrapper) > 0) {
             throw new BusinessException("已有待审核的头像，请勿重复提交！");
         }
@@ -69,7 +70,7 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
         AvatarApply apply = new AvatarApply();
         apply.setUserId(userId);
         apply.setPendingPic(fileName);
-        apply.setStatus(AvatarApply.STATUS_PENDING);
+        apply.setStatus(ApplyStatus.PENDING);
         apply.setCreateTime(LocalDateTime.now());
         try {
             if (applyMapper.insert(apply) != 1) {
@@ -161,7 +162,7 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
 
     @Override
     public int pendingCount() {
-        return applyMapper.countByStatus(AvatarApply.STATUS_PENDING);
+        return applyMapper.countByStatus(ApplyStatus.PENDING);
     }
 
     @Override
@@ -178,8 +179,8 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
         // 并发下（两个站长同时审批）只有一个请求的影响行数是 1，其余返回 0 → 直接失败。
         UpdateWrapper<AvatarApply> updateWrapper = new UpdateWrapper<>();
         updateWrapper.eq("id", applyId)
-                .eq("status", AvatarApply.STATUS_PENDING)
-                .set("status", pass ? AvatarApply.STATUS_APPROVED : AvatarApply.STATUS_REJECTED)
+                .eq("status", ApplyStatus.PENDING)
+                .set("status", pass ? ApplyStatus.APPROVED : ApplyStatus.REJECTED)
                 .set("review_user", reviewerId)
                 .set("review_time", LocalDateTime.now());
         if (!pass) {
@@ -223,7 +224,7 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
     private void fillPicUrl(AvatarApply item) {
         String key = item.getPendingPic();
         if (key == null || key.isEmpty() || item.getStatus() == null
-                || item.getStatus() != AvatarApply.STATUS_PENDING) {
+                || item.getStatus() != ApplyStatus.PENDING) {
             // 只有待审记录的对象还在 avatar 桶：通过后已搬到 pic 桶，拒绝后已删除
             return;
         }
@@ -251,8 +252,8 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
     private void rollbackToPending(int applyId) {
         UpdateWrapper<AvatarApply> rollback = new UpdateWrapper<>();
         rollback.eq("id", applyId)
-                .eq("status", AvatarApply.STATUS_APPROVED)
-                .set("status", AvatarApply.STATUS_PENDING)
+                .eq("status", ApplyStatus.APPROVED)
+                .set("status", ApplyStatus.PENDING)
                 .set("review_user", null)
                 .set("review_time", null);
         if (applyMapper.update(null, rollback) != 1) {

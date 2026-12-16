@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /** 昵称审核：通过写回昵称并起锁定期、拒绝只记理由且不动用户、重复处理被 CAS 挡住。 */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
@@ -65,7 +66,7 @@ public class ProfileApplyReviewTest {
         ProfileApply pending = profileApplyMapper.selectOne(new QueryWrapper<ProfileApply>()
                 .eq("user_id", userId)
                 .eq("type", ProfileApply.TYPE_NICKNAME)
-                .eq("status", ProfileApply.STATUS_PENDING));
+                .eq("status", ApplyStatus.PENDING));
         assertNotNull(pending, "应当落一条待审记录");
         return pending;
     }
@@ -77,7 +78,7 @@ public class ProfileApplyReviewTest {
 
         profileApplyService.review(pending.getId(), true, null, 1);
         assertEquals("微信abc123", userMapper.selectById(userId).getNickname(), "通过后应当写回待审值");
-        assertEquals(ProfileApply.STATUS_APPROVED, profileApplyMapper.selectById(pending.getId()).getStatus());
+        assertEquals(ApplyStatus.APPROVED, profileApplyMapper.selectById(pending.getId()).getStatus());
 
         Long ttl = stringRedisTemplate.getExpire(RedisKeys.PROFILE_NICKNAME_LOCK + userId, TimeUnit.SECONDS);
         assertNotNull(ttl);
@@ -95,7 +96,7 @@ public class ProfileApplyReviewTest {
 
         profileApplyService.review(pending.getId(), false, "昵称里不要放链接", 1);
         ProfileApply after = profileApplyMapper.selectById(pending.getId());
-        assertEquals(ProfileApply.STATUS_REJECTED, after.getStatus());
+        assertEquals(ApplyStatus.REJECTED, after.getStatus());
         assertEquals("昵称里不要放链接", after.getRejectReason());
         assertEquals(before, userMapper.selectById(userId).getNickname(), "拒绝时用户表不能动");
         assertFalse(stringRedisTemplate.hasKey(RedisKeys.PROFILE_NICKNAME_LOCK + userId),
@@ -108,7 +109,7 @@ public class ProfileApplyReviewTest {
         ProfileApply pending = submitPending(userId, "qq123456");
 
         assertTrue(profileApplyService.pendingCount() >= 1, "至少能看到刚提交的这条");
-        assertTrue(profileApplyService.list(ProfileApply.STATUS_PENDING, 1, 50).getItems().stream()
+        assertTrue(profileApplyService.list(ApplyStatus.PENDING, 1, 50).getItems().stream()
                         .anyMatch(item -> item.getId().equals(pending.getId())),
                 "待审列表应当包含这条");
     }

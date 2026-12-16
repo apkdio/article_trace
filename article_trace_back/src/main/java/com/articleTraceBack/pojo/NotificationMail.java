@@ -28,7 +28,7 @@ public class NotificationMail {
     /** HTML 载体；为 null 时只发纯文本 */
     private String contentHtml;
 
-    /** pending / sent / failed */
+    /** pending / sending / sent / failed */
     private String status;
 
     /** 最近一次被领取（置 sending）的时间；卡死判定与领取排他的依据 */

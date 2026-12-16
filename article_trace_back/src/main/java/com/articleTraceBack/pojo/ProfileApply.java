@@ -14,10 +14,6 @@ import java.time.LocalDateTime;
 @TableName("profile_apply")
 public class ProfileApply {
 
-    public static final int STATUS_PENDING = 0;
-    public static final int STATUS_APPROVED = 1;
-    public static final int STATUS_REJECTED = 2;
-
     /** 资料类型：昵称 */
     public static final int TYPE_NICKNAME = 1;
     /** 资料类型：个签 */

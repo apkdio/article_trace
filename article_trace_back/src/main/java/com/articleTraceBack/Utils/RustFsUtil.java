@@ -43,6 +43,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import com.articleTraceBack.constant.RedisKeys;
 
 @Slf4j
 @Component
@@ -71,11 +72,6 @@ public class RustFsUtil {
     private String avatarBucket;
     public static final String THUMB_PREFIX = "thumb_";
     private static final int THUMB_WIDTH = 400;
-    /**
-     * 正文缓存：前缀刻意避开桶名——预签名 URL 的缓存键是 {@code 桶名:对象名}，
-     * 若用 {@code content:} 会与内容桶的预签名缓存撞键，把一段 URL 当正文返回。
-     */
-    private static final String CONTENT_CACHE_PREFIX = "content-body:";
     private static final long CONTENT_CACHE_TTL_HOURS = 24;
 
     public RustFsUtil(@Qualifier("stringRedisTemplate") StringRedisTemplate stringRedisTemplate) {
@@ -285,7 +281,7 @@ public class RustFsUtil {
      * 读失败不写缓存，免得把一次失败固定住一整天。
      */
     public String getContent(String fileKey) {
-        String cacheKey = CONTENT_CACHE_PREFIX + fileKey;
+        String cacheKey = RedisKeys.contentBodyCacheKey(fileKey);
         String cached = stringRedisTemplate.opsForValue().get(cacheKey);
         if (cached != null) {
             return cached;
@@ -328,7 +324,7 @@ public class RustFsUtil {
     /** 清掉某份正文的缓存键：保存成功后旧对象已删，键留着只会在 TTL 内白占 Redis */
     public void evictContentCache(String fileKey) {
         if (fileKey != null && !fileKey.isBlank()) {
-            stringRedisTemplate.delete(CONTENT_CACHE_PREFIX + fileKey);
+            stringRedisTemplate.delete(RedisKeys.contentBodyCacheKey(fileKey));
         }
     }
 
@@ -343,7 +339,7 @@ public class RustFsUtil {
             return null;
         }
         // 缓存键必须带桶：两个桶可能出现同名对象，只用 key 会串味
-        String cacheKey = bucket + ":" + fileKey;
+        String cacheKey = RedisKeys.presignCacheKey(bucket, fileKey);
         String url = stringRedisTemplate.opsForValue().get(cacheKey);
         if (url != null) {
             return url;
@@ -410,7 +406,8 @@ public class RustFsUtil {
         if (bucket == null || key == null || key.isEmpty()) {
             return;
         }
-        stringRedisTemplate.delete(List.of(bucket + ":" + key, bucket + ":" + THUMB_PREFIX + key));
+        stringRedisTemplate.delete(List.of(RedisKeys.presignCacheKey(bucket, key),
+                RedisKeys.presignCacheKey(bucket, THUMB_PREFIX + key)));
     }
 
     /**

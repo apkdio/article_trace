@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.regex.Pattern;
+import com.articleTraceBack.constant.ContentLimits;
 
 /**
  * 昵称 / 个签的内容规则：格式类是无效输入，直接拒；内容类落待审，交人工判断。
@@ -28,9 +29,6 @@ public class ProfileGuard {
     }
 
     private static final Verdict PASS = new Verdict(Verdict.Kind.PASS, null);
-    private static final int NICKNAME_MIN = 2;
-    private static final int NICKNAME_MAX = 20;
-    private static final int SIGNATURE_MAX = 60;
 
     /** 冒充站方身份的词，逗号分隔；站名另从 {@code site.display-name} 取。放配置里，改词不必重新发版 */
     @Value("${profile.impersonation-words:站长,管理员,管理員,官方,客服,认证}")
@@ -54,7 +52,7 @@ public class ProfileGuard {
     /** 昵称：长度与字符集是格式类，联系方式 / 冒充 / 违禁词是内容类 */
     public Verdict checkNickname(String nickname) {
         String raw = nickname == null ? "" : nickname;
-        Verdict format = checkFormat(raw, NICKNAME_MIN, NICKNAME_MAX, false);
+        Verdict format = checkFormat(raw, ContentLimits.NICKNAME_MIN, ContentLimits.NICKNAME_MAX, false);
         return format.pass() ? checkContent(raw, true) : format;
     }
 
@@ -64,7 +62,7 @@ public class ProfileGuard {
         if (raw.isBlank()) {
             return PASS;
         }
-        Verdict format = checkFormat(raw, 1, SIGNATURE_MAX, true);
+        Verdict format = checkFormat(raw, 1, ContentLimits.SIGNATURE_MAX, true);
         return format.pass() ? checkContent(raw, false) : format;
     }
 

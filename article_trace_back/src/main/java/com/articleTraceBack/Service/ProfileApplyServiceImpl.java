@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import com.articleTraceBack.constant.NotifyScene;
+import com.articleTraceBack.constant.ApplyStatus;
 
 @Slf4j
 @Service
@@ -46,7 +47,7 @@ public class ProfileApplyServiceImpl implements ProfileApplyService {
         apply.setType(type);
         apply.setPendingValue(pendingValue);
         apply.setBaseValue(baseValue);
-        apply.setStatus(ProfileApply.STATUS_PENDING);
+        apply.setStatus(ApplyStatus.PENDING);
         apply.setCreateTime(LocalDateTime.now());
         try {
             return profileApplyMapper.insert(apply) == 1;
@@ -62,7 +63,7 @@ public class ProfileApplyServiceImpl implements ProfileApplyService {
         profileApplyMapper.delete(new QueryWrapper<ProfileApply>()
                 .eq("user_id", userId)
                 .eq("type", type)
-                .eq("status", ProfileApply.STATUS_PENDING));
+                .eq("status", ApplyStatus.PENDING));
     }
 
     @Override
@@ -80,7 +81,7 @@ public class ProfileApplyServiceImpl implements ProfileApplyService {
 
     @Override
     public int pendingCount() {
-        return profileApplyMapper.countByStatus(ProfileApply.STATUS_PENDING);
+        return profileApplyMapper.countByStatus(ApplyStatus.PENDING);
     }
 
     @Override
@@ -92,8 +93,8 @@ public class ProfileApplyServiceImpl implements ProfileApplyService {
         }
         String item = apply.getType() == ProfileApply.TYPE_SIGNATURE ? "个签" : "昵称";
         UpdateWrapper<ProfileApply> cas = new UpdateWrapper<>();
-        cas.eq("id", applyId).eq("status", ProfileApply.STATUS_PENDING)
-                .set("status", pass ? ProfileApply.STATUS_APPROVED : ProfileApply.STATUS_REJECTED)
+        cas.eq("id", applyId).eq("status", ApplyStatus.PENDING)
+                .set("status", pass ? ApplyStatus.APPROVED : ApplyStatus.REJECTED)
                 .set("review_user", reviewerId)
                 .set("review_time", LocalDateTime.now());
         if (!pass) {

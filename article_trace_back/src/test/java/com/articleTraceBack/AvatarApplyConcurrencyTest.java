@@ -30,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /**
  * 头像审核的并发验证。
@@ -127,7 +128,7 @@ public class AvatarApplyConcurrencyTest {
         assertEquals(1, successCount.get(), "并发提交应恰好只有一个成功");
 
         QueryWrapper<AvatarApply> aw = new QueryWrapper<>();
-        aw.eq("user_id", testUserId).eq("status", AvatarApply.STATUS_PENDING);
+        aw.eq("user_id", testUserId).eq("status", ApplyStatus.PENDING);
         assertEquals(1L, applyMapper.selectCount(aw).longValue(), "并发提交后应只有一条待审记录");
     }
 
@@ -168,13 +169,13 @@ public class AvatarApplyConcurrencyTest {
         assertEquals(1, successCount.get(), "并发审批应恰好只有一个请求成功");
 
         AvatarApply after = applyMapper.selectById(applyId);
-        assertTrue(after.getStatus() == AvatarApply.STATUS_APPROVED
-                        || after.getStatus() == AvatarApply.STATUS_REJECTED,
+        assertTrue(after.getStatus() == ApplyStatus.APPROVED
+                        || after.getStatus() == ApplyStatus.REJECTED,
                 "最终状态应是通过或拒绝其中之一，实际=" + after.getStatus());
 
         // 关键：user_pic 必须与最终状态一致——失败的那次不能偷偷把头像换掉
         String finalPic = userMapper.selectById(testUserId).getUserPic();
-        if (after.getStatus() == AvatarApply.STATUS_APPROVED) {
+        if (after.getStatus() == ApplyStatus.APPROVED) {
             assertEquals(mine.getPendingPic(), finalPic, "通过时头像应为待审对象");
         } else {
             assertNotEquals(mine.getPendingPic(), finalPic, "拒绝时头像不应变成待审对象");

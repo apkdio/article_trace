@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.articleTraceBack.constant.ArticleState;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /**
  * 举报链路：提交 → 站长处置 → 双方收到通知。
@@ -146,7 +147,7 @@ public class ReportServiceTest {
         Report saved = reportMapper.selectOne(rw);
         assertNotNull(saved, "举报应落库");
         assertEquals(articleId, saved.getTargetId());
-        assertEquals(Report.STATUS_PENDING, saved.getStatus());
+        assertEquals(ApplyStatus.PENDING, saved.getStatus());
         assertNotNull(saved.getCreateTime());
 
         // 提交后站长收到待审通知，且独立归入 report 类型（前端可按类型筛）
@@ -173,7 +174,7 @@ public class ReportServiceTest {
                 "超长理由应被拒");
 
         // 列表带上举报人信息与对象摘要，站长不开新页也能认出报的是哪一条
-        PageBean<Report> page = reportService.list(Report.STATUS_PENDING, 1, 10);
+        PageBean<Report> page = reportService.list(ApplyStatus.PENDING, 1, 10);
         Report listed = page.getItems().stream()
                 .filter(item -> reporterId.equals(item.getReporterId()))
                 .findFirst().orElse(null);
@@ -186,7 +187,7 @@ public class ReportServiceTest {
         // 驳回举报：状态置为已驳回，举报人收到「未成立」，被举报人不受打扰
         assertTrue(reportService.handle(saved.getId(), false, 1));
         Report rejected = reportMapper.selectById(saved.getId());
-        assertEquals(Report.STATUS_REJECTED, rejected.getStatus());
+        assertEquals(ApplyStatus.REJECTED, rejected.getStatus());
         assertNotNull(rejected.getHandleTime());
         assertNotNull(rejected.getHandleUser());
         assertTrue(titleCount(reporterId, "举报未成立") >= 1, "驳回后举报人应收到通知");
@@ -207,7 +208,7 @@ public class ReportServiceTest {
         assertNotNull(saved);
 
         // 评论没有独立页面：列表要带上它所属的文章 id，站长才能跳过去或走原有的删评论接口
-        PageBean<Report> page = reportService.list(Report.STATUS_PENDING, 1, 10);
+        PageBean<Report> page = reportService.list(ApplyStatus.PENDING, 1, 10);
         Report listed = page.getItems().stream()
                 .filter(item -> reporterId.equals(item.getReporterId()))
                 .findFirst().orElse(null);
@@ -218,7 +219,7 @@ public class ReportServiceTest {
         assertTrue(reportService.handle(saved.getId(), true, 1));
 
         Report handled = reportMapper.selectById(saved.getId());
-        assertEquals(Report.STATUS_HANDLED, handled.getStatus());
+        assertEquals(ApplyStatus.HANDLED, handled.getStatus());
         assertTrue(titleCount(reporterId, "举报已处理") >= 1, "处置后举报人应收到通知");
         assertTrue(titleCount(authorId, "你的内容被处理") >= 1, "处置后被举报人应收到通知");
 

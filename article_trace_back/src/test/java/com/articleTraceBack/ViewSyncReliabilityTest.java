@@ -28,6 +28,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import com.articleTraceBack.constant.ArticleState;
+import com.articleTraceBack.constant.RedisKeys;
 
 /**
  * Redis 浏览量增量同步的可靠性。
@@ -61,7 +62,7 @@ public class ViewSyncReliabilityTest {
     @Autowired
     private TestFixtures fixtures;
 
-    @Value("${spring.data.redis.viewKey}")
+    @Value("${spring.data.redis.viewKey:" + RedisKeys.VIEW_KEY_DEFAULT + "}")
     private String viewKey;
 
     /** 被测任务：用 mock mapper 以便断言"提交了哪些增量"并模拟写库失败 */

@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /**
  * 作者申请审批的并发验证。
@@ -125,8 +126,8 @@ public class AuthorApplyConcurrencyTest {
 
         // 状态只被写入一次，且是二者之一
         AuthorApply after = applyMapper.selectById(applyId);
-        assertTrue(after.getStatus() == AuthorApply.STATUS_APPROVED
-                        || after.getStatus() == AuthorApply.STATUS_REJECTED,
+        assertTrue(after.getStatus() == ApplyStatus.APPROVED
+                        || after.getStatus() == ApplyStatus.REJECTED,
                 "最终状态应是通过或拒绝其中之一，实际=" + after.getStatus());
 
         // 关键：申请人只收到一条结果通知，而不是两条互相矛盾的
@@ -168,7 +169,7 @@ public class AuthorApplyConcurrencyTest {
         assertEquals(1, successCount.get(), "并发提交应恰好只有一个成功");
 
         QueryWrapper<AuthorApply> aw = new QueryWrapper<>();
-        aw.eq("user_id", testUserId).eq("status", AuthorApply.STATUS_PENDING);
+        aw.eq("user_id", testUserId).eq("status", ApplyStatus.PENDING);
         assertEquals(1L, applyMapper.selectCount(aw).longValue(), "并发提交后应只有一条待审记录");
     }
 }

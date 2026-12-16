@@ -44,7 +44,6 @@ spring:
         cluster:
           refresh:
             adaptive: false
-      viewKey: "article:view"
       password: ${REDIS_PASSWORD} # redis密码，无则删除该行
   mail:
     host: ${MAIL_HOST:smtp.qq.com}    # SMTP 服务器
@@ -126,8 +125,6 @@ rpc:
       cron: "0 */5 * * * ?"                  # 增量同步：每 5 分钟检查一次
       fullSyncCron: "0 0 1 * * ?"            # 全量对账：每天凌晨 1 点
       batchSize: ${AGENT_SYNC_BATCH_SIZE:100}   # 每批最多推送的文章数（慢设备上建议 10~20）
-      ingestKey: "agent:ingest:pending"      # 待入库/更新文章 id 集合
-      deleteKey: "agent:delete:pending"      # 待删除文章 id 集合
 sensitive_word:
   # res/ 是模板基线（部署初始值）；运行期以部署现场那份为准，可直接改、30 分钟热更新
   filePath: ./res/sensitive_words.txt

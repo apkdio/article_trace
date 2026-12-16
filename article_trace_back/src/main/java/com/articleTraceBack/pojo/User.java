@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import com.articleTraceBack.constant.ContentLimits;
 
 @Data
 @TableName("user")
@@ -20,18 +21,22 @@ public class User {
     private Integer id; // 用户ID
 
     @NotEmpty(groups = {login.class,update.class})
-    @Pattern(regexp = "^\\S{1,15}$", message = "为1-15个非空白字符！")
+    @Pattern(regexp = "^\\S{1," + ContentLimits.USERNAME_MAX + "}$",
+            message = "为1-" + ContentLimits.USERNAME_MAX + "个非空白字符！")
     private String username; // 用户名（登录名，唯一）
 
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     // 仅在Java 对象 -> Json 返回前端时不写入 反过来写入该字段
-    @Pattern(regexp = "^\\S{1,72}$", message = "为1-72个非空白字符！")
+    @Pattern(regexp = "^\\S{1," + ContentLimits.PASSWORD_MAX + "}$",
+            message = "为1-" + ContentLimits.PASSWORD_MAX + "个非空白字符！")
     @NotEmpty(groups = login.class)
     private String password; // 用户密码
 
     // 仅在「修改资料」时必填：注册时后端会自动生成默认昵称
     @NotEmpty(groups = update.class)
-    @Size(min = 2, max = 20, message = "昵称长度需为 2-20 个字符！", groups = update.class)
+    @Size(min = ContentLimits.NICKNAME_MIN, max = ContentLimits.NICKNAME_MAX,
+            message = "昵称长度需为 " + ContentLimits.NICKNAME_MIN + "-"
+                    + ContentLimits.NICKNAME_MAX + " 个字符！", groups = update.class)
     @Pattern(regexp = "^\\S(.*\\S)?$", message = "昵称首尾不能是空格！", groups = update.class)
     private String nickname; // 昵称（允许重复）
 

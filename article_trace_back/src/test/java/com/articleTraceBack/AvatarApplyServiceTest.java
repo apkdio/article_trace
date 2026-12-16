@@ -35,6 +35,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /**
  * 头像上传审核的核心链路。
@@ -121,7 +122,7 @@ public class AvatarApplyServiceTest {
         avatarApplyService.submit(testUserId, png());
         AvatarApply mine = avatarApplyService.findMine(testUserId);
         assertNotNull(mine, "应能查到我提交的记录");
-        assertEquals(AvatarApply.STATUS_PENDING, mine.getStatus());
+        assertEquals(ApplyStatus.PENDING, mine.getStatus());
         assertNotNull(mine.getPendingPic());
         verify(rustFsUtil).upload(any(), eq("avatar"), eq(mine.getPendingPic()));
 
@@ -144,7 +145,7 @@ public class AvatarApplyServiceTest {
         // 通过：先把待审对象搬到 pic 桶，再换 user_pic，最后清理旧头像与 avatar 桶那份
         avatarApplyService.review(mine.getId(), true, null, testUserId);
         AvatarApply after = applyMapper.selectById(mine.getId());
-        assertEquals(AvatarApply.STATUS_APPROVED, after.getStatus());
+        assertEquals(ApplyStatus.APPROVED, after.getStatus());
         assertNotNull(after.getReviewTime());
         verify(rustFsUtil).copyTo(mine.getPendingPic(), "avatar", "image");
         assertEquals(mine.getPendingPic(), userMapper.selectById(testUserId).getUserPic(),
@@ -175,7 +176,7 @@ public class AvatarApplyServiceTest {
                 "转正失败时审批应失败");
 
         AvatarApply after = applyMapper.selectById(mine.getId());
-        assertEquals(AvatarApply.STATUS_PENDING, after.getStatus(), "转正失败应退回待审，便于站长重试");
+        assertEquals(ApplyStatus.PENDING, after.getStatus(), "转正失败应退回待审，便于站长重试");
         assertNull(after.getReviewTime(), "回退后不应留下审核时间");
         assertEquals(OLD_PIC, userMapper.selectById(testUserId).getUserPic(),
                 "转正失败时 user_pic 不应改变");
@@ -197,7 +198,7 @@ public class AvatarApplyServiceTest {
         avatarApplyService.review(mine.getId(), false, "图片不清晰", testUserId);
 
         AvatarApply after = applyMapper.selectById(mine.getId());
-        assertEquals(AvatarApply.STATUS_REJECTED, after.getStatus());
+        assertEquals(ApplyStatus.REJECTED, after.getStatus());
         assertEquals("图片不清晰", after.getRejectReason());
 
         // 拒绝不动 user_pic，只丢掉待审对象

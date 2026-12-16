@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import com.articleTraceBack.constant.RedisKeys;
 
 /**
  * 图形验证码实现（easy-captcha + Redis）。
@@ -23,10 +24,8 @@ public class CaptchaServiceImpl implements CaptchaService {
 
     /** 有效期（秒） */
     private static final long TTL_SECONDS = 120;
-    private static final String KEY_PREFIX = "captcha:";
     /** 同一客户端每分钟最多拉取的图形验证码数量 */
     private static final long RATE_LIMIT_PER_MINUTE = 30;
-    private static final String KEY_RATE = "captcha:rate:%s";
     private static final int WIDTH = 130;
     private static final int HEIGHT = 44;
     private static final int LENGTH = 4;
@@ -55,7 +54,7 @@ public class CaptchaServiceImpl implements CaptchaService {
         String captchaId = UUID.randomUUID().toString().replace("-", "");
 
         stringRedisTemplate.opsForValue()
-                .set(KEY_PREFIX + captchaId, code, TTL_SECONDS, TimeUnit.SECONDS);
+                .set(RedisKeys.captchaKey(captchaId), code, TTL_SECONDS, TimeUnit.SECONDS);
 
         Map<String, String> result = new HashMap<>();
         result.put("captchaId", captchaId);
@@ -70,7 +69,7 @@ public class CaptchaServiceImpl implements CaptchaService {
             return true;
         }
         try {
-            String key = String.format(KEY_RATE, clientKey);
+            String key = RedisKeys.captchaRateKey(clientKey);
             Long count = stringRedisTemplate.execute(RATE_SCRIPT, List.of(key), "60");
             if (count == null) {
                 return true;
@@ -88,7 +87,7 @@ public class CaptchaServiceImpl implements CaptchaService {
             return false;
         }
         try {
-            String key = KEY_PREFIX + captchaId;
+            String key = RedisKeys.captchaKey(captchaId);
             // 无论对错都失效：原子地取出并删除，避免同一张图被并发复用绕过防刷
             String saved = stringRedisTemplate.opsForValue().getAndDelete(key);
             return saved != null && saved.equalsIgnoreCase(code.trim());

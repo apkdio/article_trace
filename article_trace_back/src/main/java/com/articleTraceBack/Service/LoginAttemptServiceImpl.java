@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import com.articleTraceBack.constant.RedisKeys;
 
 /**
  * 登录失败计数实现（Redis）：{@code login:fail:<键>} 记次数、{@code login:block:<键>} 为黑名单标记；
@@ -17,8 +18,6 @@ import java.util.concurrent.TimeUnit;
 @Service
 public class LoginAttemptServiceImpl implements LoginAttemptService {
 
-    private static final String KEY_FAIL = "login:fail:%s";
-    private static final String KEY_BLOCK = "login:block:%s";
     /** 账号维度键前缀 */
     private static final String ACCOUNT_PREFIX = "u:";
 
@@ -134,10 +133,10 @@ public class LoginAttemptServiceImpl implements LoginAttemptService {
     }
 
     private String failKey(String key) {
-        return String.format(KEY_FAIL, key);
+        return RedisKeys.loginFailKey(key);
     }
 
     private String blockKey(String key) {
-        return String.format(KEY_BLOCK, key);
+        return RedisKeys.loginBlockKey(key);
     }
 }

@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /**
  * 作者审批的事务性（bugs_report P1-5）：提权失败时，CAS 置 approved 必须一起回滚，
@@ -50,7 +51,7 @@ public class AuthorApplyApprovalTxTest {
         AuthorApply apply = new AuthorApply();
         apply.setUserId(userId);
         apply.setReason("事务测试");
-        apply.setStatus(AuthorApply.STATUS_PENDING);
+        apply.setStatus(ApplyStatus.PENDING);
         apply.setCreateTime(LocalDateTime.now());
         applyMapper.insert(apply);
         return apply.getId();
@@ -70,7 +71,7 @@ public class AuthorApplyApprovalTxTest {
                 "提权失败时审批应失败并回滚");
 
         AuthorApply after = applyMapper.selectById(applyId);
-        assertEquals(AuthorApply.STATUS_PENDING, after.getStatus(),
+        assertEquals(ApplyStatus.PENDING, after.getStatus(),
                 "提权失败必须整体回滚到待审，审批可重试");
         assertEquals(2, userMapper.selectById(userId).getType(), "用户不得被提权");
 
@@ -84,7 +85,7 @@ public class AuthorApplyApprovalTxTest {
         int applyId = pendingApply(userId);
         // 先把记录置为已处理（模拟另一个站长先审完）
         applyMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<AuthorApply>()
-                .eq("id", applyId).set("status", AuthorApply.STATUS_APPROVED));
+                .eq("id", applyId).set("status", ApplyStatus.APPROVED));
 
         org.mockito.BDDMockito.given(userService.findUserById(userId)).willReturn(reader);
 

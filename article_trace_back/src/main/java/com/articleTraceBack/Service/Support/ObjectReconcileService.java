@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /**
  * RustFS 对象对账：MySQL 出白名单，桶里列对象，删没人引用且足够旧的孤儿。
@@ -109,7 +110,7 @@ public class ObjectReconcileService {
             addImage(whitelist.get("image"), comment.getUserPic());
         }
         for (AvatarApply apply : avatarApplyMapper.selectList(new QueryWrapper<AvatarApply>()
-                .select("pending_pic").eq("status", AvatarApply.STATUS_PENDING))) {
+                .select("pending_pic").eq("status", ApplyStatus.PENDING))) {
             addImage(whitelist.get("avatar"), apply.getPendingPic());
         }
         return whitelist;

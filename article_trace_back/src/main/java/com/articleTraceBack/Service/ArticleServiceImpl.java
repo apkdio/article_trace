@@ -50,6 +50,7 @@ import java.util.*;
 import java.util.concurrent.TimeUnit;
 import com.articleTraceBack.constant.ArticleState;
 import com.articleTraceBack.constant.ReasonLimits;
+import com.articleTraceBack.constant.ContentLimits;
 
 @Slf4j
 @Service
@@ -78,7 +79,6 @@ public class ArticleServiceImpl implements ArticleService {
     /** 公开列表的检索模式：混合召回 / 标题匹配 */
     private static final String MODE_HYBRID = "hybrid";
     private static final String MODE_TITLE = "title";
-    private static final int MAX_SEARCH_KEYWORD_LENGTH = 50;
 
 
     public ArticleServiceImpl(ArticleMapper articleMapper, ArticleInteractionMapper interactionMapper,
@@ -630,7 +630,7 @@ public class ArticleServiceImpl implements ArticleService {
             return "";
         }
         String q = keyword.trim().replaceAll("\\s+", " ");
-        return q.length() > MAX_SEARCH_KEYWORD_LENGTH ? q.substring(0, MAX_SEARCH_KEYWORD_LENGTH) : q;
+        return q.length() > ContentLimits.SEARCH_KEYWORD_MAX ? q.substring(0, ContentLimits.SEARCH_KEYWORD_MAX) : q;
     }
 
     /** 站长后台：全站文章分页（联查分类与作者） */

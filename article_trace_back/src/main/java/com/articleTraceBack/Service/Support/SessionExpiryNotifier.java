@@ -21,8 +21,6 @@ public class SessionExpiryNotifier {
 
     private static final long ONE_HOUR = 3600;
     private static final long SIX_HOURS = 6 * ONE_HOUR;
-    /** 去重标记：同一 token 同一档位只发一次；TTL 跟随会话剩余时长 */
-    private static final String MARK_KEY = "login:expire-notice:%s:%s";
 
     private final StringRedisTemplate redis;
     private final NotificationService notificationService;
@@ -74,7 +72,7 @@ public class SessionExpiryNotifier {
 
     private boolean markOnce(String tokenHash, String bucket, long ttlSeconds) {
         Boolean first = redis.opsForValue().setIfAbsent(
-                String.format(MARK_KEY, bucket, tokenHash), "1", ttlSeconds, TimeUnit.SECONDS);
+                RedisKeys.sessionExpireNoticeKey(bucket, tokenHash), "1", ttlSeconds, TimeUnit.SECONDS);
         return Boolean.TRUE.equals(first);
     }
 

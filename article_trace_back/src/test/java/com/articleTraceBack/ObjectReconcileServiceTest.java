@@ -30,6 +30,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import com.articleTraceBack.constant.ArticleState;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /**
  * 对账服务的判定与安全阀：白名单命中不删、太新的不删、形态不明的只报告；
@@ -99,7 +100,7 @@ public class ObjectReconcileServiceTest {
         AvatarApply apply = new AvatarApply();
         apply.setUserId(applicant);
         apply.setPendingPic(pendingKey);
-        apply.setStatus(AvatarApply.STATUS_PENDING);
+        apply.setStatus(ApplyStatus.PENDING);
         apply.setCreateTime(LocalDateTime.now());
         avatarApplyMapper.insert(apply);
     }

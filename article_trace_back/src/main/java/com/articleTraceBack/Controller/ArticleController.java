@@ -35,6 +35,7 @@ import java.util.Objects;
 import com.articleTraceBack.annotation.AllowAnonymous;
 import com.articleTraceBack.annotation.RequireRole;
 import com.articleTraceBack.constant.ArticleState;
+import com.articleTraceBack.constant.ContentLimits;
 
 @RestController
 @RequestMapping("/article")
@@ -201,12 +202,10 @@ public class ArticleController {
     }
 
     /** 封面上限：multipart 的 max-file-size 要装得下正文 JSON（5MB 图片），封面改在应用层单独限 3MB */
-    private static final long MAX_COVER_SIZE = 3L * 1024 * 1024;
-    private static final String MAX_COVER_SIZE_TEXT = (MAX_COVER_SIZE / 1024 / 1024) + "MB";
-
     private void ensureCoverSize(MultipartFile cover) {
-        if (cover != null && cover.getSize() > MAX_COVER_SIZE) {
-            throw new BusinessException("cover", "封面图片不能超过 " + MAX_COVER_SIZE_TEXT + "！");
+        if (cover != null && cover.getSize() > ContentLimits.COVER_MAX_BYTES) {
+            throw new BusinessException("cover",
+                    "封面图片不能超过 " + (ContentLimits.COVER_MAX_BYTES / 1024 / 1024) + "MB！");
         }
     }
 
@@ -292,8 +291,8 @@ public class ArticleController {
         if (ids == null || ids.isEmpty()) {
             return Result.success(List.of());
         }
-        if (ids.size() > 50) {
-            throw new BusinessException("error", "一次最多查询 50 篇文章的版本！");
+        if (ids.size() > ContentLimits.VERSION_BATCH_MAX) {
+            throw new BusinessException("error", "一次最多查询 " + ContentLimits.VERSION_BATCH_MAX + " 篇文章的版本！");
         }
         return Result.success(articleService.findArticleMetasByIds(ids).stream()
                 .map(this::versionOf).toList());
@@ -515,7 +514,7 @@ public class ArticleController {
         if (!matches.isEmpty()) {
             throw new BusinessException("评论内容含有敏感词！");
         }
-        if (comment.getContent().length() > 200) {
+        if (comment.getContent().length() > ContentLimits.COMMENT_MAX) {
             throw new BusinessException("评论内容过长！");
         }
         if (!Objects.equals(comment.getUserId(), id)) {

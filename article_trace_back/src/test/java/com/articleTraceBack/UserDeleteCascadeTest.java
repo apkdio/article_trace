@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /**
  * 注销用户时，其作者申请应被一并清理（否则会留下没有对应用户的悬挂记录）。
@@ -54,7 +55,7 @@ public class UserDeleteCascadeTest {
         Integer userId = user.getId();
 
         // 造两条申请（一条待审、一条已拒绝）
-        for (int status : new int[]{AuthorApply.STATUS_PENDING, AuthorApply.STATUS_REJECTED}) {
+        for (int status : new int[]{ApplyStatus.PENDING, ApplyStatus.REJECTED}) {
             AuthorApply apply = new AuthorApply();
             apply.setUserId(userId);
             apply.setReason("注销级联测试");

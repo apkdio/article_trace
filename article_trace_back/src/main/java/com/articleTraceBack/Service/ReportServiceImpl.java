@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import com.articleTraceBack.constant.ReasonLimits;
 import com.articleTraceBack.constant.NotifyScene;
+import com.articleTraceBack.constant.ApplyStatus;
 
 /** 举报实现：处置走乐观 CAS（影响行数不为 1 视为已被处理，不再发通知）；本类不碰被举报内容。 */
 @Slf4j
@@ -72,7 +73,7 @@ public class ReportServiceImpl implements ReportService {
         report.setTargetType(targetType);
         report.setTargetId(targetId);
         report.setReason(reason);
-        report.setStatus(Report.STATUS_PENDING);
+        report.setStatus(ApplyStatus.PENDING);
         report.setCreateTime(LocalDateTime.now());
         try {
             if (reportMapper.insert(report) != 1) {
@@ -104,7 +105,7 @@ public class ReportServiceImpl implements ReportService {
 
     @Override
     public int pendingCount() {
-        return reportMapper.countByStatus(Report.STATUS_PENDING);
+        return reportMapper.countByStatus(ApplyStatus.PENDING);
     }
 
     @Override
@@ -118,8 +119,8 @@ public class ReportServiceImpl implements ReportService {
         // 条件更新：只有仍是「待处理」才改得动。并发下（两个站长同时点）只有一个请求影响行数为 1。
         UpdateWrapper<Report> wrapper = new UpdateWrapper<>();
         wrapper.eq("id", reportId)
-                .eq("status", Report.STATUS_PENDING)
-                .set("status", handled ? Report.STATUS_HANDLED : Report.STATUS_REJECTED)
+                .eq("status", ApplyStatus.PENDING)
+                .set("status", handled ? ApplyStatus.HANDLED : ApplyStatus.REJECTED)
                 .set("handle_user", handlerId)
                 .set("handle_time", LocalDateTime.now());
         if (reportMapper.update(null, wrapper) != 1) {

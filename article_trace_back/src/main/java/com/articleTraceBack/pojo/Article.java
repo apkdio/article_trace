@@ -13,6 +13,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import com.articleTraceBack.constant.ContentLimits;
 
 @Data
 public class Article {
@@ -20,7 +21,7 @@ public class Article {
     private Integer id;//主键ID
 
     @NotBlank(message = "标题不能为空！")
-    @Size(max = 30, message = "标题长度不能超过 30 个字符！")
+    @Size(max = ContentLimits.TITLE_MAX, message = "标题长度不能超过 " + ContentLimits.TITLE_MAX + " 个字符！")
     @Pattern(regexp = "^\\S(.*\\S)?$", message = "标题首尾不能是空格！")
     private String title;//文章标题
 

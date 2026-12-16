@@ -13,8 +13,8 @@
 spring:
   servlet:
     multipart:
-      max-file-size: 2MB
-      max-request-size: 2MB
+      max-file-size: 8MB
+      max-request-size: 10MB
   data:
     redis:
       database: 14          # token / 验证码 / 限流计数（主配置用 0，测试用 14 隔离）
@@ -29,7 +29,6 @@ spring:
         cluster:
           refresh:
             adaptive: false
-      viewKey: "article:view"
       # 默认是占位符：clone 后没配环境变量就连不上库，避免误连开发库/开发 Redis。
       # 本地跑测试前先传真实口令：$env:REDIS_PASSWORD=<本地 Redis 口令>
       password: ${REDIS_PASSWORD:test-only-redis-pw}
@@ -145,5 +144,3 @@ rpc:
       cron: "0 */5 * * * ?"
       fullSyncCron: "0 0 1 * * ?"
       batchSize: 100
-      ingestKey: "agent:ingest:pending"
-      deleteKey: "agent:delete:pending"

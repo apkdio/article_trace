@@ -17,13 +17,6 @@ import java.time.LocalDateTime;
 @TableName("report")
 public class Report {
 
-    /** 待处理 */
-    public static final int STATUS_PENDING = 0;
-    /** 已处置（认定违规） */
-    public static final int STATUS_HANDLED = 1;
-    /** 已驳回举报（未认定违规） */
-    public static final int STATUS_REJECTED = 2;
-
     /** 举报对象：文章 */
     public static final String TARGET_ARTICLE = "article";
     /** 举报对象：评论 */
