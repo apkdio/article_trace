@@ -95,11 +95,14 @@ article_trace_back/
     │   │   ├── AvatarApply.java             #   头像审核记录
     │   │   ├── Report.java                  #   举报记录
     │   │   └── RegisterUserPojo.java / ForgetPassPojo.java / UpdatePassPojo.java
+    │   ├── annotation/                      # 接口权限注解（方法级）
+    │   │   ├── AllowAnonymous.java          #   公开接口（可匿名；有效令牌仍还原身份）
+    │   │   └── RequireRole.java             #   登录且角色在允许列表内
     │   ├── Utils/                           # 工具类
     │   │   ├── AhoCorasickUtil.java         #   Aho-Corasick 敏感词匹配
     │   │   ├── BcryptUtils.java             #   BCrypt 密码加密
     │   │   ├── JwtUtil.java                 #   JWT 生成与解析
-    │   │   ├── TokenCheck.java              #   登录拦截器（鉴权 + 权限分级）
+    │   │   ├── TokenCheck.java              #   登录拦截器（三层认证 + 注解权限判定）
     │   │   ├── ThreadLocalUtil.java         #   ThreadLocal 上下文传递
     │   │   ├── RichTextCleaner.java         #   富文本清洗（jsoup）
     │   │   ├── TextExtractor.java           #   纯文本提取/摘要（剔除公式段）
@@ -144,18 +147,22 @@ article_trace_back/
 **流程**：登录成功 → 后端签发 JWT、→ 存入 Redis → 以 **HttpOnly Cookie**（`article_trace_token`）下发。后续请求由浏览器自动携带该 Cookie，`TokenCheck` 拦截器从 Cookie 读取并校验。
 - **JWT 有效期**：勾选「记住我」为 72 小时（`longTime`），否则 24 小时（`shortTime`）。
 - **Cookie 安全开关**：`JWT.cookieSecure`（容器侧由 `JWT_COOKIE_SECURE` 透传）。
-- **双重校验**：拦截器解析 JWT 后，再与 Redis 中存储的 Token 比对，实现单点登录；令牌通过后还会按登录名回库轻量核对 `id` 与 `type`（只取这两列），对不上（删号 / 直接改过角色）按会话过期 401，不把 JWT 里的旧身份写进 ThreadLocal；`/reader/**` 公开接口上身份对不上只按匿名处理，不拦阅读。
+- **三层校验**：每个请求 `TokenCheck` 都先尝试认证——解析 JWT → 与 Redis 中存储的 Token 比对（单点登录）→ 按登录名回库轻量核对 `id` 与 `type`（只取这两列，对不上说明删号 / 直接改过角色）；全部通过才把身份写进 `ThreadLocalUtil`。公开接口上令牌失效只按匿名处理，不拦阅读，也不会把旧身份当有效身份。
 - **会话键**：`login:token:<用户名>`（`constant/RedisKeys.loginToken`），删除该键即把用户踢下线；2026-12 之前存的是裸用户名，升级后旧会话全部失效、需要重新登录一次。
-- **校验失败分三种**：无令牌 / 解析失败 → `NotLoggedInException`（401 + `expired:false`）；JWT 到期，或 Redis 里的令牌被清掉/顶掉 → `SessionExpiredException`（401 + `expired:true`）；身份有效但角色不允许 → `ForbiddenException`（403）。前端只对 401 清会话登出，403 只提示。
-- **ThreadLocal**：校验通过后，用户信息写入 `ThreadLocalUtil`，业务层无侵入读取；请求结束在 `afterCompletion` 中清理。
-- **权限分级**（`spring.tokenCheck.notAllowUrl`）：
+- **校验失败分三种**：无令牌 / 解析失败 → `NotLoggedInException`（401 + `expired:false`）；JWT 到期，或 Redis 里的令牌被清掉/顶掉、库身份核对不一致 → `SessionExpiredException`（401 + `expired:true`）；身份有效但角色不允许 → `ForbiddenException`（403）。前端只对 401 清会话登出，403 只提示。
+- **ThreadLocal**：认证通过后用户信息写入 `ThreadLocalUtil`，业务层无侵入读取；请求结束在 `afterCompletion` 中清理。
+- **接口权限（方法注解）**：`TokenCheck` 只负责认证，不再按 URL 前缀配规则（`spring.tokenCheck` 配置段已删除，`WebConfig` 只排除 `/error`）；权限声明写在 Controller 方法上：
 
-| 角色         | 禁止访问            |
-| ---------- | --------------- |
-| 作者（writer） | 账号管理、文章审核、删除他人等 |
-| 读者（reader） | 分类管理、文章管理全部接口   |
+| 声明 | 含义 |
+| --- | --- |
+| 无注解（默认） | 需要登录，不限角色 |
+| `@AllowAnonymous` | 公开接口，可匿名访问；带有效 Cookie 仍会还原身份（详情页 `liked/favorited`） |
+| `@RequireRole({...})` | 需要登录且角色在允许列表内（`CurrentUser.ROLE_MASTER/AUTHOR/READER`），不符返回 403 |
 
-拦截器对 `/reader/**` 默认放行（浏览文章无需登录）；评论、点赞、收藏、我的收藏等动作是否要求登录由对应 Controller 用 `CurrentUser.require()` 判定，取不到登录身份直接 401。
+  - 站长专属（`@RequireRole(CurrentUser.ROLE_MASTER)`）：账号管理 / 改角色 / 删号、`/article/count` 与审核接口（`/article/manageArticles`、`/assess`、`/versions`、`/review-lock/**`）、`/applyAuthor|avatar|profile|report/manage/**`、`/review/summary`；Controller 内仍保留 `CurrentUser.requireMaster()` 兜底。
+  - 作者 + 站长（`@RequireRole({ROLE_MASTER, ROLE_AUTHOR})`）：文章写作 / 管理 / 历史接口与分类管理；具体某篇文章是否本人的判断仍在 Controller / Service 内。
+  - 公开（`@AllowAnonymous`）：登录 / 注册 / 验证码 / 忘记密码、公开文章阅读与评论列表、作者 / 站长信息、`/site/features`、`/agent/health`。
+  - 其余登录动作（点赞 / 收藏 / 评论 / 我的收藏 / 站内信 / 申请 / 举报 / 问答会话等）无需注解，默认要求登录。
 
 ### 2. 用户模块（UserController / UserServiceImpl）
 
@@ -582,8 +589,8 @@ notification:
 
 - **写直接落 MySQL**：方法并在 `ArticleServiceImpl`（不另开服务，复用文章常量与关键词归一化）里，先校验文章存在且 `state = 1`（未发布与不存在同一句「文章不存在！」，不泄露未发布内容）再 `insert`；重复操作撞唯一索引 `DuplicateKeyException` 视为幂等成功；取消按 `(user_id, article_id)` 幂等删。
 - **计数实时 `COUNT`**：不引 Redis 缓冲（需要精确读回「我点过没有」且允许取消，量级也远小于浏览量）；详情接口把 `likeCount / favoriteCount / liked / favorited` 填进 `Article` 的瞬态字段，未登录固定 `false`。
-- **我的收藏**：`GET /user/favorites`（挂在用户域，所有角色共用，走 `TokenCheck` 的严格登录分支）；`ArticleInteractionMapper.findMyFavorites / countMyFavorites` 联表 `article / user / category`，只返回 `a.state = 1` 且按收藏时间倒序；`search / searchType` 口径同公开列表（0 标题 / 1 作者，空串不过滤）；`total` 与列表同条件。
-- **鉴权**：`/user/favorites` 在 `/user/**` 下由 `TokenCheck` 做完整登录校验（JWT + Redis + 库身份）；`/reader/**` 一律匿名放行，点赞 / 收藏由 Controller 用 `CurrentUser.require()` 要求登录，未登录直接 401。
+- **我的收藏**：`GET /user/favorites`（挂在用户域，所有角色共用，默认需要登录）；`ArticleInteractionMapper.findMyFavorites / countMyFavorites` 联表 `article / user / category`，只返回 `a.state = 1` 且按收藏时间倒序；`search / searchType` 口径同公开列表（0 标题 / 1 作者，空串不过滤）；`total` 与列表同条件。
+- **鉴权**：`/user/favorites` 与点赞 / 收藏 / 评论等写接口默认需要登录，由 `TokenCheck` 做完整三层校验（JWT + Redis + 库身份），未登录或会话失效直接 401；公开阅读接口标 `@AllowAnonymous`。
 - 一致性取舍（为什么不照搬浏览量的 Redis 缓冲、下架收藏如何展示等）见本机 `docs/reader-interaction-plan.md`（临时开发文档，不入库）。
 
 ## 数据库设计
@@ -838,9 +845,8 @@ notification:
 ### 作者申请 `/applyAuthor`
 
 **按使用者分两段路径**：用户侧挂在 `/applyAuthor` 下，站长侧统一走 `/applyAuthor/manage/**`。
-分开的目的是让「站长专属」在 URL 层面就能识别——拦截器可以把 `/applyAuthor/manage`
-加进 `notAllowUrl` 统一挡掉。此前两种接口共用 `/apply/author/*` 前缀，URL 分不出差别，
-只能靠每个方法各自写权限判断，加接口时容易漏。
+分开的目的是让 URL 一眼能看出是站长侧，并在方法上标 `@RequireRole(CurrentUser.ROLE_MASTER)`；
+此前两种接口共用 `/apply/author/*` 前缀，分不出差别，加接口时容易漏权限。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
@@ -851,8 +857,8 @@ notification:
 
 > 审批通过会把申请人提升为作者（type=1）并失效其登录态；提交与结果均通过站内信/邮件通知。
 >
-> `/manage/**` 下的接口同时受两道保护：拦截器的 URL 规则，以及 Controller 内的 `CurrentUser.requireMaster()`。
-> 后者是纵深防御——URL 规则万一没配好，权限判断仍在。
+> `/manage/**` 下的接口同时受两道保护：方法上的 `@RequireRole(CurrentUser.ROLE_MASTER)`，以及 Controller 内的 `CurrentUser.requireMaster()`。
+> 后者是纵深防御——注解万一漏标，默认登录也挡住匿名，角色判断仍在。
 
 ### 头像审核 `/avatar`
 
@@ -869,7 +875,7 @@ notification:
 > `user_pic` 的读取侧（预签名、重置、缩略图补齐）一律按 pic 桶解析，而对象名里没有桶信息——
 > 不搬就会指向一个 pic 桶里不存在的对象，表现为头像裂图。搬不动则把记录退回待审，站长可重试。
 >
-> `/manage/**` 同样受拦截器 URL 规则与 `CurrentUser.requireMaster()` 两道保护。
+> `/manage/**` 同样受 `@RequireRole(CurrentUser.ROLE_MASTER)` 与 `CurrentUser.requireMaster()` 两道保护。
 >
 > 通知场景：提交 → 站长（`avatar-submitted: both`）；通过 → 申请人（`avatar-approved: inbox`，轻量告知不发邮件）；
 > 拒绝 → 申请人（`avatar-rejected: both`，邮件走 `avatar-rejected` 模板把理由送到）。
@@ -878,7 +884,7 @@ notification:
 
 用户对**文章 / 评论 / 用户**三种对象发起举报；`target_type` 与 `target_id` 一起确定唯一对象
 （三张表的 id 各自自增，单看 id 分不清指的是哪张表）。站长侧同样按 `/manage/**` 分段，
-受拦截器 URL 规则与 `CurrentUser.requireMaster()` 两道保护。
+受 `@RequireRole(CurrentUser.ROLE_MASTER)` 与 `CurrentUser.requireMaster()` 两道保护。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
@@ -911,7 +917,7 @@ notification:
 `/avatar/manage/**`、`/applyAuthor/manage/**`、`/report/manage/**`）。各类型的数据模型天然不同，
 不新建统一审核表——前端 `ReviewCenter.vue` 只负责把四个面板收在一处。
 
-> 权限两层：`/review` 在 `spring.tokenCheck.notAllowUrl` 的 writer / reader 两侧都被挡（**四份配置都要同步**），
+> 权限两层：`/review/summary` 标 `@RequireRole(CurrentUser.ROLE_MASTER)`（作者、读者均 403），
 > Controller 里另有 `CurrentUser.requireMaster()` 兜底。
 
 ### 站内通知 `/notification`

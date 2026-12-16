@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
+import com.articleTraceBack.annotation.RequireRole;
 
 /** 作者申请接口（统一前缀 {@code /applyAuthor}）。站长侧统一走 {@code /applyAuthor/manage/**}，便于拦截器按 URL 整体拦截；{@link CurrentUser#requireMaster()} 保留作纵深防御。 */
 @RestController
@@ -53,6 +54,7 @@ public class AuthorApplyController {
     }
 
     /** 申请列表（站长）；status 不传查全部 */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @GetMapping("/manage/list")
     public Result<PageBean<AuthorApply>> list(@RequestParam(required = false) Integer status,
                                               @RequestParam(defaultValue = "1") int pageNum,
@@ -62,6 +64,7 @@ public class AuthorApplyController {
     }
 
     /** 审批（站长）：pass=true 通过并提升为作者，false 拒绝 */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @PatchMapping("/manage/review/{id}")
     public Result<String> review(@PathVariable int id,
                                  @RequestParam boolean pass,

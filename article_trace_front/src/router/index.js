@@ -140,9 +140,8 @@ const DEFAULT_TITLE = '文迹'
 
 /**
  * 路由守卫：只管入口显隐与跳转，不是安全防线——真正的权限判定在后端 TokenCheck
- * （spring.tokenCheck.notAllowUrl，四份配置 + TokenCheckTest 矩阵）。
- * 改 meta.roles 时必须同步那边：少改一边就会出现「页面放行、接口 401」或反向的闪跳。
- * 未标 roles 的路由视为公开（门户 / 登录 / 文章详情 / 出错页）。
+ * （接口默认需要登录，@AllowAnonymous 公开，@RequireRole 限定角色）。
+ * meta.roles 只影响前端入口与跳转，和后端接口权限各自维护；未标 roles 的路由视为公开。
  */
 router.beforeEach(async (to) => {
     if (!to.meta || !to.meta.roles) return true

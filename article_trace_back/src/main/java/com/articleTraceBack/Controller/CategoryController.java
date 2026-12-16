@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import com.articleTraceBack.annotation.RequireRole;
 
 @RestController
 @RequestMapping("/category")
@@ -23,6 +24,7 @@ public class CategoryController {
     }
 
     /** 新增分类（作者，名称唯一） */
+    @RequireRole({CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR})
     @PostMapping("/add")
     public Result<String> addCategory(@RequestBody @Validated Category category) {
         int id = CurrentUser.require().id();
@@ -42,12 +44,14 @@ public class CategoryController {
     }
 
     /** 分类列表 */
+    @RequireRole({CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR})
     @GetMapping()
     public Result<List<Category>> findAllCategory() {
         return Result.success(categoryService.findAllCategory());
     }
 
     /** 更新分类（创建人，或站长） */
+    @RequireRole({CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR})
     @PatchMapping("/update/{id}")
     public Result<String> updateCategory(@RequestBody @Validated Category category,
                                          @PathVariable("id") int id) {
@@ -79,6 +83,7 @@ public class CategoryController {
     }
 
     /** 删除分类（创建人，或站长），关联文章的分类置空 */
+    @RequireRole({CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR})
     @DeleteMapping("/delete/{id}")
     public Result<String> deleteCategory(@PathVariable("id") int id) {
         CurrentUser.Session session = CurrentUser.require();

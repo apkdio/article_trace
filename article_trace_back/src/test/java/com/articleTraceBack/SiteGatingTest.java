@@ -3,6 +3,7 @@ package com.articleTraceBack;
 import com.articleTraceBack.Controller.AuthorApplyController;
 import com.articleTraceBack.Controller.ReaderController;
 import com.articleTraceBack.Controller.UserController;
+import com.articleTraceBack.Utils.ThreadLocalUtil;
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.pojo.Comment;
 import com.articleTraceBack.pojo.RegisterUserPojo;
@@ -51,9 +52,15 @@ public class SiteGatingTest {
 
     @Test
     public void commentIsRejected() {
-        BusinessException ex = assertThrows(BusinessException.class,
-                () -> readerController.addComment(new Comment()), "评论关闭时必须拒");
-        assertTrue(ex.getMessage().contains("暂未开放"), "提示要说明评论已关");
+        // 登录校验现在排在评论开关之前（拦截器默认需要登录），直接调方法要先模拟已登录
+        ThreadLocalUtil.set(new HashMap<>(java.util.Map.of("id", 1, "name", "u", "type", 2)));
+        try {
+            BusinessException ex = assertThrows(BusinessException.class,
+                    () -> readerController.addComment(new Comment()), "评论关闭时必须拒");
+            assertTrue(ex.getMessage().contains("暂未开放"), "提示要说明评论已关");
+        } finally {
+            ThreadLocalUtil.remove();
+        }
     }
 
     @Test

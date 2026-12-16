@@ -118,9 +118,10 @@ article_trace_front/
 
 **路由守卫**：受保护路由带 `meta.roles`（文章/分类 `[0,1]`，账号管理、审核中心、举报处理 `[0]`，读者中心 `[0,1,2]`；**未标注 `roles` 的视为公开**）。`router.beforeEach` 做两件事：未登录 → 跳 `Login?redirect=<原路径>`（登录成功后按 `redirect` 回跳）；角色不符 → 跳出错页。store 用动态 `import` 取，避免 `store → request.js → router` 的加载环。
 
-> ⚠️ **它只管入口显隐与跳转，不是安全防线**——真正的权限判定在后端 `TokenCheck`（`spring.tokenCheck.notAllowUrl`）。
-> 两边是**同一份权限的两面**：改 `meta.roles` 必须同步后端 `notAllowUrl`（四份配置）与 `TokenCheckTest` 矩阵，
-> 否则会出现「页面放行、接口 401」或反向闪跳。本文件守卫的注释与 `TokenCheck.blocked` 的 javadoc 互留了指针。
+> ⚠️ **它只管入口显隐与跳转，不是安全防线**——真正的权限判定在后端 `TokenCheck`：
+> 接口默认需要登录，`@AllowAnonymous` 公开，`@RequireRole(...)` 限定角色。
+> 前端 `meta.roles` 只决定页面入口与跳转，不再和后端 URL 配置共用一份清单；
+> 新增/调整后端接口权限时改 Controller 方法注解，调整页面入口时改 `meta.roles`。
 
 ### 请求封装（utils/request.js）
 

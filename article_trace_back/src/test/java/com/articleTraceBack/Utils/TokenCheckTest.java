@@ -1,280 +1,318 @@
 package com.articleTraceBack.Utils;
 
+import com.articleTraceBack.Controller.ReaderController;
+import com.articleTraceBack.Controller.UserController;
+import com.articleTraceBack.annotation.AllowAnonymous;
+import com.articleTraceBack.annotation.RequireRole;
 import com.articleTraceBack.constant.RedisKeys;
 import com.articleTraceBack.exception.ForbiddenException;
 import com.articleTraceBack.exception.NotLoggedInException;
 import com.articleTraceBack.exception.SessionExpiredException;
 import com.articleTraceBack.mapper.UserMapper;
+import com.articleTraceBack.pojo.Comment;
 import com.articleTraceBack.pojo.User;
 import com.auth0.jwt.exceptions.TokenExpiredException;
 import jakarta.servlet.http.Cookie;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.util.AntPathMatcher;
-import org.yaml.snakeyaml.Yaml;
+import org.springframework.web.method.HandlerMethod;
 
-import java.io.InputStream;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 
 /**
- * 拦截矩阵：规则从测试配置原样加载（与主配置、容器配置同值），URI 取前端 src/api 的真实调用面。
- * 改拦截面要同步三份配置与这里的期望。
+ * 拦截规则：默认需要登录，@AllowAnonymous 公开放行，@RequireRole 校验角色；
+ * 认证按 JWT → Redis 令牌 → 库中身份三层，任一层失效都按会话过期（公开接口降级匿名）。
  */
 class TokenCheckTest {
-    private static String[] writerRules;
-    private static String[] readerRules;
 
-    @BeforeAll
-    @SuppressWarnings("unchecked")
-    static void loadRules() throws Exception {
-        try (InputStream in = TokenCheckTest.class.getResourceAsStream("/application.yml")) {
-            assertNotNull(in, "测试配置 application.yml 必须在 classpath 上");
-            Map<String, Object> root = new Yaml().load(in);
-            Map<String, Object> spring = (Map<String, Object>) root.get("spring");
-            Map<String, Object> notAllow =
-                    (Map<String, Object>) ((Map<String, Object>) spring.get("tokenCheck")).get("notAllowUrl");
-            writerRules = ((String) notAllow.get("writer")).split(",");
-            readerRules = ((String) notAllow.get("reader")).split(",");
+    /** 测试用控制器：只用来提供带注解的方法元数据 */
+    static class DemoController {
+        @AllowAnonymous
+        public void publicEndpoint() {
+        }
+
+        public void loginEndpoint() {
+        }
+
+        @RequireRole(CurrentUser.ROLE_MASTER)
+        public void masterEndpoint() {
+        }
+
+        @RequireRole({CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR})
+        public void authorEndpoint() {
         }
     }
 
-    /** 作者的写作与自助接口，一条都不能被拦 */
-    @Test
-    void writersCanUseAuthorEndpoints() {        for (String uri : new String[]{
-                "/article/list", "/article/add", "/article/update/12", "/article/delete",
-                "/category", "/category/add", "/category/update/3", "/category/delete/3",
-                "/applyAuthor", "/applyAuthor/mine", "/avatar/mine", "/report",
-                "/notification/list", "/notification/unreadCount", "/notification/readAll",
-                "/user/userInfo", "/user/update", "/user/updatePass",
-                "/user/nowLogo", "/user/updateUserLogo", "/user/removeUserLogo"}) {
-            assertFalse(TokenCheck.blocked(uri, 1, writerRules, readerRules), "作者应放行: " + uri);
-        }
+    @AfterEach
+    void clearThreadLocal() {
+        ThreadLocalUtil.remove();
     }
 
-    /** 站长专属接口对作者全关（含各类 manage 子路径与 /review/summary） */
-    @Test
-    void writersAreBlockedFromMasterEndpoints() {
-        for (String uri : new String[]{
-                "/user/accountManage", "/user/articleManage", "/user/delete", "/user/changeType",
-                "/article/assess", "/article/manageArticles", "/article/count",
-                "/applyAuthor/manage/list", "/applyAuthor/manage/pendingCount", "/applyAuthor/manage/review/3",
-                "/avatar/manage/list", "/avatar/manage/pendingCount", "/avatar/manage/review/2",
-                "/profile/manage/list", "/profile/manage/pendingCount", "/profile/manage/review/7",
-                "/report/manage/list", "/report/manage/pendingCount", "/report/manage/handle/9",
-                "/review/summary"}) {
-            assertTrue(TokenCheck.blocked(uri, 1, writerRules, readerRules), "作者应被拦: " + uri);
-        }
-    }
+    // ---------- 默认需要登录 / @AllowAnonymous ----------
 
-    /** 读者被拦的范围 = 作者的拦截面 ∪ 写作接口 */
     @Test
-    void readersAreBlockedFromAuthorAndMasterEndpoints() {
-        for (String uri : new String[]{
-                "/category", "/category/add", "/category/detail/2",
-                "/article/list", "/article/add", "/article/update/12",
-                "/article/delete", "/article/count",
-                "/article/assess", "/article/manageArticles",
-                "/user/accountManage", "/user/delete", "/user/changeType",
-                "/review/summary", "/report/manage/list", "/applyAuthor/manage/list"}) {
-            assertTrue(TokenCheck.blocked(uri, 2, writerRules, readerRules), "读者应被拦: " + uri);
-        }
-    }
-
-    /** 读者的阅读与自助接口不受影响（/reader 只读匿名放行，登录动作走 excludeUrls） */
-    @Test
-    void readersCanUsePublicAndSelfServiceEndpoints() {
-        for (String uri : new String[]{
-                "/reader/getArticles", "/reader/article/3", "/reader/article/hotArticles", "/reader/comments",
-                "/reader/writerInfo", "/reader/masterInfo", "/reader/addComment", "/reader/deleteComment",
-                "/reader/like/3", "/reader/favorite/3", "/user/favorites",
-                "/user/userInfo", "/user/update", "/user/updatePass",
-                "/user/nowLogo", "/user/updateUserLogo", "/user/removeUserLogo",
-                "/applyAuthor", "/applyAuthor/mine", "/avatar/mine", "/report",
-                "/notification/list", "/notification/unreadCount",
-                "/user/captcha", "/user/login", "/user/register"}) {
-            assertFalse(TokenCheck.blocked(uri, 2, writerRules, readerRules), "读者应放行: " + uri);
-        }
-    }
-
-    /** 站长不受任何拦截 */
-    @Test
-    void mastersAreNotBlocked() {
-        for (String uri : new String[]{
-                "/user/accountManage", "/user/delete", "/user/changeType",
-                "/article/assess", "/article/manageArticles", "/article/count",
-                "/article/add", "/article/list",
-                "/category", "/category/add", "/review/summary",
-                "/applyAuthor/manage/review/1", "/avatar/manage/review/2"}) {
-            assertFalse(TokenCheck.blocked(uri, 0, writerRules, readerRules), "站长应放行: " + uri);
-        }
-    }
-
-    /** 通配符语义：/xxx/** 必须同时命中 /xxx 本身；字面量拦不住子路径 */
-    @Test
-    void wildcardRulesMatchRealUris() {
-        AntPathMatcher matcher = new AntPathMatcher();
-        assertTrue(matcher.match("/user/delete/**", "/user/delete"));
-        assertTrue(matcher.match("/category/**", "/category"));
-        assertFalse(matcher.match("/review", "/review/summary"));
-        assertTrue(matcher.match("/review/**", "/review/summary"));
-        assertTrue(matcher.match("/applyAuthor/manage/**", "/applyAuthor/manage/review/3"));
-    }
-
-    /** 没有令牌：抛 NotLoggedInException，由全局处理器输出 401 + Result，而不是拦截器自己写空 body */
-    @Test
-    void missingTokenThrowsNotLoggedIn() {
+    void protectedEndpointsRequireLoginByDefault() {
         TokenCheck check = new TokenCheck(null, null, mock(UserMapper.class));
-        for (String uri : new String[]{"/article/list", "/user/favorites"}) {
-            MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
+        for (String method : new String[]{"loginEndpoint", "masterEndpoint", "authorEndpoint"}) {
             assertThrows(NotLoggedInException.class,
-                    () -> check.preHandle(request, new MockHttpServletResponse(), new Object()),
-                    "未登录应被拦: " + uri);
+                    () -> check.preHandle(request(null), new MockHttpServletResponse(), handler(method)),
+                    "未标注接口无令牌应 401: " + method);
         }
     }
 
-    /**
-     * /reader/** 统一匿名放行；评论、点赞、收藏、我的收藏是否要求登录由 Controller 的 CurrentUser.require() 判定
-     * （未登录 401 的断言见 {@code ReaderInteractionControllerTest.unauthenticatedInteractionIsRejected}）。
-     */
     @Test
-    void readerEndpointsPassAnonymously() {
+    void publicEndpointAllowsAnonymous() {
         TokenCheck check = new TokenCheck(null, null, mock(UserMapper.class));
-        for (String uri : new String[]{"/reader/article/3", "/reader/like/3", "/reader/favorite/3",
-                "/reader/addComment"}) {
-            MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
-            assertTrue(check.preHandle(request, new MockHttpServletResponse(), new Object()),
-                    "匿名应放行: " + uri);
-            assertNull(CurrentUser.optional(), "未登录不应写入身份: " + uri);
-        }
+        assertTrue(check.preHandle(request(null), new MockHttpServletResponse(), handler("publicEndpoint")));
+        assertNull(CurrentUser.optional());
     }
 
-    /** JWT 本身过期：会话过期（401 + expired=true），不是「未登录」 */
+    @Test
+    void publicEndpointRestoresValidIdentity() {
+        TokenCheck check = sessionCheck(1, "u", 2, "t", identity(1, 2));
+        assertTrue(check.preHandle(request("t"), new MockHttpServletResponse(), handler("publicEndpoint")));
+        assertNotNull(CurrentUser.optional());
+        assertEquals(2, CurrentUser.optional().type());
+    }
+
+    /** 公开接口带过期/被撤销/身份不一致的旧 Cookie：按匿名放行，且不写入身份 */
+    @Test
+    void publicEndpointIgnoresStaleTokens() {
+        JwtUtil expiredJwt = mock(JwtUtil.class);
+        given(expiredJwt.parseToken("t")).willThrow(new TokenExpiredException("expired", Instant.now()));
+        assertAnonymousPass(new TokenCheck(expiredJwt, mock(StringRedisTemplate.class), mock(UserMapper.class)));
+
+        // Redis 令牌已被清掉（登出/顶号）
+        assertAnonymousPass(sessionCheck(1, "u", 1, null, identity(1, 1)));
+        // 库中角色已变
+        assertAnonymousPass(sessionCheck(1, "u", 1, "t", identity(1, 0)));
+        // 签名损坏
+        JwtUtil badJwt = mock(JwtUtil.class);
+        given(badJwt.parseToken("t")).willThrow(new RuntimeException("bad signature"));
+        assertAnonymousPass(new TokenCheck(badJwt, mock(StringRedisTemplate.class), mock(UserMapper.class)));
+    }
+
+    @Test
+    void threadLocalFromPreviousRequestIsCleared() {
+        TokenCheck check = new TokenCheck(null, null, mock(UserMapper.class));
+        ThreadLocalUtil.set(new HashMap<>(Map.of("id", 9, "name", "old", "type", 0)));
+        assertTrue(check.preHandle(request(null), new MockHttpServletResponse(), handler("publicEndpoint")));
+        assertNull(CurrentUser.optional());
+    }
+
+    // ---------- 受保护接口的认证语义 ----------
+
+    @Test
+    void validSessionPassesProtectedEndpoint() {
+        TokenCheck check = sessionCheck(1, "u", 2, "t", identity(1, 2));
+        assertTrue(check.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
+        assertEquals(1, CurrentUser.optional().id());
+    }
+
+    /** AUTH-1 回归：JWT 有效且库中身份一致，但 Redis 令牌被删：必须 401 + expired，不再放行 */
+    @Test
+    void revokedRedisTokenIsSessionExpired() {
+        TokenCheck missing = sessionCheck(1, "u", 1, null, identity(1, 1));
+        assertThrows(SessionExpiredException.class,
+                () -> missing.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
+
+        // 被另一台设备顶掉：Redis 里是别的令牌
+        TokenCheck replaced = sessionCheck(1, "u", 1, "other-token", identity(1, 1));
+        assertThrows(SessionExpiredException.class,
+                () -> replaced.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
+    }
+
     @Test
     void expiredJwtIsSessionExpired() {
         JwtUtil jwt = mock(JwtUtil.class);
         given(jwt.parseToken("t")).willThrow(new TokenExpiredException("expired", Instant.now()));
         TokenCheck check = new TokenCheck(jwt, mock(StringRedisTemplate.class), mock(UserMapper.class));
         assertThrows(SessionExpiredException.class,
-                () -> check.preHandle(request("/article/list", "t"), new MockHttpServletResponse(), new Object()));
+                () -> check.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
     }
 
-    /** JWT 有效但 Redis 里的令牌没了：被顶号 / 服务端清理，按会话过期处理 */
     @Test
-    void tokenMissingInRedisIsSessionExpired() {
-        TokenCheck check = withRules(validJwt(), "");
-        assertThrows(SessionExpiredException.class,
-                () -> check.preHandle(request("/article/list", "t"), new MockHttpServletResponse(), new Object()));
+    void invalidJwtIsNotLoggedIn() {
+        JwtUtil jwt = mock(JwtUtil.class);
+        given(jwt.parseToken("t")).willThrow(new RuntimeException("bad signature"));
+        TokenCheck check = new TokenCheck(jwt, mock(StringRedisTemplate.class), mock(UserMapper.class));
+        assertThrows(NotLoggedInException.class,
+                () -> check.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
     }
 
-    /** 身份有效但角色不允许：403 的来源，不是会话过期 */
     @Test
-    void roleBlockedIsForbidden() {
-        TokenCheck check = withRules(validJwt(), "/user/delete/**");
-        assertThrows(ForbiddenException.class,
-                () -> check.preHandle(request("/user/delete", "t"), new MockHttpServletResponse(), new Object()));
+    void malformedClaimsAreNotLoggedIn() {
+        Map<String, Object> noType = new HashMap<>(Map.of("id", 1, "name", "u"));
+        TokenCheck check = sessionWithClaims(noType, "t", identity(1, 1));
+        assertThrows(NotLoggedInException.class,
+                () -> check.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
+
+        Map<String, Object> unknownRole = new HashMap<>(Map.of("id", 1, "name", "u", "type", 9));
+        TokenCheck check2 = sessionWithClaims(unknownRole, "t", identity(1, 9));
+        assertThrows(NotLoggedInException.class,
+                () -> check2.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
     }
 
-    /** 身份与库一致时放行，并写入 ThreadLocal */
-    @Test
-    void matchingIdentityPassesAndSetsThreadLocal() {
-        TokenCheck check = withValidSession(currentIdentity(1, 1));
-        try {
-            assertTrue(check.preHandle(request("/article/list", "t"), new MockHttpServletResponse(), new Object()));
-            assertEquals(1, CurrentUser.optional().id());
-        } finally {
-            ThreadLocalUtil.remove();
-        }
-    }
-
-    /** 库中角色已变 / 用户已删 / id 对不上：JWT 里的旧身份不可信，按会话过期 401 */
     @Test
     void identityMismatchIsSessionExpired() {
-        for (User dbUser : new User[]{currentIdentity(1, 0), null, currentIdentity(2, 1)}) {
-            TokenCheck check = withValidSession(dbUser);
+        for (User dbUser : new User[]{identity(1, 0), null, identity(2, 1)}) {
+            TokenCheck check = sessionCheck(1, "u", 1, "t", dbUser);
             assertThrows(SessionExpiredException.class,
-                    () -> check.preHandle(request("/article/list", "t"), new MockHttpServletResponse(), new Object()),
-                    "身份与库不一致应按会话过期处理");
+                    () -> check.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
         }
     }
 
-    /** 公开阅读接口遇到身份不一致的旧 Cookie：按匿名放行，不能把人拦在文章页外 */
     @Test
-    void optionalReaderDropsMismatchedIdentity() {
-        TokenCheck mismatched = withValidSession(currentIdentity(1, 0));
-        try {
-            assertTrue(mismatched.preHandle(request("/reader/article/3", "t"),
-                    new MockHttpServletResponse(), new Object()));
-            assertNull(CurrentUser.optional(), "身份对不上时不写入 ThreadLocal");
+    void redisFailureIsSessionExpiredOnProtectedEndpoint() {
+        JwtUtil jwt = jwt(1, "u", 1);
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        @SuppressWarnings("unchecked")
+        ValueOperations<String, String> ops = mock(ValueOperations.class);
+        given(redis.opsForValue()).willReturn(ops);
+        given(ops.get(anyString())).willThrow(new RuntimeException("redis down"));
+        TokenCheck check = new TokenCheck(jwt, redis, mock(UserMapper.class));
+        assertThrows(SessionExpiredException.class,
+                () -> check.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
+    }
 
-            TokenCheck matched = withValidSession(currentIdentity(1, 1));
-            assertTrue(matched.preHandle(request("/reader/article/3", "t"),
-                    new MockHttpServletResponse(), new Object()));
-            assertEquals(1, CurrentUser.optional().id());
-        } finally {
+    // ---------- @RequireRole ----------
+
+    @Test
+    void roleMismatchIsForbidden() {
+        TokenCheck reader = sessionCheck(1, "u", 2, "t", identity(1, 2));
+        assertThrows(ForbiddenException.class,
+                () -> reader.preHandle(request("t"), new MockHttpServletResponse(), handler("masterEndpoint")));
+        assertThrows(ForbiddenException.class,
+                () -> reader.preHandle(request("t"), new MockHttpServletResponse(), handler("authorEndpoint")));
+
+        TokenCheck author = sessionCheck(1, "u", 1, "t", identity(1, 1));
+        assertThrows(ForbiddenException.class,
+                () -> author.preHandle(request("t"), new MockHttpServletResponse(), handler("masterEndpoint")));
+        assertTrue(author.preHandle(request("t"), new MockHttpServletResponse(), handler("authorEndpoint")));
+
+        TokenCheck master = sessionCheck(1, "u", 0, "t", identity(1, 0));
+        assertTrue(master.preHandle(request("t"), new MockHttpServletResponse(), handler("masterEndpoint")));
+        assertTrue(master.preHandle(request("t"), new MockHttpServletResponse(), handler("authorEndpoint")));
+    }
+
+    /** 无注解接口不限角色：读者/作者/站长均可访问 */
+    @Test
+    void defaultLoginEndpointAllowsAnyRole() {
+        for (int role : new int[]{CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR, CurrentUser.ROLE_READER}) {
+            TokenCheck check = sessionCheck(1, "u", role, "t", identity(1, role));
+            assertTrue(check.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
+            assertEquals(role, CurrentUser.optional().type());
             ThreadLocalUtil.remove();
         }
     }
 
-    private JwtUtil validJwt() {
-        JwtUtil jwt = mock(JwtUtil.class);
-        given(jwt.parseToken("t")).willReturn(new HashMap<>(Map.of("id", 1, "name", "u", "type", 1)));
-        return jwt;
+    /**
+     * 真实接口注解回归（AUTH-1 / AUTH-2）：点赞、发评论、我的收藏都走严格会话，Redis 撤销后旧 Cookie 不再放行；
+     * 发评论未登录先在拦截器 401，不会先走到评论开关；公开详情带撤销令牌按匿名放行。
+     */
+    @Test
+    void realEndpointsEnforceStrictSessionAndAnonymousRead() throws Exception {
+        ReaderController reader = new ReaderController(null, null, null);
+        UserController userController = new UserController(null, null, null, null, null, null, null, null);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        HandlerMethod like = new HandlerMethod(reader, ReaderController.class.getMethod("like", int.class));
+        HandlerMethod addComment = new HandlerMethod(reader, ReaderController.class.getMethod("addComment", Comment.class));
+        HandlerMethod detail = new HandlerMethod(reader, ReaderController.class.getMethod("getArticleById", int.class));
+        HandlerMethod favorites = new HandlerMethod(userController,
+                UserController.class.getMethod("favorites", int.class, int.class, String.class, Integer.class));
+
+        TokenCheck revoked = sessionCheck(1, "u", 1, null, identity(1, 1));
+        assertThrows(SessionExpiredException.class, () -> revoked.preHandle(request("t"), response, like));
+        assertThrows(SessionExpiredException.class, () -> revoked.preHandle(request("t"), response, addComment));
+        assertThrows(SessionExpiredException.class, () -> revoked.preHandle(request("t"), response, favorites));
+        assertTrue(revoked.preHandle(request("t"), response, detail));
+        assertNull(CurrentUser.optional());
+
+        TokenCheck anonymous = new TokenCheck(null, null, mock(UserMapper.class));
+        assertThrows(NotLoggedInException.class, () -> anonymous.preHandle(request(null), response, addComment));
+        assertThrows(NotLoggedInException.class, () -> anonymous.preHandle(request(null), response, favorites));
     }
 
-    @SuppressWarnings("unchecked")
-    private TokenCheck withRules(JwtUtil jwt, String writerRule) {
-        StringRedisTemplate redis = mock(StringRedisTemplate.class);
-        ValueOperations<String, String> ops = mock(ValueOperations.class);
-        given(redis.opsForValue()).willReturn(ops);
-        TokenCheck check = new TokenCheck(jwt, redis, mock(UserMapper.class));
-        ReflectionTestUtils.setField(check, "writerNotAllow",
-                writerRule.isEmpty() ? new String[]{} : new String[]{writerRule});
-        ReflectionTestUtils.setField(check, "readerNotAllow", new String[]{});
-        return check;
+    // ---------- helper ----------
+
+    private void assertAnonymousPass(TokenCheck check) {
+        assertTrue(check.preHandle(request("t"), new MockHttpServletResponse(), handler("publicEndpoint")));
+        assertNull(CurrentUser.optional(), "失效令牌不应写入身份");
+        ThreadLocalUtil.remove();
     }
 
-    /** 会话完整链路：JWT 可解析、Redis 令牌匹配，库中身份由 dbUser 决定（null 表示查无此人） */
-    @SuppressWarnings("unchecked")
-    private TokenCheck withValidSession(User dbUser) {
-        JwtUtil jwt = validJwt();
-        StringRedisTemplate redis = mock(StringRedisTemplate.class);
-        ValueOperations<String, String> ops = mock(ValueOperations.class);
-        given(redis.opsForValue()).willReturn(ops);
-        given(ops.get(RedisKeys.loginToken("u"))).willReturn("t");
-        UserMapper userMapper = mock(UserMapper.class);
-        given(userMapper.findAuthIdentityByUsername("u")).willReturn(dbUser);
-        TokenCheck check = new TokenCheck(jwt, redis, userMapper);
-        ReflectionTestUtils.setField(check, "writerNotAllow", new String[]{});
-        ReflectionTestUtils.setField(check, "readerNotAllow", new String[]{});
-        return check;
+    private HandlerMethod handler(String methodName) {
+        try {
+            return new HandlerMethod(new DemoController(), DemoController.class.getMethod(methodName));
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
-    private User currentIdentity(int id, int type) {
+    private MockHttpServletRequest request(String token) {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/demo");
+        if (token != null) {
+            request.setCookies(new Cookie("article_trace_token", token));
+        }
+        return request;
+    }
+
+    private User identity(int id, int type) {
         User u = new User();
         u.setId(id);
         u.setType(type);
         return u;
     }
 
-    private MockHttpServletRequest request(String uri, String token) {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
-        request.setCookies(new Cookie("article_trace_token", token));
-        return request;
+    private JwtUtil jwt(int id, String name, int type) {
+        JwtUtil jwt = mock(JwtUtil.class);
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("id", id);
+        claims.put("name", name);
+        claims.put("type", type);
+        given(jwt.parseToken("t")).willReturn(claims);
+        return jwt;
+    }
+
+    /** 会话链路：JWT 有效、Redis 令牌为 redisToken（null 表示已被清掉）、库中身份为 dbUser */
+    private TokenCheck sessionCheck(int id, String name, int type, String redisToken, User dbUser) {
+        return build(jwt(id, name, type), name, redisToken, dbUser);
+    }
+
+    private TokenCheck sessionWithClaims(Map<String, Object> claims, String redisToken, User dbUser) {
+        JwtUtil jwt = mock(JwtUtil.class);
+        given(jwt.parseToken("t")).willReturn(claims);
+        return build(jwt, claims.get("name"), redisToken, dbUser);
+    }
+
+    @SuppressWarnings("unchecked")
+    private TokenCheck build(JwtUtil jwt, Object name, String redisToken, User dbUser) {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> ops = mock(ValueOperations.class);
+        given(redis.opsForValue()).willReturn(ops);
+        if (redisToken != null && name != null) {
+            given(ops.get(RedisKeys.loginToken(name.toString()))).willReturn(redisToken);
+        }
+        UserMapper mapper = mock(UserMapper.class);
+        if (dbUser != null && name != null) {
+            given(mapper.findAuthIdentityByUsername(name.toString())).willReturn(dbUser);
+        }
+        return new TokenCheck(jwt, redis, mapper);
     }
 }

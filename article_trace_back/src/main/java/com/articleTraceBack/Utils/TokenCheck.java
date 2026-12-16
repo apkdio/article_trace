@@ -1,5 +1,7 @@
 package com.articleTraceBack.Utils;
 
+import com.articleTraceBack.annotation.AllowAnonymous;
+import com.articleTraceBack.annotation.RequireRole;
 import com.articleTraceBack.constant.RedisKeys;
 import com.articleTraceBack.exception.ForbiddenException;
 import com.articleTraceBack.exception.NotLoggedInException;
@@ -10,25 +12,22 @@ import com.auth0.jwt.exceptions.TokenExpiredException;
 import io.micrometer.common.util.StringUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.util.AntPathMatcher;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.AsyncHandlerInterceptor;
 
-import java.util.*;
+import java.util.Map;
 
+/**
+ * 请求拦截器：只负责认证（JWT → Redis 令牌 → 库中身份），通过后写入 ThreadLocal。
+ * 接口是否公开、需要什么角色由 Controller 方法上的注解决定：
+ * 无注解 = 需要登录（不限角色），{@link AllowAnonymous} = 公开，{@link RequireRole} = 登录且角色在列表内。
+ * 校验失败一律抛异常，由 GlobalExceptionHandler 输出 401/403 + Result JSON——拦截器里直接 setStatus 会得到空 body。
+ */
 @Component
-// 请求拦截器
-// 校验失败一律抛 NotLoggedInException，由 GlobalExceptionHandler 输出 401 + Result JSON——
-// 拦截器里直接 setStatus(401) 会得到空 body，前端与调用方要维护两套解析
 public class TokenCheck implements AsyncHandlerInterceptor {
-    // 规则按 Ant 通配符语义匹配（配置里写 /xxx/**），字面 contains 对带通配符的规则恒不命中
-    private static final AntPathMatcher MATCHER = new AntPathMatcher();
-    @Value("${spring.tokenCheck.notAllowUrl.writer}")
-    private String[] writerNotAllow;
-    @Value("${spring.tokenCheck.notAllowUrl.reader}")
-    private String[] readerNotAllow;
+
     private final JwtUtil jwtUtil;
     private final StringRedisTemplate stringRedisTemplate;
     private final UserMapper userMapper;
@@ -39,74 +38,91 @@ public class TokenCheck implements AsyncHandlerInterceptor {
         this.userMapper = userMapper;
     }
 
+    /** 令牌校验结果：OK 已还原身份；NONE 无令牌/签名无效；EXPIRED 过期或被撤销（401 + expired=true） */
+    private enum AuthState {OK, NONE, EXPIRED}
+
     @Override
     public boolean preHandle(HttpServletRequest request,
                              HttpServletResponse response, Object handler) {
-        String uri = request.getRequestURI();
+        // 先清除上一次遗留的user信息
+        ThreadLocalUtil.remove();
         // 令牌只认 Cookie：它是 HttpOnly 的，脚本拿不到；Authorization 头对同源 JS 完全可见，
         // 留着它就等于给 XSS 留了后门，所以不再兼容旧的头传方式。
-        String token = CookieUtil.readToken(request);
-        if (uri.matches("/reader/.*")) {
-            // 先清除上一次遗留的user信息
-            ThreadLocalUtil.remove();
-            // /reader 统一放行并尽量还原登录身份；写动作是否要求登录由 Controller 的 CurrentUser.require() 判定。
-            // 令牌身份与库对不上时按匿名处理，不能因为旧 Cookie 拦掉公开阅读
-            try {
-                Map<String, Object> userInfo = jwtUtil.parseToken(token);
-                if (userInfo.get("type") != null && identityMatches(userInfo)) {
-                    ThreadLocalUtil.set(userInfo);
-                }
-            } catch (Exception ignored) {
-            }
+        AuthState state = authenticate(CookieUtil.readToken(request));
+
+        if (!(handler instanceof HandlerMethod method)) {
             return true;
         }
-        if (token == null) {
+        if (method.hasMethodAnnotation(AllowAnonymous.class)) {
+            // 公开接口：令牌无效/过期也按匿名放行，不能因为旧 Cookie 拦掉公开阅读
+            return true;
+        }
+        CurrentUser.Session session = CurrentUser.optional();
+        if (session == null) {
+            if (state == AuthState.EXPIRED) {
+                throw new SessionExpiredException();
+            }
             throw new NotLoggedInException();
+        }
+        RequireRole requireRole = method.getMethodAnnotation(RequireRole.class);
+        if (requireRole != null && !hasRole(requireRole.value(), session.type())) {
+            // 身份有效，只是这个角色不允许访问：403，前端不该登出
+            throw new ForbiddenException();
+        }
+        return true;
+    }
+
+    /**
+     * 尝试认证：JWT 解析 → Redis 令牌比对 → 库中 id/type 核对，全部通过才写入 ThreadLocal。
+     * 失败不抛异常，只返回状态供上层决定（公开接口按匿名，受保护接口按 401）。
+     */
+    private AuthState authenticate(String token) {
+        if (token == null) {
+            return AuthState.NONE;
         }
         Map<String, Object> userInfo;
         try {
             userInfo = jwtUtil.parseToken(token);
         } catch (TokenExpiredException e) {
-            throw new SessionExpiredException();
+            return AuthState.EXPIRED;
         } catch (Exception e) {
             // 签名不对 / 结构损坏：当作「未登录」，不是「过期」
-            throw new NotLoggedInException();
+            return AuthState.NONE;
         }
-        if (userInfo.get("type") == null) {
-            throw new NotLoggedInException();
+        Object name = userInfo.get("name");
+        Object type = userInfo.get("type");
+        if (name == null || !(type instanceof Number)) {
+            return AuthState.NONE;
         }
-        int type = (int) userInfo.get("type");
+        int userType = ((Number) type).intValue();
         // 未知角色一律拒（token 由服务端签发，正常到不了这里）
-        if (type != CurrentUser.ROLE_MASTER && type != CurrentUser.ROLE_AUTHOR && type != CurrentUser.ROLE_READER) {
-            throw new NotLoggedInException();
-        }
-        if (blocked(uri, type, writerNotAllow, readerNotAllow)) {
-            // 身份有效，只是这个角色不允许访问：403，前端不该登出
-            throw new ForbiddenException();
+        if (userType != CurrentUser.ROLE_MASTER && userType != CurrentUser.ROLE_AUTHOR
+                && userType != CurrentUser.ROLE_READER) {
+            return AuthState.NONE;
         }
         String redisToken;
         try {
-            redisToken = stringRedisTemplate.opsForValue().get(RedisKeys.loginToken(userInfo.get("name").toString()));
+            redisToken = stringRedisTemplate.opsForValue().get(RedisKeys.loginToken(name.toString()));
         } catch (Exception e) {
             // Redis 故障时无法确认会话：按过期处理要求重登，避免误放行
-            throw new SessionExpiredException();
+            return AuthState.EXPIRED;
         }
         if (StringUtils.isBlank(redisToken) || !redisToken.equals(token)) {
-            // 令牌被服务端清掉或被其它设备顶掉：账号还在，会话没了
-            throw new SessionExpiredException();
+            // 令牌被服务端清掉（登出 / 改密）或被其它设备顶掉：账号还在，会话没了
+            return AuthState.EXPIRED;
         }
         // 签名与 Redis 都过了还要和库对一次：删号 / 改角色后旧令牌里的身份不可信，按会话过期处理
         boolean identityOk;
         try {
             identityOk = identityMatches(userInfo);
         } catch (Exception e) {
-            throw new SessionExpiredException();
+            return AuthState.EXPIRED;
         }
         if (!identityOk) {
-            throw new SessionExpiredException();
+            return AuthState.EXPIRED;
         }
         ThreadLocalUtil.set(userInfo);
-        return true;
+        return AuthState.OK;
     }
 
     /** JWT 里的 id / type 是否与库中当前用户一致（name 即登录名，Redis 令牌键也是按它存的） */
@@ -125,24 +141,9 @@ public class TokenCheck implements AsyncHandlerInterceptor {
                 && user.getType() == ((Number) type).intValue();
     }
 
-    /**
-     * 角色拦截判定（纯函数以便矩阵用例直测）：作者只被作者表拦，读者被两张表的并集拦，站长不拦。
-     * 前端 router/index.js 的 beforeEach（meta.roles）维护着同一份入口分级——改这里或 notAllowUrl 时
-     * 必须同步前端 meta 与 TokenCheckTest 矩阵，三处口径一致，否则出现「页面放行、接口 401」或反向闪跳。
-     */
-    static boolean blocked(String uri, int type, String[] writerNotAllow, String[] readerNotAllow) {
-        if (type == CurrentUser.ROLE_AUTHOR) {
-            return matchesAny(writerNotAllow, uri);
-        }
-        if (type == CurrentUser.ROLE_READER) {
-            return matchesAny(writerNotAllow, uri) || matchesAny(readerNotAllow, uri);
-        }
-        return false;
-    }
-
-    private static boolean matchesAny(String[] patterns, String uri) {
-        for (String pattern : patterns) {
-            if (MATCHER.match(pattern, uri)) {
+    private static boolean hasRole(int[] allowed, int type) {
+        for (int role : allowed) {
+            if (role == type) {
                 return true;
             }
         }

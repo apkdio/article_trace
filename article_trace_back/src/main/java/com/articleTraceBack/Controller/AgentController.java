@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import com.articleTraceBack.annotation.AllowAnonymous;
 
 /**
  * 检索问答 / 会话管理 / agent 健康探活接口。
@@ -168,6 +169,7 @@ public class AgentController {
     }
 
     /** agent 健康与入库统计（未启用时只回 enabled=false） */
+    @AllowAnonymous
     @GetMapping("/health")
     public Result<Map<String, Object>> health() {
         Map<String, Object> data = new HashMap<>();

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
+import com.articleTraceBack.annotation.RequireRole;
 
 /** 举报接口（统一前缀 {@code /report}）：提交只需登录，列表与处置走 {@code /manage} 由拦截器统一拦截；{@link CurrentUser#requireMaster()} 保留作纵深防御。 */
 @RestController
@@ -53,6 +54,7 @@ public class ReportController {
     }
 
     /** 举报列表（站长）；status 不传查全部 */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @GetMapping("/manage/list")
     public Result<PageBean<Report>> list(@RequestParam(required = false) Integer status,
                                          @RequestParam(defaultValue = "1") int pageNum,
@@ -62,6 +64,7 @@ public class ReportController {
     }
 
     /** 处置（站长）：handled=true 认定违规，false 驳回举报。只改举报记录，不动被举报的内容 */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @PatchMapping("/manage/handle/{id}")
     public Result<String> handle(@PathVariable int id, @RequestParam boolean handled) {
         Integer handlerId = currentUserId();

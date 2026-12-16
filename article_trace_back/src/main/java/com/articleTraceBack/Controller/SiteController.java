@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.HashMap;
 import java.util.Map;
+import com.articleTraceBack.annotation.AllowAnonymous;
 
 /**
  * 站点级公开配置：前端启动时读取，决定注册 / 评论 / 申请作者等入口是否渲染。
@@ -24,6 +25,7 @@ public class SiteController {
     }
 
     /** 当前站点的功能开关；字段名与前端一一对应 */
+    @AllowAnonymous
     @GetMapping("/features")
     public Result<Map<String, Object>> features() {
         Map<String, Object> features = new HashMap<>();

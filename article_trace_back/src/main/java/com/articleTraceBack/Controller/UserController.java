@@ -25,6 +25,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import com.articleTraceBack.annotation.AllowAnonymous;
+import com.articleTraceBack.annotation.RequireRole;
 
 @RestController
 @RequestMapping("/user")
@@ -78,6 +80,7 @@ public class UserController {
     /**
      * 生成图形验证码（人机校验，发送邮箱验证码前使用）。
      */
+    @AllowAnonymous
     @GetMapping("/captcha")
     public Result<Map<String, String>> captcha(HttpServletRequest request) {
         Map<String, String> captcha = captchaService.generate(IPUtil.mixOf(request));
@@ -88,6 +91,7 @@ public class UserController {
     }
 
     /** 发送邮箱验证码；需先通过图形验证码，{@code scene} 默认 register，找回密码传 reset。 */
+    @AllowAnonymous
     @PostMapping("/email/code")
     public Result<String> sendEmailCode(@RequestBody(required = false) Map<String, String> body) {
         String email = (body == null) ? null : body.get("email");
@@ -135,6 +139,7 @@ public class UserController {
     }
 
     /** 注册（读者；作者走申请审批） */
+    @AllowAnonymous
     @PostMapping("/register")
     public Result<String> register(@RequestBody @Validated RegisterUserPojo user,
                                    HttpServletRequest request) {
@@ -180,6 +185,7 @@ public class UserController {
     }
 
     /** 登录：校验验证码与失败次数后签发 JWT */
+    @AllowAnonymous
     @PostMapping("/login")
     public Result<Map<String, Object>> login(@RequestBody @Validated(User.login.class) User user,
                                              HttpServletRequest request,
@@ -398,6 +404,7 @@ public class UserController {
     }
 
     /** 忘记密码：使用邮件验证码设置新密码 */
+    @AllowAnonymous
     @PostMapping("/forgetPass")
     public Result<String> forgetPass(@RequestBody @Validated ForgetPassPojo passInfo,
                                      HttpServletRequest request,HttpServletResponse response) {
@@ -467,6 +474,7 @@ public class UserController {
     }
 
     /** 账号分页（站长） */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @GetMapping("/accountManage")
     public Result<PageBean<User>> accountManage(
             @RequestParam(defaultValue = "1") int pageNum,
@@ -492,6 +500,7 @@ public class UserController {
     }
 
     /** 变更用户身份（站长，需站长密码） */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @PatchMapping("/changeType")
     public Result<String> changeType(@RequestParam int userId,
                                      @RequestParam int type, String masterPass) {
@@ -524,6 +533,7 @@ public class UserController {
     }
 
     /** 删除账号（站长，需站长密码） */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @DeleteMapping("/delete")
     public Result<String> deleteUser(@RequestParam int userId, @RequestParam String masterPass) {
         CurrentUser.Session me = CurrentUser.require();

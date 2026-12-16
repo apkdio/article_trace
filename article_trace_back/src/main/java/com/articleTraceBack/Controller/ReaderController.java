@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import com.articleTraceBack.annotation.AllowAnonymous;
 
 @RestController
 @RequestMapping("/reader")
@@ -37,6 +38,7 @@ public class ReaderController {
     }
 
     /** 公开文章分页（分类 / 关键词 / 作者筛选，仅已发布）；带关键词时由 service 决定混合召回还是标题匹配 */
+    @AllowAnonymous
     @GetMapping("/getArticles")
     public Result<PageBean<Article>> getArticles(
             @RequestParam(defaultValue = "1") int pageNum,
@@ -55,6 +57,7 @@ public class ReaderController {
     }
 
     /** 公开文章详情（未发布不可见） */
+    @AllowAnonymous
     @GetMapping("/article/{id}")
     public Result<Article> getArticleById(@PathVariable int id) {
         Article article = articleService.findArticleByIdWithEntity(id);
@@ -99,6 +102,7 @@ public class ReaderController {
     }
 
     /** 作者信息（头像、发文数等） */
+    @AllowAnonymous
     @GetMapping("/writerInfo")
     public Result<WriterInfo> getWriterInfo(@RequestParam String nickName) {
         WriterInfo writer = new WriterInfo();
@@ -119,6 +123,7 @@ public class ReaderController {
     }
 
     /** 站长信息 */
+    @AllowAnonymous
     @GetMapping("/masterInfo")
     public Result<WriterInfo> getMasterInfo() {
         WriterInfo writer = new WriterInfo();
@@ -141,11 +146,11 @@ public class ReaderController {
     /** 发表评论（需登录，含敏感词与长度校验） */
     @PostMapping("/addComment")
     public Result<String> addComment(@RequestBody @Validated Comment comment) {
+        int id = CurrentUser.require().id();
         // 单用户态下关闭「新增」评论；列表接口 getComments 不动，历史评论照常展示
         if (!siteFeatures.isCommentEnabled()) {
             throw new BusinessException("评论功能暂未开放！");
         }
-        int id = CurrentUser.require().id();
         User addComment = userService.findUserById(id);
         if (addComment == null || addComment.getNickname() == null || addComment.getEmail() == null) {
             throw new BusinessException("请完善用户信息！");
@@ -203,6 +208,7 @@ public class ReaderController {
     }
 
     /** 文章评论分页 */
+    @AllowAnonymous
     @GetMapping("/comments")
     public Result<PageBean<Comment>> getComments(
             @RequestParam(defaultValue = "1") int pageNum,
@@ -225,6 +231,7 @@ public class ReaderController {
     }
 
     /** 上报浏览量（登录按用户名去重，匿名按 IP+UA） */
+    @AllowAnonymous
     @PatchMapping("/article/addViews/{articleId}")
     public void addViews(@PathVariable int articleId, HttpServletRequest request) {
         CurrentUser.Session me = CurrentUser.optional();
@@ -238,6 +245,7 @@ public class ReaderController {
     }
 
     /** 热门文章 Top10 */
+    @AllowAnonymous
     @GetMapping("/article/hotArticles")
     public Result<List<Article>> hotArticles() {
         List<Article> articles = articleService.getViewsTop10();

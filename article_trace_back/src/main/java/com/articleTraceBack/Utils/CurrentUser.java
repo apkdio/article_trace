@@ -10,7 +10,7 @@ import java.util.Map;
  * <p>
  * {@link #require()} 只给受 TokenCheck 保护的接口用：取不到直接抛 {@link NotLoggedInException} → 401；
  * {@link #requireMaster()} 给站长专属接口做兜底校验，非站长按既有口径抛业务异常；
- * {@link #optional()} 给 {@code /reader/**} 这类可选登录的公开接口用：null 表示匿名。
+ * {@link #optional()} 给 {@code @AllowAnonymous} 这类可选登录的公开接口用：null 表示匿名。
  * 异步链路（SSE 回调线程）没有 ThreadLocal，需要用户信息时按参数传进去，别在这里取。
  */
 public final class CurrentUser {
@@ -45,7 +45,7 @@ public final class CurrentUser {
         return session;
     }
 
-    /** 站长专属接口的兜底校验：拦截器已按 URL 挡过一层，这里再确认身份（保持原有的业务异常口径） */
+    /** 站长专属接口的兜底校验：拦截器已按 @RequireRole 挡过一层，这里再确认身份（保持原有的业务异常口径） */
     public static Session requireMaster() {
         Session session = require();
         if (!session.isMaster()) {

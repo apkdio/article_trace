@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
+import com.articleTraceBack.annotation.RequireRole;
 
 /** 头像审核接口（统一前缀 {@code /avatar}）：用户侧查自己的待审状态，站长侧审批走 {@code /avatar/manage/**} 由拦截器统一拦截；提交入口在 {@code PATCH /user/updateUserLogo}。 */
 @RestController
@@ -37,6 +38,7 @@ public class AvatarApplyController {
     }
 
     /** 审核列表（站长）；status 不传查全部 */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @GetMapping("/manage/list")
     public Result<PageBean<AvatarApply>> list(@RequestParam(required = false) Integer status,
                                               @RequestParam(defaultValue = "1") int pageNum,
@@ -46,6 +48,7 @@ public class AvatarApplyController {
     }
 
     /** 审批（站长）：pass=true 通过并把待审头像设为用户头像，false 拒绝（需给理由） */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @PatchMapping("/manage/review/{id}")
     public Result<String> review(@PathVariable int id,
                                  @RequestParam boolean pass,

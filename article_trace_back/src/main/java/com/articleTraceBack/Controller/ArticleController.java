@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import com.articleTraceBack.annotation.RequireRole;
 
 @RestController
 @RequestMapping("/article")
@@ -46,6 +47,7 @@ public class ArticleController {
     }
 
     /** 我的文章分页（可按分类 / 状态 / 关键词筛选） */
+    @RequireRole({CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR})
     @GetMapping("/list")
     public Result<PageBean<Article>> articlesList(
             @RequestParam(defaultValue = "1") int pageNum,
@@ -74,6 +76,7 @@ public class ArticleController {
     }
 
     /** 新增文章；封面随本次请求以 multipart 一起提交，避免出现封面已上传、文章未保存的孤儿对象。 */
+    @RequireRole({CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR})
     @PostMapping("/add")
     public Result<Map<String, Object>> addArticle(@RequestPart("article") @Validated Article article,
                                                   @RequestPart(value = "cover", required = false) MultipartFile cover) {
@@ -121,6 +124,7 @@ public class ArticleController {
     }
 
     /** 更新文章。封面随本次请求一起提交；不传 cover 时按 {@code article.coverImg} 决定保留还是清空。 */
+    @RequireRole({CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR})
     @PatchMapping("/update/{id}")
     public Result<Map<String, Object>> update(@PathVariable("id") int id,
                                               @RequestPart("article") @Validated Article article,
@@ -211,6 +215,7 @@ public class ArticleController {
     }
 
     /** 删除文章：作者本人直删，他人需站长身份 + 站长密码 */
+    @RequireRole({CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR})
     @DeleteMapping("/delete")
     public Result<String> deleteArticle(@RequestParam int articleId, String masterPass) {
         CurrentUser.Session me = CurrentUser.require();
@@ -233,6 +238,7 @@ public class ArticleController {
 
 
     /** 我的文章统计（总数 / 待审 / 已发布 / 已驳回） */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @GetMapping("/count")
     public Result<Map<String, Object>> count() {
         int userId = CurrentUser.require().id();
@@ -249,6 +255,7 @@ public class ArticleController {
     }
 
     /** 版本探针：作者本人或站长可查，只回 version / state / updateTime，供编辑抽屉轮询冲突 */
+    @RequireRole({CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR})
     @GetMapping("/version/{id}")
     public Result<Map<String, Object>> articleVersion(@PathVariable int id) {
         CurrentUser.Session me = CurrentUser.require();
@@ -263,6 +270,7 @@ public class ArticleController {
     }
 
     /** 版本探针（批量，站长）：审核列表轮询用，一次最多 50 篇 */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @PostMapping("/versions")
     public Result<List<Map<String, Object>>> articleVersions(@RequestBody List<Integer> ids) {
         if (!CurrentUser.require().isMaster()) {
@@ -288,6 +296,7 @@ public class ArticleController {
     }
 
     /** 进入审核：占住这篇文章，避免两个站长同时审；TTL 10 分钟，审核完成或离开时释放 */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @PostMapping("/review-lock/{id}")
     public Result<String> acquireReviewLock(@PathVariable int id) {
         CurrentUser.Session me = CurrentUser.require();
@@ -304,6 +313,7 @@ public class ArticleController {
     }
 
     /** 离开审核：释放占用 */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @DeleteMapping("/review-lock/{id}")
     public Result<String> releaseReviewLock(@PathVariable int id) {
         CurrentUser.Session me = CurrentUser.require();
@@ -315,6 +325,7 @@ public class ArticleController {
     }
 
     /** 全站文章分页（站长，支持按标题或作者检索） */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @GetMapping("/manageArticles")
     public Result<PageBean<Article>> manageArticles(
             @RequestParam(defaultValue = "1") int pageNum,
@@ -347,6 +358,7 @@ public class ArticleController {
     }
 
     /** 审核文章：通过（1）或驳回（3）（站长）；驳回必须给理由，作者会看到 */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @PatchMapping("/assess")
     public Result<String> assessArticle(@RequestParam int id, @RequestParam int state,
                                         @RequestParam(required = false) String rejectReason,
@@ -374,6 +386,7 @@ public class ArticleController {
     }
 
     /** 时光机：本人文章的已发布版本列表 */
+    @RequireRole({CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR})
     @GetMapping("/history/{id}")
     public Result<List<ArticleHistoryEntry>> history(@PathVariable("id") int id) {
         CurrentUser.Session me = CurrentUser.require();
@@ -381,6 +394,7 @@ public class ArticleController {
     }
 
     /** 时光机：取某一版正文（只读） */
+    @RequireRole({CurrentUser.ROLE_MASTER, CurrentUser.ROLE_AUTHOR})
     @GetMapping("/history/{id}/{version}")
     public Result<ArticleHistoryEntry> historyVersion(@PathVariable("id") int id,
                                                       @PathVariable("version") int version) {

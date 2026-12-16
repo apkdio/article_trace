@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
+import com.articleTraceBack.annotation.RequireRole;
 
 /** 昵称 / 个签审核接口（前缀 {@code /profile}）：提交入口在 {@code PATCH /user/update}，站长审批走 {@code /profile/manage/**}。 */
 @RestController
@@ -30,6 +31,7 @@ public class ProfileApplyController {
     }
 
     /** 审核列表（站长）；status 不传查全部 */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @GetMapping("/manage/list")
     public Result<PageBean<ProfileApply>> list(@RequestParam(required = false) Integer status,
                                                @RequestParam(defaultValue = "1") int pageNum,
@@ -39,6 +41,7 @@ public class ProfileApplyController {
     }
 
     /** 审批（站长）：pass=true 通过、把待审值写回 user 并起 7 天锁定期；false 拒绝（需给理由） */
+    @RequireRole(CurrentUser.ROLE_MASTER)
     @PatchMapping("/manage/review/{id}")
     public Result<String> review(@PathVariable int id,
                                  @RequestParam boolean pass,
