@@ -20,9 +20,6 @@ import java.util.Map;
 @RequestMapping("/avatar")
 public class AvatarApplyController {
 
-    /** 站长角色 type */
-    private static final int ROLE_MASTER = 0;
-
     /** reject_reason 列长度 */
     private static final int MAX_REASON_LENGTH = 200;
 
@@ -44,9 +41,7 @@ public class AvatarApplyController {
     public Result<PageBean<AvatarApply>> list(@RequestParam(required = false) Integer status,
                                               @RequestParam(defaultValue = "1") int pageNum,
                                               @RequestParam(defaultValue = "10") int pageSize) {
-        if (!isMaster()) {
-            throw new BusinessException("权限不足！");
-        }
+        CurrentUser.requireMaster();
         return Result.success(avatarApplyService.list(status, pageNum, pageSize));
     }
 
@@ -56,9 +51,7 @@ public class AvatarApplyController {
                                  @RequestParam boolean pass,
                                  @RequestParam(required = false) String rejectReason) {
         Integer reviewerId = currentUserId();
-        if (!isMaster()) {
-            throw new BusinessException("权限不足！");
-        }
+        CurrentUser.requireMaster();
         if (!pass && (rejectReason == null || rejectReason.isBlank())) {
             throw new BusinessException("拒绝时必须填写理由！");
         }
@@ -74,8 +67,4 @@ public class AvatarApplyController {
         return CurrentUser.require().id();
     }
 
-    /** 当前登录用户是否为站长 */
-    private boolean isMaster() {
-        return CurrentUser.require().type() == ROLE_MASTER;
-    }
 }

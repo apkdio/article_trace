@@ -1,5 +1,7 @@
 package com.articleTraceBack.Service;
 
+import com.articleTraceBack.Utils.CurrentUser;
+
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.Utils.FileCheckUtil;
 import com.articleTraceBack.Utils.PageUtil;
@@ -35,8 +37,6 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
     private static final String SCENE_REJECTED = "avatar-rejected";
     /** 拒绝邮件模板（放 templates/email/），需 .html 与 .txt 两份 */
     private static final String TEMPLATE_REJECTED = "avatar-rejected";
-    /** 站长角色 type */
-    private static final int ROLE_MASTER = 0;
 
     private final AvatarApplyMapper applyMapper;
     private final UserService userService;
@@ -96,7 +96,7 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
         String who = (applicant == null)
                 ? ("用户#" + userId)
                 : (applicant.getNickname() + "（" + applicant.getUsername() + "）");
-        notificationService.notifyRole(ROLE_MASTER, SCENE_SUBMITTED, "有新的头像待审核",
+        notificationService.notifyRole(CurrentUser.ROLE_MASTER, SCENE_SUBMITTED, "有新的头像待审核",
                 who + " 提交了新的头像，请及时审核。");
     }
 

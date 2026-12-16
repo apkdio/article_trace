@@ -86,9 +86,6 @@ public interface ArticleService {
     int STATE_PENDING = 2;
     int STATE_REJECTED = 3;
 
-    /** 站长角色 type */
-    int ROLE_MASTER = 0;
-
     /** 审核文章：state=1 通过发布，state=3 驳回（必须给理由，会展示给作者）；{@code snapshot} 决定并发条件。失败抛 {@code BusinessException} */
     void updateState(int id, int state, String rejectReason, ArticleSnapshot snapshot);
 

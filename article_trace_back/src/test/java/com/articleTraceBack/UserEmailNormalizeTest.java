@@ -1,5 +1,7 @@
 package com.articleTraceBack;
 
+import com.articleTraceBack.Utils.CurrentUser;
+
 import com.articleTraceBack.Service.UserService;
 import com.articleTraceBack.mapper.UserMapper;
 import com.articleTraceBack.pojo.User;
@@ -20,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         properties = "notification.mail.enabled=false")
 public class UserEmailNormalizeTest {
 
-    private static final int ROLE_READER = 2;
+    private static final int ROLE_READER = CurrentUser.ROLE_READER;
 
     @Autowired
     private UserService userService;

@@ -30,11 +30,6 @@ import java.util.regex.Pattern;
 public class UserController {
 
     /**
-     * 注册一律为读者；成为作者走「申请-审批」流程
-     */
-    private static final int ROLE_READER = 2;
-
-    /**
      * 邮箱格式（宽松校验，真实可达性由验证码保证）
      */
     private static final Pattern EMAIL_PATTERN =
@@ -171,7 +166,7 @@ public class UserController {
         registerUser.setUsername(username);
         registerUser.setPassword(password);
         registerUser.setEmail(email);
-        registerUser.setType(ROLE_READER);
+        registerUser.setType(CurrentUser.ROLE_READER);
         try {
             userService.userRegister(registerUser);
         } catch (DuplicateKeyException e) {
@@ -337,7 +332,7 @@ public class UserController {
         }
         // 站长改自己的头像不进审核队列：他是唯一能审的人，审自己没意义，
         // 还会让待审状态卡在自己身上。副作用与审核通过完全一致（见 submitDirect）。
-        if (CurrentUser.require().type() == 0) {
+        if (CurrentUser.require().isMaster()) {
             avatarApplyService.submitDirect(userId, userLogo);
             return Result.success();
         }
@@ -463,7 +458,7 @@ public class UserController {
         CurrentUser.Session me = CurrentUser.require();
         pageNum = PageUtil.normalizePageNum(pageNum);
         pageSize = PageUtil.normalizePageSize(pageSize);
-        if (me.type() != 0) {
+        if (!me.isMaster()) {
             throw new BusinessException("error", "权限不足！");
         }
         int total = userService.findAllAccounts();
@@ -485,10 +480,10 @@ public class UserController {
     public Result<String> changeType(@RequestParam int userId,
                                      @RequestParam int type, String masterPass) {
         CurrentUser.Session me = CurrentUser.require();
-        if (type != 0 && type != 1) {
+        if (type != CurrentUser.ROLE_MASTER && type != CurrentUser.ROLE_AUTHOR) {
             throw new BusinessException("error", "身份错误！");
         }
-        if (me.type() != 0) {
+        if (!me.isMaster()) {
             throw new BusinessException("error", "权限不足！");
         }
         if (!Objects.equals(masterPass, masterPassword)) {
@@ -516,7 +511,7 @@ public class UserController {
     @DeleteMapping("/delete")
     public Result<String> deleteUser(@RequestParam int userId, @RequestParam String masterPass) {
         CurrentUser.Session me = CurrentUser.require();
-        if (me.type() != 0) {
+        if (!me.isMaster()) {
             throw new BusinessException("error", "权限不足！");
         }
         if (!Objects.equals(masterPass, masterPassword)) {

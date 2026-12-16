@@ -1,5 +1,7 @@
 package com.articleTraceBack.Service;
 
+import com.articleTraceBack.Utils.CurrentUser;
+
 import com.articleTraceBack.Utils.PageUtil;
 import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.mapper.CommentMapper;
@@ -27,9 +29,6 @@ public class ReportServiceImpl implements ReportService {
     private static final String SCENE_HANDLED = "report-handled";
     private static final String SCENE_REJECTED = "report-rejected";
     private static final String SCENE_NOTICE = "report-notice";
-
-    /** 站长角色 type */
-    private static final int ROLE_MASTER = 0;
 
     /** 与 report.reason 列长度一致 */
     private static final int MAX_REASON_LENGTH = 200;
@@ -94,7 +93,7 @@ public class ReportServiceImpl implements ReportService {
         log.info("report submitted: reportId={}, reporterId={}, target={}:{}",
                 report.getId(), reporterId, targetType, targetId);
 
-        notificationService.notifyRole(ROLE_MASTER, SCENE_SUBMITTED, "有新的举报待处理",
+        notificationService.notifyRole(CurrentUser.ROLE_MASTER, SCENE_SUBMITTED, "有新的举报待处理",
                 reporterLabel(reporterId) + " 举报了一条" + targetLabel(targetType) + "，请及时处理。");
         return true;
     }

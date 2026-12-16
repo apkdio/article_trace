@@ -1,5 +1,7 @@
 package com.articleTraceBack.scheduledTask;
 
+import com.articleTraceBack.Utils.CurrentUser;
+
 import com.articleTraceBack.Service.NotificationService;
 import com.articleTraceBack.Service.Support.ReviewSummary;
 import lombok.extern.slf4j.Slf4j;
@@ -19,9 +21,6 @@ import java.util.Map;
 @Component
 @EnableScheduling
 public class ReviewRemindTask {
-
-    /** 站长角色 type */
-    private static final int ROLE_MASTER = 0;
 
     /** 一个待办类型：计数键（与 ReviewController 对齐）+ 通知场景 + 标题 + 正文模板 */
     private record RemindItem(String countKey, String scene, String title, String bodyTemplate) {
@@ -62,7 +61,7 @@ public class ReviewRemindTask {
             return;
         }
         try {
-            notificationService.notifyRole(ROLE_MASTER, item.scene(), item.title(),
+            notificationService.notifyRole(CurrentUser.ROLE_MASTER, item.scene(), item.title(),
                     String.format(item.bodyTemplate(), pending));
             log.info("review remind sent: scene={}, pending={}", item.scene(), pending);
         } catch (Exception e) {

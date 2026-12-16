@@ -1,5 +1,7 @@
 package com.articleTraceBack.Service.Support;
 
+import com.articleTraceBack.Utils.CurrentUser;
+
 import com.articleTraceBack.Service.ArticleService;
 
 /**
@@ -30,7 +32,7 @@ public final class ArticlePublishPolicy {
                 && requested != ArticleService.STATE_REJECTED) {
             return null;
         }
-        return (roleType == ArticleService.ROLE_MASTER)
+        return (roleType == CurrentUser.ROLE_MASTER)
                 ? ArticleService.STATE_PUBLISHED
                 : ArticleService.STATE_PENDING;
     }

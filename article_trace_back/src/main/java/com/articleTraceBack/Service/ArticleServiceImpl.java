@@ -1,5 +1,7 @@
 package com.articleTraceBack.Service;
 
+import com.articleTraceBack.Utils.CurrentUser;
+
 import com.articleTraceBack.Utils.AhoCorasickUtil;
 import com.articleTraceBack.Utils.ArticleContentKeys;
 import com.articleTraceBack.exception.ForbiddenException;
@@ -625,7 +627,7 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     public boolean canTransfer(int from, int to, int roleType) {
-        boolean master = (roleType == ROLE_MASTER);
+        boolean master = (roleType == CurrentUser.ROLE_MASTER);
         switch (to) {
             case STATE_DRAFT:
                 // 任何已存在的状态都可以回到草稿（下架 / 撤回 / 放弃）

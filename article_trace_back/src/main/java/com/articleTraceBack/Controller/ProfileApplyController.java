@@ -23,9 +23,6 @@ public class ProfileApplyController {
     /** reject_reason 列长度 */
     private static final int MAX_REASON_LENGTH = 200;
 
-    /** 站长角色 type */
-    private static final int ROLE_MASTER = 0;
-
     private final ProfileApplyService profileApplyService;
 
     public ProfileApplyController(ProfileApplyService profileApplyService) {
@@ -37,9 +34,7 @@ public class ProfileApplyController {
     public Result<PageBean<ProfileApply>> list(@RequestParam(required = false) Integer status,
                                                @RequestParam(defaultValue = "1") int pageNum,
                                                @RequestParam(defaultValue = "10") int pageSize) {
-        if (!isMaster()) {
-            throw new BusinessException("权限不足！");
-        }
+        CurrentUser.requireMaster();
         return Result.success(profileApplyService.list(status, pageNum, pageSize));
     }
 
@@ -48,9 +43,7 @@ public class ProfileApplyController {
     public Result<String> review(@PathVariable int id,
                                  @RequestParam boolean pass,
                                  @RequestParam(required = false) String rejectReason) {
-        if (!isMaster()) {
-            throw new BusinessException("权限不足！");
-        }
+        CurrentUser.requireMaster();
         Integer reviewerId = currentUserId();
         if (!pass && (rejectReason == null || rejectReason.isBlank())) {
             throw new BusinessException("拒绝时必须填写理由！");
@@ -65,10 +58,6 @@ public class ProfileApplyController {
     /** 从 ThreadLocal 取当前登录用户 id（TokenCheck 已校验登录） */
     private Integer currentUserId() {
         return CurrentUser.require().id();
-    }
-
-    private boolean isMaster() {
-        return CurrentUser.require().type() == ROLE_MASTER;
     }
 
 }

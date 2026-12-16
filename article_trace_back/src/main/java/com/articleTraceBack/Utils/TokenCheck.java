@@ -77,7 +77,7 @@ public class TokenCheck implements AsyncHandlerInterceptor {
         }
         int type = (int) userInfo.get("type");
         // 未知角色一律拒（token 由服务端签发，正常到不了这里）
-        if (type != 0 && type != 1 && type != 2) {
+        if (type != CurrentUser.ROLE_MASTER && type != CurrentUser.ROLE_AUTHOR && type != CurrentUser.ROLE_READER) {
             throw new NotLoggedInException();
         }
         if (blocked(uri, type, writerNotAllow, readerNotAllow)) {
@@ -131,10 +131,10 @@ public class TokenCheck implements AsyncHandlerInterceptor {
      * 必须同步前端 meta 与 TokenCheckTest 矩阵，三处口径一致，否则出现「页面放行、接口 401」或反向闪跳。
      */
     static boolean blocked(String uri, int type, String[] writerNotAllow, String[] readerNotAllow) {
-        if (type == 1) {
+        if (type == CurrentUser.ROLE_AUTHOR) {
             return matchesAny(writerNotAllow, uri);
         }
-        if (type == 2) {
+        if (type == CurrentUser.ROLE_READER) {
             return matchesAny(writerNotAllow, uri) || matchesAny(readerNotAllow, uri);
         }
         return false;

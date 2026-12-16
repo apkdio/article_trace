@@ -186,13 +186,12 @@ public class ReaderController {
                                         @RequestParam int articleId) {
         CurrentUser.Session me = CurrentUser.require();
         int userId = me.id();
-        int type = me.type();
-        if (type == 0) {
+        if (me.isMaster()) {
             if (!articleService.deleteComment(commentId)) {
                 throw new BusinessException("删除失败！");
             }
             return Result.success();
-        } else if (type == 1) {
+        } else if (me.isAuthor()) {
             // 文章可能已被并发删除，取不到就当「作者这一路」不成立，继续往下走评论人判定
             Article article = articleService.findArticleMetaById(articleId);
             if (article != null && userId == article.getCreateUser()) {

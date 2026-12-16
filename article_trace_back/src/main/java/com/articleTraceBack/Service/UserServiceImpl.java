@@ -1,5 +1,7 @@
 package com.articleTraceBack.Service;
 
+import com.articleTraceBack.Utils.CurrentUser;
+
 import lombok.extern.slf4j.Slf4j;
 import com.articleTraceBack.Utils.BcryptUtils;
 import com.articleTraceBack.exception.BusinessException;
@@ -36,9 +38,6 @@ public class UserServiceImpl implements UserService {
     private static final String NICKNAME_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
     private static final int NICKNAME_SUFFIX_LEN = 6;
     private static final SecureRandom NICKNAME_RANDOM = new SecureRandom();
-    /** 用户类型：读者（个签只开放给作者与站长） */
-    private static final int ROLE_READER = 2;
-
     @Value("${JWT.longTime}")
     private long longTime;
     @Value("${JWT.shortTime}")
@@ -192,7 +191,7 @@ public class UserServiceImpl implements UserService {
         }
         // 个签只开放给作者与站长：读者提交的直接丢弃，不写库、不进待审
         boolean nicknameChanged = !Objects.equals(current.getNickname(), user.getNickname());
-        boolean signatureAllowed = current.getType() != ROLE_READER;
+        boolean signatureAllowed = current.getType() != CurrentUser.ROLE_READER;
         if (!signatureAllowed) {
             user.setSignature(null);
         }

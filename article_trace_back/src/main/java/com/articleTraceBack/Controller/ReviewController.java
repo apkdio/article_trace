@@ -1,7 +1,6 @@
 package com.articleTraceBack.Controller;
 
 import com.articleTraceBack.Service.Support.ReviewSummary;
-import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.Utils.CurrentUser;
 import com.articleTraceBack.pojo.Result;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,9 +17,6 @@ import java.util.Map;
 @RequestMapping("/review")
 public class ReviewController {
 
-    /** 站长角色 type */
-    private static final int ROLE_MASTER = 0;
-
     private final ReviewSummary reviewSummary;
 
     public ReviewController(ReviewSummary reviewSummary) {
@@ -30,14 +26,8 @@ public class ReviewController {
     /** 各类型待办数（站长）。固定返回 {@code article} / {@code avatar} / {@code authorApply} / {@code report} / {@code profile} 五个键。 */
     @GetMapping("/summary")
     public Result<Map<String, Integer>> summary() {
-        if (!isMaster()) {
-            throw new BusinessException("权限不足！");
-        }
+        CurrentUser.requireMaster();
         return Result.success(reviewSummary.counts());
     }
 
-    /** 当前登录用户是否为站长 */
-    private boolean isMaster() {
-        return CurrentUser.require().type() == ROLE_MASTER;
-    }
 }

@@ -58,7 +58,7 @@ public class CategoryController {
             throw new BusinessException("error", "类别不存在！");
         }
         // 创建人管自己的分类；站长管全站分类，不受创建人限制
-        if (session.type() != 0 && !Objects.equals(existing.getCreateUser(), uid)) {
+        if (!session.isMaster() && !Objects.equals(existing.getCreateUser(), uid)) {
             throw new BusinessException("error", "非法用户更新请求！");
         }
         String newCategoryName = category.getCategoryName();
@@ -86,7 +86,7 @@ public class CategoryController {
         if (ca == null) {
             throw new BusinessException("error", "文章类别不存在！");
         }
-        if (session.type() != 0 && !Objects.equals(ca.getCreateUser(), session.id())) {
+        if (!session.isMaster() && !Objects.equals(ca.getCreateUser(), session.id())) {
             throw new BusinessException("error", "非法用户删除请求！");
         }
         if (!categoryService.delete(id)) {

@@ -17,13 +17,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-/** 举报接口（统一前缀 {@code /report}）：提交只需登录，列表与处置走 {@code /manage} 由拦截器统一拦截；{@link #isMaster()} 保留作纵深防御。 */
+/** 举报接口（统一前缀 {@code /report}）：提交只需登录，列表与处置走 {@code /manage} 由拦截器统一拦截；{@link CurrentUser#requireMaster()} 保留作纵深防御。 */
 @RestController
 @RequestMapping("/report")
 public class ReportController {
-
-    /** 站长角色 type */
-    private static final int ROLE_MASTER = 0;
 
     /** report.reason 列长度 */
     private static final int MAX_REASON_LENGTH = 200;
@@ -60,9 +57,7 @@ public class ReportController {
     public Result<PageBean<Report>> list(@RequestParam(required = false) Integer status,
                                          @RequestParam(defaultValue = "1") int pageNum,
                                          @RequestParam(defaultValue = "10") int pageSize) {
-        if (!isMaster()) {
-            throw new BusinessException("权限不足！");
-        }
+        CurrentUser.requireMaster();
         return Result.success(reportService.list(status, pageNum, pageSize));
     }
 
@@ -70,9 +65,7 @@ public class ReportController {
     @PatchMapping("/manage/handle/{id}")
     public Result<String> handle(@PathVariable int id, @RequestParam boolean handled) {
         Integer handlerId = currentUserId();
-        if (!isMaster()) {
-            throw new BusinessException("权限不足！");
-        }
+        CurrentUser.requireMaster();
         if (!reportService.handle(id, handled, handlerId)) {
             throw new BusinessException("记录不存在或已处理！");
         }
@@ -84,8 +77,4 @@ public class ReportController {
         return CurrentUser.require().id();
     }
 
-    /** 当前登录用户是否为站长 */
-    private boolean isMaster() {
-        return CurrentUser.require().type() == ROLE_MASTER;
-    }
 }

@@ -1,5 +1,7 @@
 package com.articleTraceBack;
 
+import com.articleTraceBack.Utils.CurrentUser;
+
 import com.articleTraceBack.Controller.ReaderController;
 import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.Utils.RustFsUtil;
@@ -46,8 +48,8 @@ import static org.mockito.BDDMockito.given;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 public class ReaderInteractionControllerTest {
 
-    private static final int ROLE_AUTHOR = 1;
-    private static final int ROLE_READER = 2;
+    private static final int ROLE_AUTHOR = CurrentUser.ROLE_AUTHOR;
+    private static final int ROLE_READER = CurrentUser.ROLE_READER;
 
     @Autowired
     private ReaderController readerController;

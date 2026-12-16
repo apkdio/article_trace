@@ -1,5 +1,7 @@
 package com.articleTraceBack.Service;
 
+import com.articleTraceBack.Utils.CurrentUser;
+
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.mapper.AuthorApplyMapper;
 import com.articleTraceBack.pojo.AuthorApply;
@@ -24,11 +26,6 @@ public class AuthorApplyServiceImpl implements AuthorApplyService {
     private static final String SCENE_SUBMITTED = "author-apply-submitted";
     private static final String SCENE_APPROVED = "author-apply-approved";
     private static final String SCENE_REJECTED = "author-apply-rejected";
-
-    /** 站长角色 type */
-    private static final int ROLE_MASTER = 0;
-    /** 作者角色 type */
-    private static final int ROLE_AUTHOR = 1;
 
     private final AuthorApplyMapper applyMapper;
     private final UserService userService;
@@ -75,7 +72,7 @@ public class AuthorApplyServiceImpl implements AuthorApplyService {
         String who = (applicant == null)
                 ? ("用户#" + userId)
                 : (applicant.getNickname() + "（" + applicant.getUsername() + "）");
-        notificationService.notifyRole(ROLE_MASTER, SCENE_SUBMITTED, "新的作者申请",
+        notificationService.notifyRole(CurrentUser.ROLE_MASTER, SCENE_SUBMITTED, "新的作者申请",
                 who + " 提交了作者申请，请及时处理。");
         log.info("author apply submitted: userId={}, applyId={}", userId, apply.getId());
     }
@@ -159,7 +156,7 @@ public class AuthorApplyServiceImpl implements AuthorApplyService {
                 throw new BusinessException("申请不存在或已处理！");
             }
             // 提权失败会抛 BusinessException，事务整体回滚到待审
-            userService.changeType(applicantId, ROLE_AUTHOR);
+            userService.changeType(applicantId, CurrentUser.ROLE_AUTHOR);
         });
     }
 }

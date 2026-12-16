@@ -1,5 +1,7 @@
 package com.articleTraceBack;
 
+import com.articleTraceBack.Utils.CurrentUser;
+
 import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.Service.Support.ArticlePublishPolicy;
 import org.junit.jupiter.api.Test;
@@ -15,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 public class ArticlePublishPolicyTest {
 
     /** 站长 */
-    private static final int MASTER = ArticleService.ROLE_MASTER;
+    private static final int MASTER = CurrentUser.ROLE_MASTER;
     /** 作者（非站长） */
     private static final int WRITER = 1;
 

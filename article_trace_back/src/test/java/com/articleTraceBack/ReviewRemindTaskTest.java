@@ -1,5 +1,7 @@
 package com.articleTraceBack;
 
+import com.articleTraceBack.Utils.CurrentUser;
+
 import com.articleTraceBack.Service.AuthorApplyService;
 import com.articleTraceBack.Service.AvatarApplyService;
 import com.articleTraceBack.mapper.ArticleMapper;
@@ -47,7 +49,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 })
 public class ReviewRemindTaskTest {
 
-    private static final int ROLE_MASTER = 0;
     private static final String TITLE_ARTICLE = "有文章待审核";
     private static final String TITLE_AVATAR = "有头像待审核";
     private static final String TITLE_AUTHOR = "有作者申请待审批";
@@ -117,7 +118,7 @@ public class ReviewRemindTaskTest {
     }
 
     private User master() {
-        return userMapper.selectList(new QueryWrapper<User>().eq("type", ROLE_MASTER)).getFirst();
+        return userMapper.selectList(new QueryWrapper<User>().eq("type", CurrentUser.ROLE_MASTER)).getFirst();
     }
 
     private long remindCount(int receiverId, String title) {

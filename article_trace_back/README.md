@@ -851,7 +851,7 @@ notification:
 
 > 审批通过会把申请人提升为作者（type=1）并失效其登录态；提交与结果均通过站内信/邮件通知。
 >
-> `/manage/**` 下的接口同时受两道保护：拦截器的 URL 规则，以及 Controller 内的 `isMaster()`。
+> `/manage/**` 下的接口同时受两道保护：拦截器的 URL 规则，以及 Controller 内的 `CurrentUser.requireMaster()`。
 > 后者是纵深防御——URL 规则万一没配好，权限判断仍在。
 
 ### 头像审核 `/avatar`
@@ -869,7 +869,7 @@ notification:
 > `user_pic` 的读取侧（预签名、重置、缩略图补齐）一律按 pic 桶解析，而对象名里没有桶信息——
 > 不搬就会指向一个 pic 桶里不存在的对象，表现为头像裂图。搬不动则把记录退回待审，站长可重试。
 >
-> `/manage/**` 同样受拦截器 URL 规则与 `isMaster()` 两道保护。
+> `/manage/**` 同样受拦截器 URL 规则与 `CurrentUser.requireMaster()` 两道保护。
 >
 > 通知场景：提交 → 站长（`avatar-submitted: both`）；通过 → 申请人（`avatar-approved: inbox`，轻量告知不发邮件）；
 > 拒绝 → 申请人（`avatar-rejected: both`，邮件走 `avatar-rejected` 模板把理由送到）。
@@ -878,7 +878,7 @@ notification:
 
 用户对**文章 / 评论 / 用户**三种对象发起举报；`target_type` 与 `target_id` 一起确定唯一对象
 （三张表的 id 各自自增，单看 id 分不清指的是哪张表）。站长侧同样按 `/manage/**` 分段，
-受拦截器 URL 规则与 `isMaster()` 两道保护。
+受拦截器 URL 规则与 `CurrentUser.requireMaster()` 两道保护。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
@@ -912,7 +912,7 @@ notification:
 不新建统一审核表——前端 `ReviewCenter.vue` 只负责把四个面板收在一处。
 
 > 权限两层：`/review` 在 `spring.tokenCheck.notAllowUrl` 的 writer / reader 两侧都被挡（**四份配置都要同步**），
-> Controller 里另有 `isMaster()` 兜底。
+> Controller 里另有 `CurrentUser.requireMaster()` 兜底。
 
 ### 站内通知 `/notification`
 

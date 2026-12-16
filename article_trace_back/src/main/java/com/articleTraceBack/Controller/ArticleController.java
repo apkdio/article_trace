@@ -204,7 +204,7 @@ public class ArticleController {
         Map<String, Object> data = new HashMap<>();
         data.put("state", article.getState());
         data.put("sensitiveHit", hit);
-        if (hit && roleType == ArticleService.ROLE_MASTER) {
+        if (hit && roleType == CurrentUser.ROLE_MASTER) {
             data.put("sensitiveWords", article.getSensitiveWords());
         }
         return data;
@@ -215,13 +215,12 @@ public class ArticleController {
     public Result<String> deleteArticle(@RequestParam int articleId, String masterPass) {
         CurrentUser.Session me = CurrentUser.require();
         int uid = me.id();
-        int type = me.type();
         Article art = articleService.findArticleMetaById(articleId);
         if (art == null) {
             throw new BusinessException("error", "未找到文章!");
         }
         if (art.getCreateUser() != uid) {
-            if (type != 0) {
+            if (!me.isMaster()) {
                 throw new BusinessException("error", "非法用户删除请求！");
             }
             if (!Objects.equals(masterPass, masterPassword)) {
@@ -257,7 +256,7 @@ public class ArticleController {
         if (meta == null) {
             throw new BusinessException("error", "文章不存在！");
         }
-        if (me.type() != ArticleService.ROLE_MASTER && !Objects.equals(meta.getCreateUser(), me.id())) {
+        if (!me.isMaster() && !Objects.equals(meta.getCreateUser(), me.id())) {
             throw new ForbiddenException();
         }
         return Result.success(versionOf(meta));
@@ -266,8 +265,7 @@ public class ArticleController {
     /** 版本探针（批量，站长）：审核列表轮询用，一次最多 50 篇 */
     @PostMapping("/versions")
     public Result<List<Map<String, Object>>> articleVersions(@RequestBody List<Integer> ids) {
-        CurrentUser.Session me = CurrentUser.require();
-        if (me.type() != ArticleService.ROLE_MASTER) {
+        if (!CurrentUser.require().isMaster()) {
             throw new ForbiddenException();
         }
         if (ids == null || ids.isEmpty()) {
@@ -293,7 +291,7 @@ public class ArticleController {
     @PostMapping("/review-lock/{id}")
     public Result<String> acquireReviewLock(@PathVariable int id) {
         CurrentUser.Session me = CurrentUser.require();
-        if (me.type() != ArticleService.ROLE_MASTER) {
+        if (!me.isMaster()) {
             throw new ForbiddenException();
         }
         if (articleService.findArticleMetaById(id) == null) {
@@ -309,7 +307,7 @@ public class ArticleController {
     @DeleteMapping("/review-lock/{id}")
     public Result<String> releaseReviewLock(@PathVariable int id) {
         CurrentUser.Session me = CurrentUser.require();
-        if (me.type() != ArticleService.ROLE_MASTER) {
+        if (!me.isMaster()) {
             throw new ForbiddenException();
         }
         articleReviewLock.release(id, me.id());
@@ -333,10 +331,7 @@ public class ArticleController {
         if (search == null || search.isBlank()) {
             searchType = null;
         }
-        CurrentUser.Session me = CurrentUser.require();
-        if (me.type() != ArticleService.ROLE_MASTER) {
-            throw new BusinessException("error", "权限不足！");
-        }
+        CurrentUser.Session me = CurrentUser.requireMaster();
         Integer userId = me.id();
         int totalArticles = articleService.findAllArticlesCountInMaster(categoryId, state, userId, search, searchType, null);
         // 没有数据**不是错误**：返回空页让前端照常渲染空表即可。
@@ -356,10 +351,7 @@ public class ArticleController {
     public Result<String> assessArticle(@RequestParam int id, @RequestParam int state,
                                         @RequestParam(required = false) String rejectReason,
                                         @RequestParam(required = false) Long version) {
-        CurrentUser.Session me = CurrentUser.require();
-        if (me.type() != ArticleService.ROLE_MASTER) {
-            throw new BusinessException("error", "权限不足！");
-        }
+        CurrentUser.Session me = CurrentUser.requireMaster();
         // 审核只做「通过 / 驳回」；不先拦住非法目标状态，会被 updateState 挡下后误报成「刚被修改」
         if (state != ArticleService.STATE_PUBLISHED && state != ArticleService.STATE_REJECTED) {
             throw new BusinessException("state", "只能通过（1）或驳回（3）！");

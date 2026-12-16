@@ -18,13 +18,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-/** 作者申请接口（统一前缀 {@code /applyAuthor}）。站长侧统一走 {@code /applyAuthor/manage/**}，便于拦截器按 URL 整体拦截；{@link #isMaster()} 保留作纵深防御。 */
+/** 作者申请接口（统一前缀 {@code /applyAuthor}）。站长侧统一走 {@code /applyAuthor/manage/**}，便于拦截器按 URL 整体拦截；{@link CurrentUser#requireMaster()} 保留作纵深防御。 */
 @RestController
 @RequestMapping("/applyAuthor")
 public class AuthorApplyController {
-
-    /** 站长角色 type */
-    private static final int ROLE_MASTER = 0;
 
     private final AuthorApplyService applyService;
     private final SiteFeatureProperties siteFeatures;
@@ -60,9 +57,7 @@ public class AuthorApplyController {
     public Result<PageBean<AuthorApply>> list(@RequestParam(required = false) Integer status,
                                               @RequestParam(defaultValue = "1") int pageNum,
                                               @RequestParam(defaultValue = "10") int pageSize) {
-        if (!isMaster()) {
-            throw new BusinessException("权限不足！");
-        }
+        CurrentUser.requireMaster();
         return Result.success(applyService.list(status, pageNum, pageSize));
     }
 
@@ -72,9 +67,7 @@ public class AuthorApplyController {
                                  @RequestParam boolean pass,
                                  @RequestParam(required = false) String rejectReason) {
         Integer reviewerId = currentUserId();
-        if (!isMaster()) {
-            throw new BusinessException("权限不足！");
-        }
+        CurrentUser.requireMaster();
         applyService.review(id, pass, rejectReason, reviewerId);
         return Result.success();
     }
@@ -84,8 +77,4 @@ public class AuthorApplyController {
         return CurrentUser.require().id();
     }
 
-    /** 当前登录用户是否为站长 */
-    private boolean isMaster() {
-        return CurrentUser.require().type() == ROLE_MASTER;
-    }
 }
