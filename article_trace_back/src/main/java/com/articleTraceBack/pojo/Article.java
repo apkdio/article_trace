@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.*;
 import lombok.Data;
@@ -84,6 +85,30 @@ public class Article {
 
     @TableField(exist = false)
     private String coverThumbSrc;
+
+    /** 收藏时间：仅「我的收藏」列表返回 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    @TableField(exist = false)
+    private LocalDateTime favoriteTime;
+
+    /** 全站点赞数 / 收藏数：仅详情接口填充 */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @TableField(exist = false)
+    private Long likeCount;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @TableField(exist = false)
+    private Long favoriteCount;
+
+    /** 当前登录者是否已点赞 / 收藏：仅详情接口填充，未登录为 false */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @TableField(exist = false)
+    private Boolean liked;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @TableField(exist = false)
+    private Boolean favorited;
 
     /** 清掉只该给审核方看的字段（如 {@code sensitiveWords}），面向非站长的响应必须先过这里。 */
     public static void hideSensitiveDetail(List<Article> articles) {
