@@ -7,6 +7,7 @@ import {
     HomeFilled,
     Management,
     Promotion,
+    Star,
     Tools,
     User,
     UserFilled
@@ -91,6 +92,12 @@ onMounted(() => {
                         <EditPen/>
                     </el-icon>
                     <span>修改密码</span>
+                </el-menu-item>
+                <el-menu-item index="/user/favorites">
+                    <el-icon>
+                        <Star/>
+                    </el-icon>
+                    <span>我的收藏</span>
                 </el-menu-item>
                 <el-menu-item index="/user/accountManage" v-if="userInfoStore().type === 0">
                     <el-icon>

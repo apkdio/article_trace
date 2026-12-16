@@ -102,7 +102,7 @@ class TokenCheckTest {
         for (String uri : new String[]{
                 "/reader/getArticles", "/reader/article/3", "/reader/article/hotArticles", "/reader/comments",
                 "/reader/writerInfo", "/reader/masterInfo", "/reader/addComment", "/reader/deleteComment",
-                "/reader/like/3", "/reader/favorite/3", "/reader/favorites",
+                "/reader/like/3", "/reader/favorite/3", "/user/favorites",
                 "/user/userInfo", "/user/update", "/user/updatePass",
                 "/user/nowLogo", "/user/updateUserLogo", "/user/removeUserLogo",
                 "/applyAuthor", "/applyAuthor/mine", "/avatar/mine", "/report",
@@ -140,9 +140,12 @@ class TokenCheckTest {
     @Test
     void missingTokenThrowsNotLoggedIn() {
         TokenCheck check = new TokenCheck(null, null, mock(UserMapper.class));
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/article/list");
-        assertThrows(NotLoggedInException.class,
-                () -> check.preHandle(request, new MockHttpServletResponse(), new Object()));
+        for (String uri : new String[]{"/article/list", "/user/favorites"}) {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
+            assertThrows(NotLoggedInException.class,
+                    () -> check.preHandle(request, new MockHttpServletResponse(), new Object()),
+                    "未登录应被拦: " + uri);
+        }
     }
 
     /**
@@ -153,7 +156,7 @@ class TokenCheckTest {
     void readerEndpointsPassAnonymously() {
         TokenCheck check = new TokenCheck(null, null, mock(UserMapper.class));
         for (String uri : new String[]{"/reader/article/3", "/reader/like/3", "/reader/favorite/3",
-                "/reader/favorites", "/reader/addComment"}) {
+                "/reader/addComment"}) {
             MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
             assertTrue(check.preHandle(request, new MockHttpServletResponse(), new Object()),
                     "匿名应放行: " + uri);

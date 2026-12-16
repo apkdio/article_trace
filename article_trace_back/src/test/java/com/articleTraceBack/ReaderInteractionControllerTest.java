@@ -3,6 +3,7 @@ package com.articleTraceBack;
 import com.articleTraceBack.Utils.CurrentUser;
 
 import com.articleTraceBack.Controller.ReaderController;
+import com.articleTraceBack.Controller.UserController;
 import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.Utils.RustFsUtil;
 import com.articleTraceBack.Utils.ThreadLocalUtil;
@@ -53,6 +54,9 @@ public class ReaderInteractionControllerTest {
 
     @Autowired
     private ReaderController readerController;
+
+    @Autowired
+    private UserController userController;
 
     @Autowired
     private ArticleService articleService;
@@ -218,7 +222,7 @@ public class ReaderInteractionControllerTest {
 
         assertThrows(NotLoggedInException.class, () -> readerController.like(a.getId()));
         assertThrows(NotLoggedInException.class, () -> readerController.favorite(a.getId()));
-        assertThrows(NotLoggedInException.class, () -> readerController.favorites(1, 10, null, null));
+        assertThrows(NotLoggedInException.class, () -> userController.favorites(1, 10, null, null));
     }
 
     @Test
@@ -242,7 +246,7 @@ public class ReaderInteractionControllerTest {
         // 草稿直接落库模拟「收藏后作者撤回」：收藏记录还在，但列表不应展示
         interactionMapper.insertFavorite(reader, draft.getId(), LocalDateTime.now());
 
-        PageBean<Article> all = readerController.favorites(1, 10, null, null).getData();
+        PageBean<Article> all = userController.favorites(1, 10, null, null).getData();
         assertEquals(3, all.getTotal(), "草稿不进入收藏列表");
         assertEquals(List.of(a2.getId(), a3.getId(), a1.getId()),
                 all.getItems().stream().map(Article::getId).toList(), "按收藏时间倒序");
@@ -252,23 +256,23 @@ public class ReaderInteractionControllerTest {
         assertNotNull(firstItem.getCategoryName());
         assertEquals(0L, firstItem.getViews());
 
-        PageBean<Article> byTitle = readerController.favorites(1, 10, token, 0).getData();
+        PageBean<Article> byTitle = userController.favorites(1, 10, token, 0).getData();
         assertEquals(2, byTitle.getTotal(), "只在自己收藏范围内按标题过滤，草稿不算");
         assertEquals(2, byTitle.getItems().size());
         assertTrue(byTitle.getItems().stream().allMatch(i -> i.getTitle().contains(token)));
 
-        PageBean<Article> defaultType = readerController.favorites(1, 10, token, null).getData();
+        PageBean<Article> defaultType = userController.favorites(1, 10, token, null).getData();
         assertEquals(2, defaultType.getTotal(), "带词不指定类型按标题处理");
 
-        PageBean<Article> byAuthor = readerController.favorites(1, 10, authorNick, 1).getData();
+        PageBean<Article> byAuthor = userController.favorites(1, 10, authorNick, 1).getData();
         assertEquals(3, byAuthor.getTotal(), "按作者昵称命中全部已发布收藏");
 
-        PageBean<Article> noMatch = readerController.favorites(1, 10, "zz肯定搜不到" + uniqueTag(), 0).getData();
+        PageBean<Article> noMatch = userController.favorites(1, 10, "zz肯定搜不到" + uniqueTag(), 0).getData();
         assertEquals(0, noMatch.getTotal());
         assertTrue(noMatch.getItems().isEmpty());
 
         loginAs(otherReader, ROLE_READER);
-        assertEquals(0, readerController.favorites(1, 10, null, null).getData().getTotal(), "不返回别人的收藏");
+        assertEquals(0, userController.favorites(1, 10, null, null).getData().getTotal(), "不返回别人的收藏");
     }
 
     @Test
@@ -278,20 +282,20 @@ public class ReaderInteractionControllerTest {
         Article a = newArticle(author, "zz下架恢复", 1);
         loginAs(reader, ROLE_READER);
         readerController.favorite(a.getId());
-        assertEquals(1, readerController.favorites(1, 10, null, null).getData().getTotal());
+        assertEquals(1, userController.favorites(1, 10, null, null).getData().getTotal());
 
         Article toPending = new Article();
         toPending.setId(a.getId());
         toPending.setState(2);
         articleMapper.updateById(toPending);
-        assertEquals(0, readerController.favorites(1, 10, null, null).getData().getTotal(),
+        assertEquals(0, userController.favorites(1, 10, null, null).getData().getTotal(),
                 "撤回待审期间从收藏列表消失");
 
         Article backPublished = new Article();
         backPublished.setId(a.getId());
         backPublished.setState(1);
         articleMapper.updateById(backPublished);
-        assertEquals(1, readerController.favorites(1, 10, null, null).getData().getTotal(),
+        assertEquals(1, userController.favorites(1, 10, null, null).getData().getTotal(),
                 "重新发布后自动回来");
     }
 

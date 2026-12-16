@@ -18,5 +18,5 @@ export function unfavoriteArticleService(articleId) {
 
 /** 我的收藏分页（仅已发布文章，按收藏时间倒序）；search 为空不过滤，searchType 0 标题 / 1 作者 */
 export function getMyFavoritesService(conditions) {
-    return request.get("/reader/favorites", {params: conditions})
+    return request.get("/user/favorites", {params: conditions})
 }

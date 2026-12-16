@@ -98,19 +98,6 @@ public class ReaderController {
         return Result.success(articleService.unfavorite(articleId, userId));
     }
 
-    /** 我的收藏分页（需登录；仅已发布文章，按收藏时间倒序） */
-    @GetMapping("/favorites")
-    public Result<PageBean<Article>> favorites(
-            @RequestParam(defaultValue = "1") int pageNum,
-            @RequestParam(defaultValue = "10") int pageSize,
-            @RequestParam(required = false) String search,
-            @RequestParam(required = false) Integer searchType) {
-        int userId = CurrentUser.require().id();
-        pageNum = PageUtil.normalizePageNum(pageNum);
-        pageSize = PageUtil.normalizePageSize(pageSize);
-        return Result.success(articleService.findMyFavorites(userId, pageNum, pageSize, search, searchType));
-    }
-
     /** 作者信息（头像、发文数等） */
     @GetMapping("/writerInfo")
     public Result<WriterInfo> getWriterInfo(@RequestParam String nickName) {

@@ -582,8 +582,8 @@ notification:
 
 - **写直接落 MySQL**：方法并在 `ArticleServiceImpl`（不另开服务，复用文章常量与关键词归一化）里，先校验文章存在且 `state = 1`（未发布与不存在同一句「文章不存在！」，不泄露未发布内容）再 `insert`；重复操作撞唯一索引 `DuplicateKeyException` 视为幂等成功；取消按 `(user_id, article_id)` 幂等删。
 - **计数实时 `COUNT`**：不引 Redis 缓冲（需要精确读回「我点过没有」且允许取消，量级也远小于浏览量）；详情接口把 `likeCount / favoriteCount / liked / favorited` 填进 `Article` 的瞬态字段，未登录固定 `false`。
-- **我的收藏**：`ArticleInteractionMapper.findMyFavorites / countMyFavorites` 联表 `article / user / category`，只返回 `a.state = 1` 且按收藏时间倒序；`search / searchType` 口径同公开列表（0 标题 / 1 作者，空串不过滤）；`total` 与列表同条件。
-- **鉴权**：`/reader/**` 在 `TokenCheck` 里一律匿名放行（带合法令牌且与库中一致时还原身份），点赞 / 收藏 / 我的收藏由 Controller 用 `CurrentUser.require()` 要求登录，未登录直接 401。
+- **我的收藏**：`GET /user/favorites`（挂在用户域，所有角色共用，走 `TokenCheck` 的严格登录分支）；`ArticleInteractionMapper.findMyFavorites / countMyFavorites` 联表 `article / user / category`，只返回 `a.state = 1` 且按收藏时间倒序；`search / searchType` 口径同公开列表（0 标题 / 1 作者，空串不过滤）；`total` 与列表同条件。
+- **鉴权**：`/user/favorites` 在 `/user/**` 下由 `TokenCheck` 做完整登录校验（JWT + Redis + 库身份）；`/reader/**` 一律匿名放行，点赞 / 收藏由 Controller 用 `CurrentUser.require()` 要求登录，未登录直接 401。
 - 一致性取舍（为什么不照搬浏览量的 Redis 缓冲、下架收藏如何展示等）见本机 `docs/reader-interaction-plan.md`（临时开发文档，不入库）。
 
 ## 数据库设计
@@ -774,6 +774,7 @@ notification:
 | POST | `/user/login` | 登录（失败 3 次后需携带图形验证码；10 次锁定 5 分钟）|
 | GET | `/user/loginCheck` | 登录态校验 |
 | GET | `/user/userInfo` | 获取个人信息 |
+| GET | `/user/favorites` | 我的收藏分页（需登录，所有角色共用）；按收藏时间倒序，`search / searchType`（0 标题 / 1 作者）可选，只返回已发布文章，每条带 `favoriteTime` |
 | GET | `/user/nowLogo` | **只**取当前生效头像三个字段（`userPic` / `userPicSrc` / `userPicThumbSrc`），比 `userInfo` 轻；头像页提交/重置后、以及前端应用启动时回写 store 用它 |
 | PATCH | `/user/update` | 更新信息 |
 | PATCH | `/user/updateUserLogo` | 提交待审头像（进 avatar 桶并建待审记录，**不**直接改 `user_pic`；站长审批通过后才生效）|
@@ -830,9 +831,8 @@ notification:
 | DELETE | `/reader/like/{articleId}` | 取消点赞（幂等，需登录）；返回 `liked / likeCount` |
 | PUT | `/reader/favorite/{articleId}` | 收藏（幂等，需登录）；返回 `favorited / favoriteCount` |
 | DELETE | `/reader/favorite/{articleId}` | 取消收藏（幂等，需登录）；返回 `favorited / favoriteCount` |
-| GET | `/reader/favorites` | 我的收藏分页（需登录）；按收藏时间倒序，`search / searchType`（0 标题 / 1 作者）可选，只返回已发布文章，每条带 `favoriteTime` |
 
-> 除点赞 / 收藏 / 我的收藏（需登录，未登录 401）外，其余接口未登录可读，但**不回 `username`（登录名）**——昵称 / 个签 / 头像 / 邮箱（联系用）够公开页用了，
+> 除点赞 / 收藏（需登录，未登录 401）外，其余接口未登录可读，但**不回 `username`（登录名）**——昵称 / 个签 / 头像 / 邮箱（联系用）够公开页用了，
 > 登录名与密码是一对，公开等于把爆破目标送出去。`email` 是有意保留的联系方式。
 
 ### 作者申请 `/applyAuthor`

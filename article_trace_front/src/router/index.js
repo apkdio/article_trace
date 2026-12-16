@@ -93,6 +93,12 @@ const routes = [
                 meta: {noTransition: true, title: "修改密码", roles: [0, 1]}
             },
             {
+                path: "/user/favorites",
+                component: myFavorites,
+                name: "UserFavorites",
+                meta: {noTransition: true, title: "我的收藏", roles: [0, 1]}
+            },
+            {
                 path: "/user/accountManage",
                 component: accountManage,
                 name: "AccountManage",

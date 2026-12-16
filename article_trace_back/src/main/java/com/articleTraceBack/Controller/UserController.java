@@ -4,6 +4,7 @@ import com.articleTraceBack.Utils.*;
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.config.SiteFeatureProperties;
 
+import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.Service.AvatarApplyService;
 import com.articleTraceBack.Service.CaptchaService;
 import com.articleTraceBack.Service.EmailCodeService;
@@ -39,6 +40,7 @@ public class UserController {
     private static final long MAX_LOGO_SIZE = 2L * 1024 * 1024;
 
     private final UserService userService;
+    private final ArticleService articleService;
     private final JwtUtil jwtUtil;
     private final AvatarApplyService avatarApplyService;
     private final EmailCodeService emailCodeService;
@@ -59,11 +61,12 @@ public class UserController {
     @Value("${JWT.cookieSecure:false}")
     private boolean cookieSecure;
 
-    public UserController(UserService userService, JwtUtil jwtUtil, AvatarApplyService avatarApplyService,
-                          EmailCodeService emailCodeService,
+    public UserController(UserService userService, ArticleService articleService, JwtUtil jwtUtil,
+                          AvatarApplyService avatarApplyService, EmailCodeService emailCodeService,
                           CaptchaService captchaService, LoginAttemptService loginAttemptService,
                           SiteFeatureProperties siteFeatures) {
         this.userService = userService;
+        this.articleService = articleService;
         this.jwtUtil = jwtUtil;
         this.avatarApplyService = avatarApplyService;
         this.emailCodeService = emailCodeService;
@@ -281,6 +284,19 @@ public class UserController {
         }
         user.setArticlesTotal(userService.countPublishedArticles(uid));
         return Result.success(user);
+    }
+
+    /** 我的收藏分页（需登录；仅已发布文章，按收藏时间倒序；所有角色共用） */
+    @GetMapping("/favorites")
+    public Result<PageBean<Article>> favorites(
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Integer searchType) {
+        int userId = CurrentUser.require().id();
+        pageNum = PageUtil.normalizePageNum(pageNum);
+        pageSize = PageUtil.normalizePageSize(pageSize);
+        return Result.success(articleService.findMyFavorites(userId, pageNum, pageSize, search, searchType));
     }
 
     /** 修改昵称 / 邮箱 */
