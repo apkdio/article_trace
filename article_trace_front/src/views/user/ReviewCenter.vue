@@ -49,7 +49,7 @@ watch(activeType, () => {
 
 <template>
   <div class="review-center-container">
-    <PageHeader title="审核中心" subtitle="集成站内的所有审核模块"/>
+    <PageHeader title="审核中心"/>
 
     <div class="review-body">
       <aside class="type-list" v-loading="loading">

@@ -125,7 +125,7 @@ const handleClose = (done) => {
 
 <template>
   <div class="category-manage-main">
-    <PageHeader title="文章分类管理" subtitle="维护文章的分类体系，方便内容归档与检索">
+    <PageHeader title="文章分类管理">
       <template #actions>
         <el-button :icon="Refresh" circle @click="getCategories" title="刷新数据"/>
         <el-button type="primary" :icon="Plus" size="large" @click="showAddCategory=true;state=1">新增分类</el-button>

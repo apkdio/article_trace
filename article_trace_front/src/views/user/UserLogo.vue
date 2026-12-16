@@ -165,7 +165,7 @@ const uploadSubmit = async () => {
 
 <template>
   <div class="user-avatar-container">
-    <PageHeader title="更换头像" subtitle="上传个性图片，展示独特自我"/>
+    <PageHeader title="更换头像"/>
 
     <div class="avatar-content">
       <el-row :gutter="40">

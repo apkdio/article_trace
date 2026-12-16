@@ -93,7 +93,7 @@ const updateUserInfo = () => {
 </script>
 
 <template>
-  <InfoFormShell title="基本资料" subtitle="管理您的账户信息，便于其他用户更好地了解您">
+  <InfoFormShell title="基本资料">
     <el-row>
         <el-col :xs="24" :sm="20" :md="16" :lg="12">
           <el-form

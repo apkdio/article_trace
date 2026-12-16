@@ -62,7 +62,7 @@ const updateUserPass = () => {
 </script>
 
 <template>
-  <InfoFormShell title="修改密码" subtitle="定期修改账户密码，提高账户的安全性">
+  <InfoFormShell title="修改密码">
     <el-row>
         <el-col :xs="24" :sm="20" :md="16" :lg="12">
           <el-form

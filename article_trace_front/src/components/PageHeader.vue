@@ -9,7 +9,7 @@ defineProps({
     <div class="page-header">
         <div class="title-group">
             <h2 class="main-title">{{ title }}</h2>
-            <p class="sub-tip">{{ subtitle }}</p>
+            <p v-if="subtitle" class="sub-tip">{{ subtitle }}</p>
         </div>
         <div v-if="$slots.actions" class="header-actions">
             <slot name="actions"></slot>

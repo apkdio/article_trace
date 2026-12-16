@@ -150,7 +150,7 @@ const changeUserType = (id, type) => {
 <template>
 
   <div class="account-manage-container" v-loading="isLoading" element-loading-text="加载账号数据...">
-    <PageHeader title="站内账号管理" subtitle="监控系统用户活跃度，管理权限与账户安全"/>
+    <PageHeader title="站内账号管理"/>
 
     <template v-if="!isLoading">
       <el-row :gutter="20" class="stat-section" style="margin-bottom: 16px">

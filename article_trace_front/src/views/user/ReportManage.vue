@@ -147,7 +147,7 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.confirm(
 
 <template>
   <div class="report-manage-container">
-    <PageHeader v-if="!embedded" title="举报处理" subtitle="处理用户提交的举报。内容本身的处置走原有按钮，本页只记「谁报了谁、处理了没有」"/>
+    <PageHeader v-if="!embedded" title="举报处理"/>
 
     <div class="toolbar">
       <el-radio-group v-model="filter" @change="onFilterChange">

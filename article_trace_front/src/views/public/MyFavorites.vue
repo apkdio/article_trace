@@ -101,7 +101,7 @@ onMounted(load)
 
 <template>
   <div class="my-favorites">
-    <PageHeader title="我的收藏" subtitle="收藏的文章按收藏时间倒序排列，仅展示当前已发布的文章"/>
+    <PageHeader title="我的收藏" />
 
     <div class="favorites-toolbar">
       <div class="search-input-composite">

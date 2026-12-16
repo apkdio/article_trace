@@ -785,7 +785,7 @@ const refreshAfterDelete = async () => {
 
 <template>
   <div class="article-manage-container">
-    <PageHeader title="文章管理" subtitle="在这里发布和管理您的所有创作内容">
+    <PageHeader title="文章管理">
       <template #actions>
         <el-button type="primary" :icon="Plus" size="large" @click="openAddDrawer">添加文章</el-button>
       </template>

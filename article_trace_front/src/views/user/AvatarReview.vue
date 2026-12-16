@@ -104,7 +104,7 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
 
 <template>
   <div class="avatar-review-container">
-    <PageHeader v-if="!embedded" title="头像审核" subtitle="审核用户提交的新头像，通过后立即生效"/>
+    <PageHeader v-if="!embedded" title="头像审核"/>
 
     <div class="toolbar">
       <el-radio-group v-model="filter" @change="onFilterChange">

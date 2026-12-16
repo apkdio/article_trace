@@ -10,7 +10,7 @@ defineProps({
         <div class="info-header">
             <div class="title-section">
                 <h2 class="main-title">{{ title }}</h2>
-                <p class="sub-title">{{ subtitle }}</p>
+                <p v-if="subtitle" class="sub-title">{{ subtitle }}</p>
             </div>
         </div>
 
