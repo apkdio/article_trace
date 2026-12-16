@@ -48,7 +48,11 @@ const load = async () => {
     if (seq !== requestSeq) return
     favorites.value = []
     total.value = 0
-    ElMessage.error('服务器响应失败！')
+    // 401 / 403 由 request 拦截器统一提示，别连弹两条
+    const status = e?.response?.status
+    if (status !== 401 && status !== 403) {
+      ElMessage.error('服务器响应失败！')
+    }
   } finally {
     if (seq === requestSeq) loading.value = false
   }
