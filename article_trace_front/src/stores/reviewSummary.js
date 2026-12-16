@@ -7,7 +7,7 @@ import {getReviewSummary} from "@/api/review.js";
  * 处置成功后 emit('handled') → refresh()，两处同步刷新；刻意不做持久化（服务端状态快照）。
  */
 export const reviewSummaryStore = defineStore("reviewSummary", () => {
-    const counts = ref({article: 0, avatar: 0, authorApply: 0, report: 0})
+    const counts = ref({article: 0, avatar: 0, authorApply: 0, report: 0, profile: 0})
 
     /** 拉一次最新计数；失败不抛，保持上一次的值（角标不该因为一次网络抖动清空） */
     async function refresh() {
