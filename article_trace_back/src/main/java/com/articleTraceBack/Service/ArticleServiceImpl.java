@@ -49,6 +49,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import com.articleTraceBack.constant.ArticleState;
+import com.articleTraceBack.constant.ReasonLimits;
 
 @Slf4j
 @Service
@@ -712,7 +713,7 @@ public class ArticleServiceImpl implements ArticleService {
                 .setSql("version = version + 1")
                 .set("state", state)
                 // 驳回记理由；通过发布时清掉上一条，避免「已发布」还挂着旧理由
-                .set("reject_reason", state == ArticleState.REJECTED ? truncate(reason, 200) : null);
+                .set("reject_reason", state == ArticleState.REJECTED ? truncate(reason, ReasonLimits.MAX_REASON_LENGTH) : null);
         if (state == ArticleState.PUBLISHED) {
             // 审核完毕的文章不再挂「命中违禁词」标记：当初已判无伤、或那个词早已从词表移除，
             // 再当敏感稿排在待审列表前面毫无意义。命中的词留在 sensitive_words 里，排查与调词表时还要看。

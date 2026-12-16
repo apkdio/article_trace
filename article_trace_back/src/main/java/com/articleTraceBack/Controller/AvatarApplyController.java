@@ -15,14 +15,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 import com.articleTraceBack.annotation.RequireRole;
+import com.articleTraceBack.constant.ReasonLimits;
 
 /** 头像审核接口（统一前缀 {@code /avatar}）：用户侧查自己的待审状态，站长侧审批走 {@code /avatar/manage/**} 由拦截器统一拦截；提交入口在 {@code PATCH /user/updateUserLogo}。 */
 @RestController
 @RequestMapping("/avatar")
 public class AvatarApplyController {
-
-    /** reject_reason 列长度 */
-    private static final int MAX_REASON_LENGTH = 200;
 
     private final AvatarApplyService avatarApplyService;
 
@@ -58,8 +56,8 @@ public class AvatarApplyController {
         if (!pass && (rejectReason == null || rejectReason.isBlank())) {
             throw new BusinessException("拒绝时必须填写理由！");
         }
-        if (rejectReason != null && rejectReason.length() > MAX_REASON_LENGTH) {
-            throw new BusinessException("拒绝理由过长（最多 " + MAX_REASON_LENGTH + " 字）！");
+        if (rejectReason != null && rejectReason.length() > ReasonLimits.MAX_REASON_LENGTH) {
+            throw new BusinessException("拒绝理由过长（最多 " + ReasonLimits.MAX_REASON_LENGTH + " 字）！");
         }
         avatarApplyService.review(id, pass, rejectReason, reviewerId);
         return Result.success();

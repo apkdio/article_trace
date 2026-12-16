@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 import com.articleTraceBack.annotation.RequireRole;
+import com.articleTraceBack.constant.ReasonLimits;
 
 /** 作者申请接口（统一前缀 {@code /applyAuthor}）。站长侧统一走 {@code /applyAuthor/manage/**}，便于拦截器按 URL 整体拦截；{@link CurrentUser#requireMaster()} 保留作纵深防御。 */
 @RestController
@@ -71,6 +72,9 @@ public class AuthorApplyController {
                                  @RequestParam(required = false) String rejectReason) {
         Integer reviewerId = currentUserId();
         CurrentUser.requireMaster();
+        if (rejectReason != null && rejectReason.length() > ReasonLimits.MAX_REASON_LENGTH) {
+            throw new BusinessException("拒绝理由过长（最多 " + ReasonLimits.MAX_REASON_LENGTH + " 字）！");
+        }
         applyService.review(id, pass, rejectReason, reviewerId);
         return Result.success();
     }

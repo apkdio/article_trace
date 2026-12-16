@@ -15,14 +15,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 import com.articleTraceBack.annotation.RequireRole;
+import com.articleTraceBack.constant.ReasonLimits;
 
 /** 昵称 / 个签审核接口（前缀 {@code /profile}）：提交入口在 {@code PATCH /user/update}，站长审批走 {@code /profile/manage/**}。 */
 @RestController
 @RequestMapping("/profile")
 public class ProfileApplyController {
-
-    /** reject_reason 列长度 */
-    private static final int MAX_REASON_LENGTH = 200;
 
     private final ProfileApplyService profileApplyService;
 
@@ -51,8 +49,8 @@ public class ProfileApplyController {
         if (!pass && (rejectReason == null || rejectReason.isBlank())) {
             throw new BusinessException("拒绝时必须填写理由！");
         }
-        if (rejectReason != null && rejectReason.length() > MAX_REASON_LENGTH) {
-            throw new BusinessException("拒绝理由过长（最多 " + MAX_REASON_LENGTH + " 字）！");
+        if (rejectReason != null && rejectReason.length() > ReasonLimits.MAX_REASON_LENGTH) {
+            throw new BusinessException("拒绝理由过长（最多 " + ReasonLimits.MAX_REASON_LENGTH + " 字）！");
         }
         profileApplyService.review(id, pass, rejectReason, reviewerId);
         return Result.success();

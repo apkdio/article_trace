@@ -17,14 +17,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 import com.articleTraceBack.annotation.RequireRole;
+import com.articleTraceBack.constant.ReasonLimits;
 
 /** 举报接口（统一前缀 {@code /report}）：提交只需登录，列表与处置走 {@code /manage} 由拦截器统一拦截；{@link CurrentUser#requireMaster()} 保留作纵深防御。 */
 @RestController
 @RequestMapping("/report")
 public class ReportController {
-
-    /** report.reason 列长度 */
-    private static final int MAX_REASON_LENGTH = 200;
 
     private final ReportService reportService;
 
@@ -43,8 +41,8 @@ public class ReportController {
         if (reason.isEmpty()) {
             throw new BusinessException("请填写举报理由！");
         }
-        if (reason.length() > MAX_REASON_LENGTH) {
-            throw new BusinessException("举报理由过长（最多 " + MAX_REASON_LENGTH + " 字）！");
+        if (reason.length() > ReasonLimits.MAX_REASON_LENGTH) {
+            throw new BusinessException("举报理由过长（最多 " + ReasonLimits.MAX_REASON_LENGTH + " 字）！");
         }
         if (!reportService.submit(reporterId, report.getTargetType(), report.getTargetId(), reason)) {
             // submit 的 false 覆盖：类型不支持 / 对象不存在 / 不能举报自己 / 已举报过 / 写库失败

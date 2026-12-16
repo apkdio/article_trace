@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import com.articleTraceBack.constant.ReasonLimits;
 
 /** 举报实现：处置走乐观 CAS（影响行数不为 1 视为已被处理，不再发通知）；本类不碰被举报内容。 */
 @Slf4j
@@ -29,9 +30,6 @@ public class ReportServiceImpl implements ReportService {
     private static final String SCENE_HANDLED = "report-handled";
     private static final String SCENE_REJECTED = "report-rejected";
     private static final String SCENE_NOTICE = "report-notice";
-
-    /** 与 report.reason 列长度一致 */
-    private static final int MAX_REASON_LENGTH = 200;
 
     /** 列表里评论摘要的截断长度 */
     private static final int SUMMARY_LENGTH = 40;
@@ -62,7 +60,7 @@ public class ReportServiceImpl implements ReportService {
         if (!isValidTargetType(targetType)) {
             return false;
         }
-        if (reason == null || reason.isBlank() || reason.length() > MAX_REASON_LENGTH) {
+        if (reason == null || reason.isBlank() || reason.length() > ReasonLimits.MAX_REASON_LENGTH) {
             return false;
         }
         Integer ownerId = ownerOf(targetType, targetId);
