@@ -146,7 +146,7 @@ article_trace_back/
 **流程**：登录成功 → 后端签发 JWT、→ 存入 Redis → 以 **HttpOnly Cookie**（`article_trace_token`）下发。后续请求由浏览器自动携带该 Cookie，`TokenCheck` 拦截器从 Cookie 读取并校验。
 - **JWT 有效期**：勾选「记住我」为 72 小时（`longTime`），否则 24 小时（`shortTime`）。
 - **Cookie 安全开关**：`JWT.cookieSecure`（容器侧由 `JWT_COOKIE_SECURE` 透传）。
-- **三层校验**：每个请求 `TokenCheck` 都先尝试认证——解析 JWT → 与 Redis 中存储的 Token 比对（单点登录）→ 按登录名回库轻量核对 `id` 与 `type`（只取这两列，对不上说明删号 / 直接改过角色）；全部通过才把身份写进 `ThreadLocalUtil`。公开接口上令牌失效只按匿名处理，不拦阅读，也不会把旧身份当有效身份。
+- **三层校验**：每个请求 `TokenCheck` 都先尝试认证——解析 JWT → 与 Redis 中存储的 Token 比对（单点登录）→ 按登录名回库轻量核对 `id` 与 `type`（只取这两列，对不上说明删号 / 直接改过角色）；全部通过才把身份写进 `ThreadLocalUtil`。公开接口上令牌失效只按匿名处理，不拦阅读，也不会把旧身份当有效身份。库身份核对结果在内存缓存 60 秒（改角色 / 删号本来就会清 Redis 令牌，旧会话仍先被 Redis 挡住）；数据库瞬时不可用时降级信任已验签且 Redis 匹配的令牌身份并记警告日志，避免误判过期或公开页静默匿名。
 - **会话键**：`login:token:<用户名>`（`constant/RedisKeys.loginToken`），删除该键即把用户踢下线；2026-12 之前存的是裸用户名，升级后旧会话全部失效、需要重新登录一次。
 - **校验失败分三种**：无令牌 / 解析失败 → `NotLoggedInException`（401 + `expired:false`）；JWT 到期，或 Redis 里的令牌被清掉/顶掉、库身份核对不一致 → `SessionExpiredException`（401 + `expired:true`）；身份有效但角色不允许 → `ForbiddenException`（403）。前端只对 401 清会话登出，403 只提示。
 - **ThreadLocal**：认证通过后用户信息写入 `ThreadLocalUtil`，业务层无侵入读取；请求结束在 `afterCompletion` 中清理。

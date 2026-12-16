@@ -33,6 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 /**
  * 拦截规则：默认需要登录，@AllowAnonymous 公开放行，@RequireRole 校验角色；
@@ -190,6 +192,44 @@ class TokenCheckTest {
                 () -> check.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
     }
 
+    /** AUTH-3：同一会话的身份核对走短 TTL 缓存，不重复回表 */
+    @Test
+    void identityLookupIsCachedAcrossRequests() {
+        UserMapper mapper = mock(UserMapper.class);
+        given(mapper.findAuthIdentityByUsername("u")).willReturn(identity(1, 1));
+        TokenCheck check = checkWithMapper(jwt(1, "u", 1), mapper);
+
+        assertTrue(check.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
+        ThreadLocalUtil.remove();
+        assertTrue(check.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
+        verify(mapper, times(1)).findAuthIdentityByUsername("u");
+    }
+
+    /** AUTH-3：数据库抖动不把有效会话判过期，也不让公开页静默变匿名 */
+    @Test
+    void databaseFailureFallsBackToTokenIdentity() {
+        UserMapper mapper = mock(UserMapper.class);
+        given(mapper.findAuthIdentityByUsername("u")).willReturn(identity(1, 1));
+        TokenCheck cached = checkWithMapper(jwt(1, "u", 1), mapper);
+        assertTrue(cached.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
+        ThreadLocalUtil.remove();
+        // 已缓存的会话不依赖数据库
+        given(mapper.findAuthIdentityByUsername("u")).willThrow(new RuntimeException("db down"));
+        assertTrue(cached.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
+        assertEquals(1, CurrentUser.optional().id());
+        ThreadLocalUtil.remove();
+
+        // 冷启动遇到 DB 故障：凭已验签且 Redis 匹配的令牌身份放行
+        UserMapper brokenMapper = mock(UserMapper.class);
+        given(brokenMapper.findAuthIdentityByUsername("u")).willThrow(new RuntimeException("db down"));
+        TokenCheck broken = checkWithMapper(jwt(1, "u", 1), brokenMapper);
+        assertTrue(broken.preHandle(request("t"), new MockHttpServletResponse(), handler("loginEndpoint")));
+        assertEquals(1, CurrentUser.optional().id());
+        ThreadLocalUtil.remove();
+        assertTrue(broken.preHandle(request("t"), new MockHttpServletResponse(), handler("publicEndpoint")));
+        assertNotNull(CurrentUser.optional());
+    }
+
     // ---------- @RequireRole ----------
 
     @Test
@@ -300,6 +340,15 @@ class TokenCheckTest {
         JwtUtil jwt = mock(JwtUtil.class);
         given(jwt.parseToken("t")).willReturn(claims);
         return build(jwt, claims.get("name"), redisToken, dbUser);
+    }
+
+    @SuppressWarnings("unchecked")
+    private TokenCheck checkWithMapper(JwtUtil jwt, UserMapper mapper) {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> ops = mock(ValueOperations.class);
+        given(redis.opsForValue()).willReturn(ops);
+        given(ops.get(RedisKeys.loginToken("u"))).willReturn("t");
+        return new TokenCheck(jwt, redis, mapper);
     }
 
     @SuppressWarnings("unchecked")
