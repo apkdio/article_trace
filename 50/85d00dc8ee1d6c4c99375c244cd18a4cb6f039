@@ -1,0 +1,37 @@
+article_trace_back/src/main/java/com/articleTraceBack/Service/UserService.java
+  s_ab74ea15e793d1::t_9c2c355d0abdd2 64-66
+article_trace_back/src/main/java/com/articleTraceBack/Controller/ArticleController.java
+  s_ab74ea15e793d1::t_2c8f883822a2ab 336-337,340
+  s_ab74ea15e793d1::t_af3fbbf70172b4 219,231
+  s_ab74ea15e793d1::t_a4c4898a30098d 360
+  s_ab74ea15e793d1::t_bd3f933715c3b7 41
+article_trace_back/src/main/java/com/articleTraceBack/Controller/ReaderController.java
+  s_ab74ea15e793d1::t_71dbd25ed00854 203
+article_trace_back/src/main/java/com/articleTraceBack/Service/UserServiceImpl.java
+  s_ab74ea15e793d1::t_f8344eaeca1bc3 358-363,369
+article_trace_back/src/main/java/com/articleTraceBack/Service/ArticleService.java
+  s_ab74ea15e793d1::t_ff8c59bb6b2119 40-42
+article_trace_back/src/main/java/com/articleTraceBack/Service/ArticleServiceImpl.java
+  s_ab74ea15e793d1::t_81dca6ac433c1f 336-341
+article_trace_back/src/main/java/com/articleTraceBack/Controller/UserController.java
+  s_ab74ea15e793d1::t_e66175246b8ec4 485,489,502
+  s_ab74ea15e793d1::t_61bd41bda217af 209
+  s_ab74ea15e793d1::t_d34465ff787de9 464
+  s_ab74ea15e793d1::t_5ad9ee9d6bc6d7 516-517,530,533
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "5085d00dc8ee1d6c4c99375c244cd18a4cb6f039",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
