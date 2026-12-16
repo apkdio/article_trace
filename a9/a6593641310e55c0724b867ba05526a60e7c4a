@@ -1,0 +1,23 @@
+article_trace_front/README.md
+  s_ab74ea15e793d1::t_21e47389218488 38,64-66
+README.md
+  s_ab74ea15e793d1::t_21e47389218488 60
+article_trace_back/README.md
+  s_ab74ea15e793d1::t_21e47389218488 124-125,128,510-511,603-620
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "a9a6593641310e55c0724b867ba05526a60e7c4a",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
