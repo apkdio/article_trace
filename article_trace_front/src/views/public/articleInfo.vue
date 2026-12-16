@@ -1,8 +1,9 @@
 <script setup>
-import {ref, onMounted, onUnmounted, computed, nextTick, watch} from 'vue'
+import {ref, onMounted, onUnmounted, computed, nextTick, watch, h} from 'vue'
 import {
   Search, SwitchButton, CaretBottom, User, Timer, Calendar,
-  ChatLineRound, Delete, Bell, Sunny, Moon, ArrowDown, ArrowRight
+  ChatLineRound, Delete, Bell, Sunny, Moon, ArrowDown, ArrowRight,
+  Pointer, Star, StarFilled
 } from '@element-plus/icons-vue'
 import {userInfoStore} from "@/stores/userInfo.js";
 import {themeStore} from "@/stores/theme.js";
@@ -26,6 +27,13 @@ import {searchConditions} from "@/stores/searchConditions.js";
 import {getSiteFeatures} from "@/api/site.js";
 import {renderMathIn} from "@/utils/mathRender.js";
 import {errorText} from "@/utils/errorText.js";
+import {
+  favoriteArticleService,
+  likeArticleService,
+  unfavoriteArticleService,
+  unlikeArticleService
+} from "@/api/interaction.js";
+import {useActionGuard} from "@/utils/actionGuard.js";
 
 const props = defineProps(["id"])
 const loading = ref(true)
@@ -326,6 +334,69 @@ const switchCommand = (command) => {
   }
 }
 
+// ---- 点赞 / 收藏：先改界面再发请求，失败回滚；请求在飞时按钮置灰 ----
+const {isBusy, run: runInteraction} = useActionGuard()
+
+const openLoginGuide = (action) => {
+  ElMessage({
+    type: 'warning',
+    message: h('span', null, [
+      `请先登录后再${action} `,
+      h('a', {
+        style: 'color: var(--el-color-primary); cursor: pointer; text-decoration: underline;',
+        onClick: () => router.push({name: 'Login', query: {redirect: router.currentRoute.value.fullPath}})
+      }, '去登录')
+    ])
+  })
+}
+
+const applyOptimistic = (flagKey, countKey, next) => {
+  const prev = {flag: articleInfo.value[flagKey], count: articleInfo.value[countKey] || 0}
+  articleInfo.value[flagKey] = next
+  articleInfo.value[countKey] = Math.max(0, prev.count + (next ? 1 : -1))
+  return prev
+}
+
+const rollbackInteraction = (flagKey, countKey, prev) => {
+  articleInfo.value[flagKey] = prev.flag
+  articleInfo.value[countKey] = prev.count
+}
+
+const toggleInteraction = async (flagKey, countKey, actionText, requestFn) => {
+  const next = !articleInfo.value[flagKey]
+  const prev = applyOptimistic(flagKey, countKey, next)
+  try {
+    const res = await requestFn(next)
+    if (res.code === 0) {
+      articleInfo.value[flagKey] = res.data[flagKey]
+      articleInfo.value[countKey] = res.data[countKey]
+    } else {
+      rollbackInteraction(flagKey, countKey, prev)
+      ElMessage.error(errorText(res.message, '操作失败！'))
+    }
+  } catch (e) {
+    rollbackInteraction(flagKey, countKey, prev)
+    // 401 / 403 由 request 拦截器统一提示，这里只处理其它失败
+    if (e?.response?.status === 401) {
+      isLogin.value = false
+    } else if (e?.response?.status !== 403) {
+      ElMessage.error(`${actionText}失败，请稍后重试`)
+    }
+  }
+}
+
+const toggleLike = () => {
+  if (!isLogin.value) return openLoginGuide('点赞')
+  run('like', () => toggleInteraction('liked', 'likeCount', '点赞',
+      (next) => (next ? likeArticleService(props.id) : unlikeArticleService(props.id))))
+}
+
+const toggleFavorite = () => {
+  if (!isLogin.value) return openLoginGuide('收藏')
+  run('favorite', () => toggleInteraction('favorited', 'favoriteCount', '收藏',
+      (next) => (next ? favoriteArticleService(props.id) : unfavoriteArticleService(props.id))))
+}
+
 
 
 const pushSearch = (type) => {
@@ -440,9 +511,22 @@ const pushSearch = (type) => {
                     }}</span>
                   <span class="item"><el-icon><Timer/></el-icon> 阅读 {{ articleInfo.views }}</span>
                 </div>
-                <div class="header-report">
-                  <ReportButton target-type="article" :target-id="props.id" :owner-id="articleInfo.createUser"
-                                label="举报文章"/>
+                <div class="header-actions">
+                  <div class="interact-actions">
+                    <el-button class="interact-btn like-btn" :class="{active: articleInfo.liked}" round
+                               :icon="Pointer" :disabled="isBusy('like')" @click="toggleLike">
+                      {{ articleInfo.liked ? '已赞' : '点赞' }} {{ articleInfo.likeCount ?? 0 }}
+                    </el-button>
+                    <el-button class="interact-btn fav-btn" :class="{active: articleInfo.favorited}" round
+                               :icon="articleInfo.favorited ? StarFilled : Star" :disabled="isBusy('favorite')"
+                               @click="toggleFavorite">
+                      {{ articleInfo.favorited ? '已收藏' : '收藏' }} {{ articleInfo.favoriteCount ?? 0 }}
+                    </el-button>
+                  </div>
+                  <div class="header-report">
+                    <ReportButton target-type="article" :target-id="props.id" :owner-id="articleInfo.createUser"
+                                  label="举报文章"/>
+                  </div>
                 </div>
               </div>
             </div>
@@ -742,6 +826,47 @@ const pushSearch = (type) => {
         margin: 0 0 16px;
         color: var(--at-text-main);
         line-height: 1.38;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-shrink: 0;
+
+        .interact-actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+
+          .interact-btn {
+            height: 28px;
+            padding: 0 12px;
+            font-size: 12.5px;
+            color: var(--at-text-regular);
+            background: var(--at-bg-card);
+            border-color: var(--at-border-warm);
+            transition: color 0.18s, border-color 0.18s, background-color 0.18s;
+
+            &:hover:not(.is-disabled) {
+              color: var(--at-celadon);
+              border-color: var(--at-celadon);
+              background: var(--at-bg-card);
+            }
+
+            &.active.like-btn:not(.is-disabled) {
+              color: var(--at-celadon);
+              border-color: var(--at-celadon);
+              background: var(--at-celadon-tag-bg);
+            }
+
+            &.active.fav-btn:not(.is-disabled) {
+              color: var(--el-color-warning, #e6a23c);
+              border-color: var(--el-color-warning, #e6a23c);
+              background: rgba(230, 162, 60, 0.12);
+            }
+          }
+        }
       }
 
       .header-report {
