@@ -3,7 +3,6 @@ package com.articleTraceBack.Controller;
 import com.articleTraceBack.config.SiteFeatureProperties;
 
 import com.articleTraceBack.Service.ArticleService;
-import com.articleTraceBack.Service.ReaderInteractionService;
 import com.articleTraceBack.Service.ReaderService;
 import com.articleTraceBack.Service.UserService;
 import com.articleTraceBack.Utils.AhoCorasickUtil;
@@ -26,18 +25,15 @@ import java.util.Objects;
 public class ReaderController {
     private final ArticleService articleService;
     private final ReaderService readerService;
-    private final ReaderInteractionService interactionService;
     private final UserService userService;
     private final SiteFeatureProperties siteFeatures;
     @Value("${spring.application.admin.defaultUser}")
     private String masterUserName;
 
-    public ReaderController(ArticleService articleService, ReaderService readerService,
-                            ReaderInteractionService interactionService, UserService userService,
+    public ReaderController(ArticleService articleService, ReaderService readerService, UserService userService,
                             SiteFeatureProperties siteFeatures) {
         this.articleService = articleService;
         this.readerService = readerService;
-        this.interactionService = interactionService;
         this.userService = userService;
         this.siteFeatures = siteFeatures;
     }
@@ -72,7 +68,7 @@ public class ReaderController {
         }
         article.setViews(article.getViews() != null ? article.getViews() : 0L);
         CurrentUser.Session me = CurrentUser.optional();
-        interactionService.fillDetailStats(article, me == null ? null : me.id());
+        articleService.fillDetailStats(article, me == null ? null : me.id());
         return Result.success(article);
     }
 
@@ -80,28 +76,28 @@ public class ReaderController {
     @PutMapping("/like/{articleId}")
     public Result<Map<String, Object>> like(@PathVariable int articleId) {
         int userId = CurrentUser.require().id();
-        return Result.success(interactionService.like(articleId, userId));
+        return Result.success(articleService.like(articleId, userId));
     }
 
     /** 取消点赞（幂等，需登录） */
     @DeleteMapping("/like/{articleId}")
     public Result<Map<String, Object>> unlike(@PathVariable int articleId) {
         int userId = CurrentUser.require().id();
-        return Result.success(interactionService.unlike(articleId, userId));
+        return Result.success(articleService.unlike(articleId, userId));
     }
 
     /** 收藏（幂等，需登录） */
     @PutMapping("/favorite/{articleId}")
     public Result<Map<String, Object>> favorite(@PathVariable int articleId) {
         int userId = CurrentUser.require().id();
-        return Result.success(interactionService.favorite(articleId, userId));
+        return Result.success(articleService.favorite(articleId, userId));
     }
 
     /** 取消收藏（幂等，需登录） */
     @DeleteMapping("/favorite/{articleId}")
     public Result<Map<String, Object>> unfavorite(@PathVariable int articleId) {
         int userId = CurrentUser.require().id();
-        return Result.success(interactionService.unfavorite(articleId, userId));
+        return Result.success(articleService.unfavorite(articleId, userId));
     }
 
     /** 我的收藏分页（需登录；仅已发布文章，按收藏时间倒序） */
@@ -114,7 +110,7 @@ public class ReaderController {
         int userId = CurrentUser.require().id();
         pageNum = PageUtil.normalizePageNum(pageNum);
         pageSize = PageUtil.normalizePageSize(pageSize);
-        return Result.success(interactionService.findMyFavorites(userId, pageNum, pageSize, search, searchType));
+        return Result.success(articleService.findMyFavorites(userId, pageNum, pageSize, search, searchType));
     }
 
     /** 作者信息（头像、发文数等） */

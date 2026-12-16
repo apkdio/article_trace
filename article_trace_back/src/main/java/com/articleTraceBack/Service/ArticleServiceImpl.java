@@ -17,9 +17,15 @@ import com.articleTraceBack.constant.RedisKeys;
 import com.articleTraceBack.Utils.RichTextCleaner;
 import com.articleTraceBack.Utils.TextExtractor;
 import com.articleTraceBack.Utils.TextNormalizer;
+import com.articleTraceBack.mapper.ArticleFavoriteMapper;
+import com.articleTraceBack.mapper.ArticleInteractionMapper;
+import com.articleTraceBack.mapper.ArticleLikeMapper;
 import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.pojo.Article;
+import com.articleTraceBack.pojo.ArticleFavorite;
 import com.articleTraceBack.pojo.ArticleHistoryEntry;
+import com.articleTraceBack.pojo.ArticleInteractionStats;
+import com.articleTraceBack.pojo.ArticleLike;
 import com.articleTraceBack.pojo.ArticleSnapshot;
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.Service.Support.AgentRecall;
@@ -49,6 +55,9 @@ public class ArticleServiceImpl implements ArticleService {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final ArticleMapper articleMapper;
+    private final ArticleLikeMapper likeMapper;
+    private final ArticleFavoriteMapper favoriteMapper;
+    private final ArticleInteractionMapper interactionMapper;
     private final RustFsUtil rustFsUtil;
     private final SensitiveWordHolder sensitiveWordHolder;
     private final AgentRecall agentRecall;
@@ -69,11 +78,16 @@ public class ArticleServiceImpl implements ArticleService {
     private static final int MAX_SEARCH_KEYWORD_LENGTH = 50;
 
 
-    public ArticleServiceImpl(ArticleMapper articleMapper, RustFsUtil rustFsUtil,
+    public ArticleServiceImpl(ArticleMapper articleMapper, ArticleLikeMapper likeMapper,
+                              ArticleFavoriteMapper favoriteMapper, ArticleInteractionMapper interactionMapper,
+                              RustFsUtil rustFsUtil,
                               @Qualifier("stringRedisTemplateArticle") StringRedisTemplate stringRedisTemplateArticle,
                               SensitiveWordHolder sensitiveWordHolder, AgentRecall agentRecall) {
         this.sensitiveWordHolder = sensitiveWordHolder;
         this.articleMapper = articleMapper;
+        this.likeMapper = likeMapper;
+        this.favoriteMapper = favoriteMapper;
+        this.interactionMapper = interactionMapper;
         this.rustFsUtil = rustFsUtil;
         this.stringRedisTemplateArticle = stringRedisTemplateArticle;
         this.agentRecall = agentRecall;
@@ -355,6 +369,101 @@ public class ArticleServiceImpl implements ArticleService {
         stringRedisTemplateArticle.opsForHash().delete(ARTICLE_PENDING_VIEWS_KEY, String.valueOf(id));
         // 标记待删除：由定时任务统一从 agent 移除索引
         markDeletePending(id);
+    }
+
+    // ---- 读者互动：点赞 / 收藏（唯一索引兜住重复，计数实时 COUNT，收藏只记引用）----
+
+    @Override
+    public Map<String, Object> like(int articleId, int userId) {
+        requirePublishedArticle(articleId);
+        try {
+            likeMapper.insert(new ArticleLike(userId, articleId, LocalDateTime.now()));
+        } catch (DuplicateKeyException ignored) {
+            // 已点过：幂等成功
+        }
+        return interactionResult("liked", true, "likeCount", likeMapper.countByArticleId(articleId));
+    }
+
+    @Override
+    public Map<String, Object> unlike(int articleId, int userId) {
+        requirePublishedArticle(articleId);
+        likeMapper.delete(new QueryWrapper<ArticleLike>()
+                .eq("user_id", userId).eq("article_id", articleId));
+        return interactionResult("liked", false, "likeCount", likeMapper.countByArticleId(articleId));
+    }
+
+    @Override
+    public Map<String, Object> favorite(int articleId, int userId) {
+        requirePublishedArticle(articleId);
+        try {
+            favoriteMapper.insert(new ArticleFavorite(userId, articleId, LocalDateTime.now()));
+        } catch (DuplicateKeyException ignored) {
+            // 已收藏过：幂等成功
+        }
+        return interactionResult("favorited", true, "favoriteCount", favoriteMapper.countByArticleId(articleId));
+    }
+
+    @Override
+    public Map<String, Object> unfavorite(int articleId, int userId) {
+        requirePublishedArticle(articleId);
+        favoriteMapper.delete(new QueryWrapper<ArticleFavorite>()
+                .eq("user_id", userId).eq("article_id", articleId));
+        return interactionResult("favorited", false, "favoriteCount", favoriteMapper.countByArticleId(articleId));
+    }
+
+    @Override
+    public PageBean<Article> findMyFavorites(int userId, int pageNum, int pageSize, String search, Integer searchType) {
+        String query = normalizeSearchKeyword(search);
+        String keyword = query.isEmpty() ? null : query;
+        // 带词但没指定类型时按标题处理，与首页公开列表口径一致
+        Integer type = keyword == null ? null : (searchType != null ? searchType : 0);
+        int total = favoriteMapper.countMyFavorites(userId, keyword, type);
+        if (total == 0) {
+            return new PageBean<>(0, List.of());
+        }
+        int pageTotal = PageUtil.pageTotal(total, pageSize);
+        if (pageNum > pageTotal) {
+            pageNum = pageTotal;
+        }
+        int offset = PageUtil.offset(pageNum, pageSize);
+        List<Article> items = favoriteMapper.findMyFavorites(userId, keyword, type, offset, pageSize);
+        for (Article article : items) {
+            if (article.getCoverImg() != null && !article.getCoverImg().isEmpty()) {
+                article.setCoverImgSrc(rustFsUtil.getPciUrl(article.getCoverImg()));
+                article.setCoverThumbSrc(rustFsUtil.getThumbUrl(article.getCoverImg()));
+            } else {
+                article.setCoverImg("");
+            }
+            if (article.getViews() == null) {
+                article.setViews(0L);
+            }
+        }
+        Article.hideSensitiveDetail(items);
+        return new PageBean<>(total, items);
+    }
+
+    @Override
+    public void fillDetailStats(Article article, Integer userId) {
+        ArticleInteractionStats stats = interactionMapper.findStats(article.getId(), userId);
+        article.setLikeCount(stats.getLikeCount());
+        article.setFavoriteCount(stats.getFavoriteCount());
+        article.setLiked(Boolean.TRUE.equals(stats.getLiked()));
+        article.setFavorited(Boolean.TRUE.equals(stats.getFavorited()));
+    }
+
+    /** 只能操作已发布文章；不存在与未发布同一句话，不泄露未发布内容的存在 */
+    private void requirePublishedArticle(int articleId) {
+        Article article = articleMapper.selectById(articleId);
+        if (article == null || !Integer.valueOf(STATE_PUBLISHED).equals(article.getState())) {
+            throw new BusinessException("文章不存在！");
+        }
+    }
+
+    private Map<String, Object> interactionResult(String flagKey, boolean flag, String countKey, long count) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put(flagKey, flag);
+        data.put(countKey, count);
+        return data;
     }
 
     /** 上传封面对象并返回对象名；文件不合法或上传失败都抛 {@code BusinessException}（带字段）。 */

@@ -1,7 +1,7 @@
 package com.articleTraceBack;
 
 import com.articleTraceBack.Controller.ReaderController;
-import com.articleTraceBack.Service.ReaderInteractionService;
+import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.Utils.RustFsUtil;
 import com.articleTraceBack.Utils.ThreadLocalUtil;
 import com.articleTraceBack.exception.BusinessException;
@@ -55,7 +55,7 @@ public class ReaderInteractionControllerTest {
     private ReaderController readerController;
 
     @Autowired
-    private ReaderInteractionService interactionService;
+    private ArticleService articleService;
 
     @Autowired
     private ArticleLikeMapper likeMapper;
@@ -337,8 +337,8 @@ public class ReaderInteractionControllerTest {
         Article a = newArticle(author, "zz并发点赞", 1);
 
         List<Map<String, Object>> results = runConcurrently(
-                () -> interactionService.like(a.getId(), reader),
-                () -> interactionService.like(a.getId(), reader));
+                () -> articleService.like(a.getId(), reader),
+                () -> articleService.like(a.getId(), reader));
         assertTrue(results.stream().allMatch(r -> Boolean.TRUE.equals(r.get("liked"))));
         assertEquals(1L, likeMapper.countByArticleId(a.getId()), "并发点赞只落一条");
     }
@@ -350,8 +350,8 @@ public class ReaderInteractionControllerTest {
         Article a = newArticle(author, "zz并发收藏", 1);
 
         List<Map<String, Object>> results = runConcurrently(
-                () -> interactionService.favorite(a.getId(), reader),
-                () -> interactionService.favorite(a.getId(), reader));
+                () -> articleService.favorite(a.getId(), reader),
+                () -> articleService.favorite(a.getId(), reader));
         assertTrue(results.stream().allMatch(r -> Boolean.TRUE.equals(r.get("favorited"))));
         assertEquals(1L, favoriteMapper.countByArticleId(a.getId()), "并发收藏只落一条");
     }

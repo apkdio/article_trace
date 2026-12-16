@@ -56,7 +56,6 @@ article_trace_back/
     │   │   ├── AvatarApplyService.java / AvatarApplyServiceImpl.java   # 头像上传审核
     │   │   ├── ProfileApplyService.java / ProfileApplyServiceImpl.java # 资料审核（昵称 / 个签）
     │   │   ├── ReportService.java / ReportServiceImpl.java             # 举报（提交/查询/处置）
-    │   │   ├── ReaderInteractionService.java / ReaderInteractionServiceImpl.java # 读者互动：点赞 / 收藏（幂等写 + 实时计数）
     │   │   └── Support/                     # 层内支撑：规则 / 策略类，不是「接口 + 实现」那种 Service
     │   │       ├── ProfileGuard.java        #   昵称 / 个签内容规则（格式类直接拒、内容类落待审）
     │   │       ├── ArticleSensitivityGuard.java # 违禁词判定：草稿不扫、命中转待审、按结果打标
@@ -585,7 +584,7 @@ notification:
 
 ### 13. 读者互动（点赞 / 收藏）
 
-- **写直接落 MySQL**：`ReaderInteractionServiceImpl` 先校验文章存在且 `state = 1`（未发布与不存在同一句「文章不存在！」，不泄露未发布内容）再 `insert`；重复操作撞唯一索引 `DuplicateKeyException` 视为幂等成功；取消按 `(user_id, article_id)` 幂等删。
+- **写直接落 MySQL**：方法并在 `ArticleServiceImpl`（不另开服务，复用文章常量与关键词归一化）里，先校验文章存在且 `state = 1`（未发布与不存在同一句「文章不存在！」，不泄露未发布内容）再 `insert`；重复操作撞唯一索引 `DuplicateKeyException` 视为幂等成功；取消按 `(user_id, article_id)` 幂等删。
 - **计数实时 `COUNT`**：不引 Redis 缓冲（需要精确读回「我点过没有」且允许取消，量级也远小于浏览量）；详情接口把 `likeCount / favoriteCount / liked / favorited` 填进 `Article` 的瞬态字段，未登录固定 `false`。
 - **我的收藏**：`ArticleFavoriteMapper.findMyFavorites / countMyFavorites` 联表 `article / user / category`，只返回 `a.state = 1` 且按收藏时间倒序；`search / searchType` 口径同公开列表（0 标题 / 1 作者，空串不过滤）；`total` 与列表同条件。
 - **鉴权**：`/reader` 下点赞 / 收藏 / 我的收藏在 `TokenCheck` 里要求登录（`READER_LOGIN_PATTERNS`），其余阅读接口仍匿名可读。
