@@ -1,0 +1,32 @@
+article_trace_back/src/main/java/com/articleTraceBack/pojo/ArticleFavorite.java
+  s_ab74ea15e793d1::t_cf93ce44a59c13 1-29
+article_trace_back/src/main/java/com/articleTraceBack/pojo/ArticleLike.java
+  s_ab74ea15e793d1::t_88d804457c940e 1-29
+article_trace.sql
+  s_ab74ea15e793d1::t_87e1a1e25ffb14 268-307
+article_trace_back/src/test/java/com/articleTraceBack/ReaderInteractionMapperTest.java
+  s_ab74ea15e793d1::t_6129394fc6847c 1-180
+article_trace_back/src/main/java/com/articleTraceBack/pojo/ArticleInteractionCount.java
+  s_ab74ea15e793d1::t_9c893da095a78f 1-10
+article_trace_back/src/main/java/com/articleTraceBack/mapper/ArticleLikeMapper.java
+  s_ab74ea15e793d1::t_10423707a6ab69 1-21
+article_trace_back/src/main/java/com/articleTraceBack/pojo/Article.java
+  s_ab74ea15e793d1::t_3c2df99db3e698 89-112
+  s_ab74ea15e793d1::t_02c424b51f0aae 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "5a1c1901ed43d1678cf63e458aef3badcbd340ff",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
