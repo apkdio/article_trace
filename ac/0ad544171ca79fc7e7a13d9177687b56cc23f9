@@ -1,0 +1,19 @@
+article_trace_front/src/views/public/MyFavorites.vue
+  s_ab74ea15e793d1::t_b3189f9dd8d7a8 51-55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "ac0ad544171ca79fc7e7a13d9177687b56cc23f9",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
