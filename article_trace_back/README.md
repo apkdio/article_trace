@@ -34,7 +34,7 @@ article_trace_back/
     │   ├── Controller/                      # 控制层（REST 接口）
     │   │   ├── ArticleController.java       #   文章：增删改查/审核/封面
     │   │   ├── CategoryController.java      #   分类：增删改查
-    │   │   ├── ReaderController.java        #   读者：文章浏览/评论/点赞收藏/作者信息
+    │   │   ├── ReaderController.java        #   读者：文章浏览/评论/点赞收藏/作者信息（统一走 ArticleService + UserService）
     │   │   ├── UserController.java          #   用户：注册/登录/信息/账号管理
     │   │   ├── AgentController.java         #   检索问答/会话管理/探活
     │   │   ├── NotificationController.java  #   站内信（列表/未读数/已读/删除）
@@ -44,7 +44,6 @@ article_trace_back/
     │   ├── Service/                         # 业务层（接口 + 实现）
     │   │   ├── ArticleService.java / ArticleServiceImpl.java
     │   │   ├── CategoryService.java / CategoryServiceImpl.java
-    │   │   ├── ReaderService.java / ReaderServiceImpl.java
     │   │   ├── UserService.java / UserServiceImpl.java
     │   │   ├── AgentSessionService.java / AgentSessionServiceImpl.java
     │   │   ├── NotificationService.java / NotificationServiceImpl.java
@@ -201,7 +200,7 @@ article_trace_back/
 
 作者创建分类，支持增删改查；**更新与删除均校验**。分类名全局唯一（`uk_category_name`）。更新按「进入接口时读到的 `update_time`」条件更新，两个窗口并发改名时后到者落空并提示刷新。文章关联分类外键，分类删除后文章 `category_id` 置空。
 
-### 5. 评论模块（ReaderController / ReaderServiceImpl）
+### 5. 评论模块（ReaderController / ArticleServiceImpl）
 
 - 登录读者可评论，评论内容经敏感词过滤，长度 ≤ 200。
 - **分级删除**：站长删任意评论；作者删自己文章下的评论；读者删自己的评论。

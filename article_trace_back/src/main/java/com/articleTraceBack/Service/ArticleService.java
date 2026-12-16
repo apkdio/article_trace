@@ -4,6 +4,7 @@ import com.articleTraceBack.Utils.AhoCorasickUtil;
 import com.articleTraceBack.pojo.Article;
 import com.articleTraceBack.pojo.ArticleHistoryEntry;
 import com.articleTraceBack.pojo.ArticleSnapshot;
+import com.articleTraceBack.pojo.Comment;
 import com.articleTraceBack.pojo.PageBean;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -51,6 +52,21 @@ public interface ArticleService {
 
     /** 详情补充互动聚合：全站计数 + 当前登录者是否已操作（匿名固定 false） */
     void fillDetailStats(Article article, Integer userId);
+
+    /** 新增评论；写库失败返回 false */
+    boolean addComment(Comment comment);
+
+    /** 删除评论；删掉 1 行返回 true */
+    boolean deleteComment(int id);
+
+    /** 某篇文章的评论总数 */
+    int findAllCommentsCount(Integer articleId);
+
+    /** 某篇文章的评论分页（头像补预签名地址） */
+    List<Comment> findAllComments(int pageNum, int pageSize, Integer articleId);
+
+    /** 按 id 取单条评论 */
+    Comment findCommentById(int commentId);
 
     /** 删除封面对象；只允许删除自己文章正在引用的封面（key 由客户端传入，不可信） */
     int findAllArticlesCountInMaster(Integer categoryId,

@@ -3,7 +3,6 @@ package com.articleTraceBack.Controller;
 import com.articleTraceBack.config.SiteFeatureProperties;
 
 import com.articleTraceBack.Service.ArticleService;
-import com.articleTraceBack.Service.ReaderService;
 import com.articleTraceBack.Service.UserService;
 import com.articleTraceBack.Utils.AhoCorasickUtil;
 import com.articleTraceBack.exception.BusinessException;
@@ -25,16 +24,14 @@ import java.util.Objects;
 @RequestMapping("/reader")
 public class ReaderController {
     private final ArticleService articleService;
-    private final ReaderService readerService;
     private final UserService userService;
     private final SiteFeatureProperties siteFeatures;
     @Value("${spring.application.admin.defaultUser}")
     private String masterUserName;
 
-    public ReaderController(ArticleService articleService, ReaderService readerService, UserService userService,
+    public ReaderController(ArticleService articleService, UserService userService,
                             SiteFeatureProperties siteFeatures) {
         this.articleService = articleService;
-        this.readerService = readerService;
         this.userService = userService;
         this.siteFeatures = siteFeatures;
     }
@@ -177,7 +174,7 @@ public class ReaderController {
         if (!Objects.equals(comment.getUserId(), id)) {
             throw new BusinessException("非本人添加！");
         }
-        if (!readerService.addComment(comment)) {
+        if (!articleService.addComment(comment)) {
             throw new BusinessException("添加失败！");
         }
         return Result.success();
@@ -191,7 +188,7 @@ public class ReaderController {
         int userId = me.id();
         int type = me.type();
         if (type == 0) {
-            if (!readerService.deleteComment(commentId)) {
+            if (!articleService.deleteComment(commentId)) {
                 throw new BusinessException("删除失败！");
             }
             return Result.success();
@@ -199,19 +196,19 @@ public class ReaderController {
             // 文章可能已被并发删除，取不到就当「作者这一路」不成立，继续往下走评论人判定
             Article article = articleService.findArticleMetaById(articleId);
             if (article != null && userId == article.getCreateUser()) {
-                if (!readerService.deleteComment(commentId)) {
+                if (!articleService.deleteComment(commentId)) {
                     throw new BusinessException("删除失败！");
                 }
                 return Result.success();
             }
         }
         // 评论已被删除（重复点删除）时没有归属可判，直接当作删除失败
-        Comment comment = readerService.findCommentById(commentId);
+        Comment comment = articleService.findCommentById(commentId);
         if (comment == null) {
             throw new BusinessException("评论不存在或已被删除！");
         }
         if (userId == comment.getUserId()) {
-            if (!readerService.deleteComment(commentId)) {
+            if (!articleService.deleteComment(commentId)) {
                 throw new BusinessException("删除失败！");
             }
             return Result.success();
@@ -227,7 +224,7 @@ public class ReaderController {
             @RequestParam Integer articleId) {
         pageNum = PageUtil.normalizePageNum(pageNum);
         pageSize = PageUtil.normalizePageSize(pageSize);
-        int totalComments = readerService.findAllCommentsCount(articleId);
+        int totalComments = articleService.findAllCommentsCount(articleId);
         PageBean<Comment> allComments = new PageBean<>();
         if (totalComments == 0) {
             // 空评论不是错误：返回空页，前端显示「暂无评论」占位
@@ -235,7 +232,7 @@ public class ReaderController {
         }
         int pageTotal = PageUtil.pageTotal(totalComments, pageSize);
         if (pageNum > pageTotal) pageNum = pageTotal;
-        List<Comment> Comments = readerService.findAllComments(pageNum, pageSize, articleId);
+        List<Comment> Comments = articleService.findAllComments(pageNum, pageSize, articleId);
         allComments.setTotal(totalComments);
         allComments.setItems(Comments);
         return Result.success(allComments);

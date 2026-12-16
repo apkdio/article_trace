@@ -19,15 +19,18 @@ import com.articleTraceBack.Utils.TextExtractor;
 import com.articleTraceBack.Utils.TextNormalizer;
 import com.articleTraceBack.mapper.ArticleInteractionMapper;
 import com.articleTraceBack.mapper.ArticleMapper;
+import com.articleTraceBack.mapper.CommentMapper;
 import com.articleTraceBack.pojo.Article;
 import com.articleTraceBack.pojo.ArticleHistoryEntry;
 import com.articleTraceBack.pojo.ArticleInteractionStats;
 import com.articleTraceBack.pojo.ArticleSnapshot;
+import com.articleTraceBack.pojo.Comment;
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.Service.Support.AgentRecall;
 import com.articleTraceBack.rpc.gen.MatchedArticle;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import io.micrometer.common.util.StringUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,6 +55,7 @@ public class ArticleServiceImpl implements ArticleService {
 
     private final ArticleMapper articleMapper;
     private final ArticleInteractionMapper interactionMapper;
+    private final CommentMapper commentMapper;
     private final RustFsUtil rustFsUtil;
     private final SensitiveWordHolder sensitiveWordHolder;
     private final AgentRecall agentRecall;
@@ -73,12 +77,13 @@ public class ArticleServiceImpl implements ArticleService {
 
 
     public ArticleServiceImpl(ArticleMapper articleMapper, ArticleInteractionMapper interactionMapper,
-                              RustFsUtil rustFsUtil,
+                              CommentMapper commentMapper, RustFsUtil rustFsUtil,
                               @Qualifier("stringRedisTemplateArticle") StringRedisTemplate stringRedisTemplateArticle,
                               SensitiveWordHolder sensitiveWordHolder, AgentRecall agentRecall) {
         this.sensitiveWordHolder = sensitiveWordHolder;
         this.articleMapper = articleMapper;
         this.interactionMapper = interactionMapper;
+        this.commentMapper = commentMapper;
         this.rustFsUtil = rustFsUtil;
         this.stringRedisTemplateArticle = stringRedisTemplateArticle;
         this.agentRecall = agentRecall;
@@ -877,5 +882,44 @@ public class ArticleServiceImpl implements ArticleService {
         } catch (Exception e) {
             log.warn("write hot articles cache failed: key={}", cacheKey, e);
         }
+    }
+
+    // ---- 文章评论 ----
+
+    @Override
+    public boolean addComment(Comment comment) {
+        comment.setCreateTime(LocalDateTime.now());
+        return commentMapper.insert(comment) == 1;
+    }
+
+    @Override
+    public boolean deleteComment(int id) {
+        return commentMapper.deleteById(id) == 1;
+    }
+
+    @Override
+    public int findAllCommentsCount(Integer articleId) {
+        return commentMapper.findAllCommentsCount(articleId);
+    }
+
+    @Override
+    public List<Comment> findAllComments(int pageNum, int pageSize, Integer articleId) {
+        int offset = PageUtil.offset(pageNum, pageSize);
+        List<Comment> comments = commentMapper.findAllComments(offset, pageSize, articleId);
+        for (Comment comment : comments) {
+            if (!StringUtils.isBlank(comment.getUserPic())) {
+                comment.setUserPicSrc(rustFsUtil.getPciUrl(comment.getUserPic()));
+                comment.setUserPicThumbSrc(rustFsUtil.getThumbUrl(comment.getUserPic()));
+            } else {
+                comment.setUserPicSrc("");
+                comment.setUserPicThumbSrc("");
+            }
+        }
+        return comments;
+    }
+
+    @Override
+    public Comment findCommentById(int commentId) {
+        return commentMapper.selectById(commentId);
     }
 }
