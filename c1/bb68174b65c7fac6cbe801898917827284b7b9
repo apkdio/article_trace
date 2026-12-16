@@ -1,0 +1,27 @@
+article_trace_back/README.md
+  s_ab74ea15e793d1::t_81ca0e6537d277 74,82,586
+article_trace_back/src/test/java/com/articleTraceBack/ReaderInteractionMapperTest.java
+  s_ab74ea15e793d1::t_816d4be6e1fce1 3,27,79,82-83,94,97-98,108-109,114-115,125-126,131-132
+article_trace_back/src/main/java/com/articleTraceBack/mapper/ArticleInteractionMapper.java
+  s_ab74ea15e793d1::t_76d87abf40e338 3,5-6,10-13,16-43,51-80
+article_trace_back/src/main/java/com/articleTraceBack/Service/ArticleServiceImpl.java
+  s_ab74ea15e793d1::t_645c202f3b312d 75,371,375,381-382,389,393,399-400,409,418
+article_trace_back/src/test/java/com/articleTraceBack/ReaderInteractionControllerTest.java
+  s_ab74ea15e793d1::t_2436dfbd982fb8 9,59,241,338,351
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "c1bb68174b65c7fac6cbe801898917827284b7b9",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
