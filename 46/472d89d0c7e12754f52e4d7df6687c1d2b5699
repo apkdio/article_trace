@@ -1,0 +1,19 @@
+docs/reader-interaction-plan.md
+  s_ab74ea15e793d1::t_2bce3c5439000c 174-206,213
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "46472d89d0c7e12754f52e4d7df6687c1d2b5699",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
