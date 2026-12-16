@@ -1,0 +1,35 @@
+article_trace_back/src/main/java/com/articleTraceBack/Controller/UserController.java
+  s_ab74ea15e793d1::t_4faffe6f3e8d32 591
+article_trace_back/src/main/java/com/articleTraceBack/Service/UserService.java
+  s_ab74ea15e793d1::t_4faffe6f3e8d32 56
+article_trace_back/src/test/java/com/articleTraceBack/ArticleEditAndCacheSafetyTest.java
+  s_ab74ea15e793d1::t_4faffe6f3e8d32 326,329-359
+article_trace_back/src/main/java/com/articleTraceBack/Controller/ArticleController.java
+  s_ab74ea15e793d1::t_4faffe6f3e8d32 247
+article_trace_back/src/main/java/com/articleTraceBack/Service/ArticleService.java
+  s_ab74ea15e793d1::t_4faffe6f3e8d32 35-36
+article_trace_back/src/main/java/com/articleTraceBack/Service/ArticleServiceImpl.java
+  s_ab74ea15e793d1::t_4faffe6f3e8d32 338-358,361-362
+article_trace_back/src/main/java/com/articleTraceBack/Service/UserServiceImpl.java
+  s_ab74ea15e793d1::t_4faffe6f3e8d32 346,351-364,367
+article_trace_back/README.md
+  s_ab74ea15e793d1::t_7d14946e1dc2b5 177,185
+article_trace_back/src/test/java/com/articleTraceBack/UserDeleteCascadeTest.java
+  s_ab74ea15e793d1::t_4faffe6f3e8d32 10,93-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "9b934273b9dadb9c7f8d5b089ff5dcbe08cd7fd9",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
