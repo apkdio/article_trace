@@ -310,7 +310,7 @@ public class ArticleServiceImpl implements ArticleService {
         if (ids == null || ids.isEmpty()) {
             return List.of();
         }
-        List<Article> articles = articleMapper.selectBatchIds(ids);
+        List<Article> articles = articleMapper.selectByIds(ids);
         Article.hideSensitiveDetail(articles);
         return articles;
     }
