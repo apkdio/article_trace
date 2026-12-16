@@ -20,6 +20,8 @@ import {userInfoStore} from "@/stores/userInfo.js";
 import {checkPersonInfo} from "@/api/checkPersonInfo.js";
 import router from "@/router/index.js";
 import {checkType} from "@/api/user.js";
+import {ROLE, STAFF_ROLES} from "@/constants/role.js";
+import {ARTICLE_STATE, ARTICLE_STATE_OPTIONS, articleStateLabel, articleStateTagType} from "@/constants/articleState.js";
 import {CROP_PRESETS, checkImageFile, MAX_IMAGE_SIZE, MAX_SOURCE_IMAGE_SIZE} from "@/utils/upload.js";
 import {
   BODY_IMAGE_MAX_BASE64,
@@ -259,7 +261,7 @@ const conditions = ref({
 })
 
 onMounted(() => {
-  if (!checkType([0, 1])) router.push({name: "ErrorPage"})
+  if (!checkType(STAFF_ROLES)) router.push({name: "ErrorPage"})
   if (checkPersonInfo()) {
     // 分类下拉与文章列表互不依赖：分类失败不能把列表的遮罩一直挂在 loading
     getCategories()
@@ -559,7 +561,7 @@ const handleEditorBlur = () => {
 // 命中违禁词时后端不再驳回，而是转入待审；只有站长会看到提示——
 // 对普通作者保持静默，否则等于把词表逐条告诉他。
 const alertSensitiveHit = (data) => {
-  if (!data || !data.sensitiveHit || userInfoStore().type !== 0) return
+  if (!data || !data.sensitiveHit || userInfoStore().type !== ROLE.MASTER) return
   const words = data.sensitiveWords ? `：${data.sensitiveWords}` : ''
   ElMessageBox.alert(
       `标题或正文命中了违禁词${words}。这篇文章已转入「待审核」，可在「审核中心」处理。`,
@@ -611,9 +613,9 @@ const addOrUpdateArticle = async (state) => {
       ElMessage.warning(`${bodyImageError}，请删减后再保存`)
       return
     }
-    if (state !== 0) {
-      if (userInfoStore().type !== 0) articleModel.value.state = 2
-      else articleModel.value.state = 1
+    if (state !== ARTICLE_STATE.DRAFT) {
+      if (userInfoStore().type !== ROLE.MASTER) articleModel.value.state = ARTICLE_STATE.PENDING
+      else articleModel.value.state = ARTICLE_STATE.PUBLISHED
     } else articleModel.value.state = state
     // validate() 不传回调返回 Promise（对象恒真），必须 await：否则标题空、未选分类照样发请求
     const valid = await articleModelRef.value.validate().catch(() => false)
@@ -689,7 +691,7 @@ const checkVersionConflict = async (silent = false) => {
   if (id == null || baseVersion == null) return false
   const res = await getArticleVersionService(id)
   if (res.code !== 0 || !res.data || res.data.version === baseVersion) return false
-  versionConflict.value = res.data.state === 2
+  versionConflict.value = res.data.state === ARTICLE_STATE.PENDING
       ? '这篇文章在别处被修改过（可能来自另一台设备），当前内容无法再保存。请先复制需要保留的内容，再刷新列表。'
       : '这篇文章刚被站长审核过（已通过或驳回），当前内容无法再保存。请先复制需要保留的内容，再刷新列表。'
   cancelVersionWatch()
@@ -802,17 +804,14 @@ const refreshAfterDelete = async () => {
 
         <el-form-item label="发布状态">
           <el-select style="width:120px" placeholder="请选择" v-model="conditions.state" clearable>
-            <el-option label="草稿" value="0"></el-option>
-            <el-option label="已发布" value="1"></el-option>
-            <el-option label="待审核" value="2"></el-option>
-            <el-option label="已驳回" value="3"></el-option>
+            <el-option v-for="opt in ARTICLE_STATE_OPTIONS" :key="opt.value" :label="opt.label" :value="opt.value"></el-option>
           </el-select>
         </el-form-item>
 
         <el-form-item label="搜索">
           <el-switch
               v-model="conditions.searchType"
-              v-if="userInfoStore().type===0"
+              v-if="userInfoStore().type === ROLE.MASTER"
               size="default"
               active-value="1"
               inactive-value="0"
@@ -858,15 +857,12 @@ const refreshAfterDelete = async () => {
           <el-table-column label="状态" width="130">
             <template #default="scope">
               <div class="state-cell">
-                <el-tag v-if="scope.row.state === 0" type="primary" disable-transitions>草稿</el-tag>
-                <el-tag v-else-if="scope.row.state === 1" type="success" disable-transitions>发布</el-tag>
-                <el-tag v-else-if="scope.row.state === 2" type="warning" disable-transitions>待审核</el-tag>
-                <el-tooltip v-else-if="scope.row.state === 3" placement="top"
+                <el-tooltip v-if="scope.row.state === ARTICLE_STATE.REJECTED" placement="top"
                             :disabled="!scope.row.rejectReason"
                             :content="'驳回理由：' + (scope.row.rejectReason || '')">
-                  <el-tag type="danger" disable-transitions>已驳回</el-tag>
+                  <el-tag :type="articleStateTagType(scope.row.state)" disable-transitions>{{ articleStateLabel(scope.row.state) }}</el-tag>
                 </el-tooltip>
-                <el-tag v-else type="info">未知状态</el-tag>
+                <el-tag v-else :type="articleStateTagType(scope.row.state)" disable-transitions>{{ articleStateLabel(scope.row.state) }}</el-tag>
                 <!-- 命中标记只由后端回给站长：作者侧拿不到这个字段，因此不会显示 -->
                 <el-tag v-if="scope.row.sensitiveHit === 1" type="danger" effect="dark" disable-transitions>命中违禁词</el-tag>
               </div>
@@ -890,7 +886,7 @@ const refreshAfterDelete = async () => {
             </template>
           </el-table-column>
 
-          <el-table-column v-if="userInfoStore().type === 0" label="作者" width="220">
+          <el-table-column v-if="userInfoStore().type === ROLE.MASTER" label="作者" width="220">
             <template #default="{row}">
               <div class="creator-tag" :class="{ 'is-me': row.createUserName === userInfoStore().nickname }">
                 <el-icon v-if="row.createUserName === userInfoStore().nickname">
@@ -960,7 +956,7 @@ const refreshAfterDelete = async () => {
                class="article-drawer" append-to-body
                :before-close="beforeCloseDrawer">
       <!-- 被驳回的稿子打开编辑时，把理由摆在最上面：作者改的就是这里 -->
-      <el-alert v-if="drawerTitle === '修改文章' && articleModel.state === 3 && articleModel.rejectReason"
+      <el-alert v-if="drawerTitle === '修改文章' && articleModel.state === ARTICLE_STATE.REJECTED && articleModel.rejectReason"
                 type="warning" :closable="false" show-icon style="margin-bottom: 12px"
                 :title="'驳回理由：' + articleModel.rejectReason"/>
       <!-- 版本冲突：站长在另一端审完了 / 另一台设备保存过，继续编辑也保存不了 -->
@@ -1045,9 +1041,9 @@ const refreshAfterDelete = async () => {
       <template #footer>
         <div class="drawer-footer">
           <el-button type="info" :disabled="Boolean(versionConflict) || submitting" :loading="submitting"
-                     @click="addOrUpdateArticle(0)" round size="large">存为草稿</el-button>
+                     @click="addOrUpdateArticle(ARTICLE_STATE.DRAFT)" round size="large">存为草稿</el-button>
           <el-button type="primary" :disabled="Boolean(versionConflict) || submitting" :loading="submitting"
-                     @click="addOrUpdateArticle(1)" round size="large">立即发布</el-button>
+                     @click="addOrUpdateArticle(ARTICLE_STATE.PUBLISHED)" round size="large">立即发布</el-button>
         </div>
       </template>
     </el-drawer>
@@ -1076,11 +1072,7 @@ const refreshAfterDelete = async () => {
               </div>
               <div class="meta-right">
                 <el-tag size="small" effect="plain" round>{{ previewData.categoryName }}</el-tag>
-                <el-tag v-if="previewData.state === 0" type="primary" size="small" round effect="dark">草稿</el-tag>
-                <el-tag v-else-if="previewData.state === 1" type="success" size="small" round effect="dark">发布</el-tag>
-                <el-tag v-else-if="previewData.state === 2" type="warning" size="small" round effect="dark">待审核</el-tag>
-                <el-tag v-else-if="previewData.state === 3" type="danger" size="small" round effect="dark">已驳回</el-tag>
-                <el-tag v-else type="info" size="small" round effect="dark">未知状态</el-tag>
+                <el-tag :type="articleStateTagType(previewData.state)" size="small" round effect="dark">{{ articleStateLabel(previewData.state) }}</el-tag>
               </div>
             </div>
 

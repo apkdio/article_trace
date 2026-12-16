@@ -16,6 +16,7 @@ import {useRoute} from 'vue-router'
 import {userInfoStore} from "@/stores/userInfo.js";
 import {reviewSummaryStore} from "@/stores/reviewSummary.js";
 import UserLayout from '@/components/UserLayout.vue'
+import {ROLE} from "@/constants/role.js";
 
 const route = useRoute()
 
@@ -25,7 +26,7 @@ const reviewSummary = reviewSummaryStore()
 const reviewPending = computed(() => reviewSummary.total())
 
 onMounted(() => {
-    if (userInfoStore().type === 0) reviewSummary.refresh()
+    if (userInfoStore().type === ROLE.MASTER) reviewSummary.refresh()
 })
 </script>
 
@@ -56,7 +57,7 @@ onMounted(() => {
                 <small class="menu-mini-label">文章</small>
                 <template #title><span>文章管理</span></template>
             </el-menu-item>
-            <el-menu-item index="/review/center" v-if="userInfoStore().type === 0">
+            <el-menu-item index="/review/center" v-if="userInfoStore().type === ROLE.MASTER">
                 <el-icon>
                     <Avatar/>
                 </el-icon>
@@ -99,7 +100,7 @@ onMounted(() => {
                     </el-icon>
                     <span>我的收藏</span>
                 </el-menu-item>
-                <el-menu-item index="/user/accountManage" v-if="userInfoStore().type === 0">
+                <el-menu-item index="/user/accountManage" v-if="userInfoStore().type === ROLE.MASTER">
                     <el-icon>
                         <Tools/>
                     </el-icon>

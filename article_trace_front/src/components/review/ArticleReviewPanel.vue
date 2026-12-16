@@ -14,13 +14,11 @@ import {
 import {startVersionWatch} from '@/utils/versionWatch.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
 import SessionExpiryChip from '@/components/SessionExpiryChip.vue'
+import {ARTICLE_STATE} from '@/constants/articleState.js'
 
 /*
  * 审核中心 · 待审文章面板。
  */
-const STATE_PENDING = 2
-const STATE_PUBLISHED = 1
-const STATE_REJECTED = 3
 
 const loading = ref(false)
 // 处置完通知外层刷新待办数（否则角标要等下一次拉取才掉）
@@ -79,7 +77,7 @@ const load = async () => {
     const res = await getArticleWithConditionsMaster({
       pageNum: pageNum.value,
       pageSize: pageSize.value,
-      state: STATE_PENDING,
+      state: ARTICLE_STATE.PENDING,
       searchType: 0
     })
     if (res.code === 0) {
@@ -153,7 +151,7 @@ const openPreview = async (row) => {
 /** 通过：直接确认 */
 const approve = (row) => run(`approve:${row.id}`, async () => {
   if (stale.value[row.id] != null) {
-    ElMessage.warning(stale.value[row.id] === 2 ? '这篇文章刚被作者改过，请先刷新列表' : '这篇文章已被其他站长处理，请刷新列表')
+    ElMessage.warning(stale.value[row.id] === ARTICLE_STATE.PENDING ? '这篇文章刚被作者改过，请先刷新列表' : '这篇文章已被其他站长处理，请刷新列表')
     return
   }
   if (!(await lockReview(row.id))) return
@@ -169,7 +167,7 @@ const approve = (row) => run(`approve:${row.id}`, async () => {
     return
   }
   try {
-    const res = await assessArticleService(row.id, STATE_PUBLISHED, undefined, row.version)
+    const res = await assessArticleService(row.id, ARTICLE_STATE.PUBLISHED, undefined, row.version)
     if (res.code === 0) {
       ElMessage.success('已通过！')
       await load()
@@ -185,7 +183,7 @@ const approve = (row) => run(`approve:${row.id}`, async () => {
 /** 驳回：必须写理由，理由会展示给作者（作者改完可重投） */
 const reject = (row) => run(`reject:${row.id}`, async () => {
   if (stale.value[row.id] != null) {
-    ElMessage.warning(stale.value[row.id] === 2 ? '这篇文章刚被作者改过，请先刷新列表' : '这篇文章已被其他站长处理，请刷新列表')
+    ElMessage.warning(stale.value[row.id] === ARTICLE_STATE.PENDING ? '这篇文章刚被作者改过，请先刷新列表' : '这篇文章已被其他站长处理，请刷新列表')
     return
   }
   if (!(await lockReview(row.id))) return
@@ -209,7 +207,7 @@ const reject = (row) => run(`reject:${row.id}`, async () => {
     return
   }
   try {
-    const res = await assessArticleService(row.id, STATE_REJECTED, value.trim(), row.version)
+    const res = await assessArticleService(row.id, ARTICLE_STATE.REJECTED, value.trim(), row.version)
     if (res.code === 0) {
       ElMessage.success('已驳回！')
       await load()
@@ -238,7 +236,7 @@ defineExpose({load})
         <template #default="{ row }">
           <el-button link type="primary" @click="openPreview(row)">{{ row.title }}</el-button>
           <el-tag v-if="stale[row.id] != null" size="small" type="warning" disable-transitions
-                  class="hit-tag">{{ stale[row.id] === 2 ? '作者刚改过' : '已被处理' }}
+                  class="hit-tag">{{ stale[row.id] === ARTICLE_STATE.PENDING ? '作者刚改过' : '已被处理' }}
           </el-tag>
           <el-tag v-if="row.sensitiveHit" size="small" type="danger" disable-transitions
                   class="hit-tag">命中违禁词

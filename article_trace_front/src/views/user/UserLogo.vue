@@ -9,6 +9,7 @@ import {errorText} from "@/utils/errorText.js";
 import {checkImageFile, CROP_PRESETS, isAllowedImageType, MAX_IMAGE_SIZE, MAX_SOURCE_IMAGE_SIZE, MAX_SOURCE_IMAGE_SIZE_TEXT} from "@/utils/upload.js";
 import PageHeader from "@/components/PageHeader.vue";
 import ImageCropper from "@/components/ImageCropper.vue";
+import {ROLE, STAFF_ROLES} from "@/constants/role.js";
 
 const uploadRef = ref()
 const fileList = ref([])
@@ -146,7 +147,7 @@ const uploadSubmit = async () => {
     if (res.code === 0) {
       // 提交成功 ≠ 头像已换：普通用户要等站长审核通过，所以只提示「已提交」；
       // 站长本人免审核，提交即生效。
-      ElMessage.success(userInfoStore().type === 0 ? "头像已更新" : "已提交，等待站长审核")
+      ElMessage.success(userInfoStore().type === ROLE.MASTER ? "头像已更新" : "已提交，等待站长审核")
     } else {
       ElMessage.error(errorText(res.message, "提交失败！"))
     }
@@ -238,7 +239,7 @@ const uploadSubmit = async () => {
             <h3 class="section-title">应用预览</h3>
 
             <div class="showcase-grid">
-              <div class="mock-card" v-if="userInfoStore().type === 0 || userInfoStore().type === 1">
+              <div class="mock-card" v-if="STAFF_ROLES.includes(userInfoStore().type)">
                 <div class="card-bg"></div>
                 <div class="card-body">
                   <el-avatar :size="80" :src="imgSrc || logo" />
@@ -270,8 +271,8 @@ const uploadSubmit = async () => {
               <h4 class="tips-title">选图建议</h4>
               <ul>
                 <li>选图后会按 1:1 裁剪，非正方形图片也能用——把主体放在取景框中央即可。</li>
-                <li v-if="userInfoStore().type === 0 || userInfoStore().type === 1">光线充足、背景简单的照片会让你的个人主页更具高级感。</li>
-                <li v-if="userInfoStore().type === 0 || userInfoStore().type === 1">定期更新头像能保持你的创作动态活跃度。</li>
+                <li v-if="STAFF_ROLES.includes(userInfoStore().type)">光线充足、背景简单的照片会让你的个人主页更具高级感。</li>
+                <li v-if="STAFF_ROLES.includes(userInfoStore().type)">定期更新头像能保持你的创作动态活跃度。</li>
               </ul>
             </div>
           </div>

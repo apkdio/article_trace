@@ -10,6 +10,7 @@ import {errorText} from "@/utils/errorText.js";
 import PageHeader from "@/components/PageHeader.vue";
 import StatCard from "@/components/StatCard.vue";
 import {checkType} from "@/api/user.js";
+import {ROLE, STAFF_ROLES} from "@/constants/role.js";
 
 const categories = ref([])
 const categoryRef = ref()
@@ -34,7 +35,7 @@ const myCategoriesCount = computed(() => {
 })
 
 onMounted(() => {
-  if(!checkType([0,1])) router.push({name:"ErrorPage"})
+  if (!checkType(STAFF_ROLES)) router.push({name:"ErrorPage"})
   if (checkPersonInfo()) getCategories()
   else {
     confirmCompleteProfile(router)
@@ -195,7 +196,7 @@ const handleClose = (done) => {
                   <el-tooltip content="修改分类信息" placement="top" :enterable="false">
                     <el-button :icon="Edit" circle plain type="primary" @click="editCategory(row)"></el-button>
                   </el-tooltip>
-                  <el-tooltip v-if="row.createUserName === userInfoStore().nickname || userInfoStore().type === 0"
+                  <el-tooltip v-if="row.createUserName === userInfoStore().nickname || userInfoStore().type === ROLE.MASTER"
                               content="永久删除" placement="top" :enterable="false">
                     <el-button :icon="Delete" circle plain type="danger" @click="deleteObject(row.id)"></el-button>
                   </el-tooltip>

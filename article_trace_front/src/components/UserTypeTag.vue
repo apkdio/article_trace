@@ -1,11 +1,14 @@
 <script setup>
+import {ROLE, ROLE_LABELS, ROLE_TAG_TYPES} from "@/constants/role.js"
+
 defineProps({
-    type: {type: Number, default: 2}
+    type: {type: Number, default: ROLE.READER}
 })
+
+const labelOf = (type) => ROLE_LABELS[type] || ROLE_LABELS[ROLE.READER]
+const tagTypeOf = (type) => ROLE_TAG_TYPES[type] || ROLE_TAG_TYPES[ROLE.READER]
 </script>
 
 <template>
-    <el-tag v-if="type === 0" size="small" type="primary" style="margin-left: 6px" disable-transitions>站长</el-tag>
-    <el-tag v-else-if="type === 1" size="small" type="warning" style="margin-left: 6px" disable-transitions>作者</el-tag>
-    <el-tag v-else size="small" type="info" style="margin-left: 6px" disable-transitions>读者</el-tag>
+    <el-tag size="small" :type="tagTypeOf(type)" style="margin-left: 6px" disable-transitions>{{ labelOf(type) }}</el-tag>
 </template>

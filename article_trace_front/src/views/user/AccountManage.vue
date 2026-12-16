@@ -7,6 +7,7 @@ import {listApplies, reviewApply} from "@/api/apply.js";
 import {confirmDeleteAccount} from "@/api/confirmDeleteAccount.js";
 import defaultAvatar from "@/assets/defaultLogo.jpg";
 import {userInfoStore} from "@/stores/userInfo.js";
+import {MASTER_ROLES, ROLE, ROLE_LABELS} from "@/constants/role.js";
 import router from "@/router/index.js";
 import {promptMasterPassword} from "@/utils/confirm.js";
 import {errorText} from "@/utils/errorText.js";
@@ -23,7 +24,7 @@ const pageSize = ref(10) // 默认 10 条更适合管理页
 const pendingApplies = ref([])
 
 onMounted(() => {
-  if (!checkType([0])) router.push({name: "ErrorPage"})
+  if (!checkType(MASTER_ROLES)) router.push({name: "ErrorPage"})
   // 账号列表与待审申请互不依赖：各自加载，账号页遮罩只跟账号列表
   getAccounts()
   getPendingApplies()
@@ -116,8 +117,8 @@ const onCurrentChange = (num) => {
 
 const changeUserType = (id, type) => {
   let title = ""
-  if (type === 0) title = "提升为站长"
-  if (type === 1) title = "降职为作者"
+  if (type === ROLE.MASTER) title = `提升为${ROLE_LABELS[ROLE.MASTER]}`
+  if (type === ROLE.AUTHOR) title = `降职为${ROLE_LABELS[ROLE.AUTHOR]}`
   ElMessageBox.confirm(`确定将该用户${title}吗？`, "提示", {
     confirmButtonText: "确定",
     cancelButtonText: "取消",
@@ -207,10 +208,10 @@ const changeUserType = (id, type) => {
 
           <el-table-column label="权限角色" width="120">
             <template #default="{ row }">
-              <el-tag v-if="row.type === 0" effect="dark" type="danger" border-radius="4" disable-transitions>站长
+              <el-tag v-if="row.type === ROLE.MASTER" effect="dark" type="danger" border-radius="4" disable-transitions>{{ ROLE_LABELS[ROLE.MASTER] }}
               </el-tag>
-              <el-tag v-else-if="row.type === 1" effect="light" type="primary" disable-transitions>作者</el-tag>
-              <el-tag v-else type="info" plain disable-transitions>读者</el-tag>
+              <el-tag v-else-if="row.type === ROLE.AUTHOR" effect="light" type="primary" disable-transitions>{{ ROLE_LABELS[ROLE.AUTHOR] }}</el-tag>
+              <el-tag v-else type="info" plain disable-transitions>{{ ROLE_LABELS[ROLE.READER] }}</el-tag>
             </template>
           </el-table-column>
 
@@ -243,18 +244,18 @@ const changeUserType = (id, type) => {
             <template #default="{ row }">
               <div class="action-btns">
                 <el-tooltip
-                    v-if="row.username !== userInfoStore().username && row.type === 1"
+                    v-if="row.username !== userInfoStore().username && row.type === ROLE.AUTHOR"
                     content="提升为站长"
                     placement="top"
                 >
-                  <el-button :icon="Top" circle plain type="primary" @click="changeUserType(row.id,0)"/>
+                  <el-button :icon="Top" circle plain type="primary" @click="changeUserType(row.id, ROLE.MASTER)"/>
                 </el-tooltip>
                 <el-tooltip
-                    v-if="row.username !== userInfoStore().username && row.type === 0"
+                    v-if="row.username !== userInfoStore().username && row.type === ROLE.MASTER"
                     content="降职为作者"
                     placement="top"
                 >
-                  <el-button :icon="Bottom" circle plain type="warning" @click="changeUserType(row.id,1)"/>
+                  <el-button :icon="Bottom" circle plain type="warning" @click="changeUserType(row.id, ROLE.AUTHOR)"/>
                 </el-tooltip>
                 <el-tooltip
                     v-if="row.username !== userInfoStore().username"

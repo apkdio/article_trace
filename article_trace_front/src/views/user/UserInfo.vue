@@ -5,6 +5,7 @@ import { updateUserInfoService } from "@/api/user.js";
 import { errorText } from "@/utils/errorText.js";
 import { User, Postcard, Message } from '@element-plus/icons-vue'
 import InfoFormShell from "@/components/InfoFormShell.vue";
+import {ROLE} from "@/constants/role.js";
 
 const userInfoRef = ref()
 const errorList = ref({})
@@ -130,7 +131,7 @@ const updateUserInfo = () => {
             </el-form-item>
 
             <el-form-item label="个性签名" prop="signature" :error="errorList.signature"
-                          v-if="userInfo.type !== 2">
+                          v-if="userInfo.type !== ROLE.READER">
               <el-input
                   v-model="userInfo.signature"
                   type="textarea"

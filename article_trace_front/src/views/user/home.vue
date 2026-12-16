@@ -5,6 +5,7 @@ import {Calendar, CollectionTag, Document, Message, Postcard, User} from "@eleme
 import {userInfoStore} from "@/stores/userInfo.js";
 import router from "@/router/index.js";
 import {checkType} from "@/api/user.js";
+import {ROLE, STAFF_ROLES} from "@/constants/role.js";
 
 const pageLoading = ref(true);
 
@@ -26,11 +27,11 @@ const getHitokoto = async () => {
   }
 }
 const getUserInfo = async () => {
-  if (!checkType([0, 1])) router.push({name: "ReaderHome"})
+  if (!checkType(STAFF_ROLES)) router.push({name: "ReaderHome"})
   try {
     // 「我的发布」随发稿/删稿变化，store 里的值是登录时取的，进首页必须重新拉一次
     await userInfoStore().fetchUserInfo()
-    if (userInfoStore().type === 0) {
+    if (userInfoStore().type === ROLE.MASTER) {
       await userInfoStore().fetchArticlesCount()
     }
     await userInfoStore().fetchCategories()
@@ -68,7 +69,7 @@ onMounted(() => {
       <div class="bottom-section">
         <el-row :gutter="20">
           <el-col :xs="24" :sm="8">
-            <div class="grid-content card admin-stat-card" v-if="userInfoStore().type === 0">
+            <div class="grid-content card admin-stat-card" v-if="userInfoStore().type === ROLE.MASTER">
               <div class="card-header">
                 <div class="header-left">
                   <el-icon>

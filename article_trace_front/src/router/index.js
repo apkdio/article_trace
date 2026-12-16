@@ -16,6 +16,7 @@ import readerHome from "@/views/public/readerHome.vue";
 import myFavorites from "@/views/public/MyFavorites.vue";
 import authorApply from "@/views/public/AuthorApply.vue";
 import articleInfo from "@/views/public/articleInfo.vue";
+import {ALL_ROLES, MASTER_ROLES, STAFF_ROLES} from "@/constants/role.js";
 
 
 const routes = [
@@ -29,98 +30,98 @@ const routes = [
     },
     {
         path: "/reader/home", component: readerHome, redirect: "/reader/info", name: "ReaderHome",
-        meta: {roles: [0, 1, 2]}, children: [
-            {path: "/reader/info", component: userInfo, name: "ReaderInfo", meta: {title: "个人信息", roles: [0, 1, 2]}},
+        meta: {roles: ALL_ROLES}, children: [
+            {path: "/reader/info", component: userInfo, name: "ReaderInfo", meta: {title: "个人信息", roles: ALL_ROLES}},
             {
                 path: "/reader/favorites",
                 component: myFavorites,
                 name: "ReaderFavorites",
-                meta: {noTransition: true, title: "我的收藏", roles: [0, 1, 2]}
+                meta: {noTransition: true, title: "我的收藏", roles: ALL_ROLES}
             },
             {
                 path: "/reader/apply",
                 component: authorApply,
                 name: "ReaderApply",
-                meta: {noTransition: true, title: "申请成为作者", roles: [0, 1, 2]}
+                meta: {noTransition: true, title: "申请成为作者", roles: ALL_ROLES}
             },
             {
                 path: "/reader/updateLogo",
                 component: UserLogo,
                 name: "ReaderLogo",
-                meta: {noTransition: true, title: "修改头像", roles: [0, 1, 2]}
+                meta: {noTransition: true, title: "修改头像", roles: ALL_ROLES}
             },
             {
                 path: "/reader/updatePassword",
                 component: updateUserPassword,
                 name: "UpdateReaderPassword",
-                meta: {noTransition: true, title: "修改密码", roles: [0, 1, 2]}
+                meta: {noTransition: true, title: "修改密码", roles: ALL_ROLES}
             }
         ]
     },
     {path: "/login", component: loginPage, name: "Login", meta: {title: "登录"}},
     {
         path: "/mainPage", component: mainPage, redirect: "/home", name: "MainPage",
-        meta: {roles: [0, 1]}, children: [
-            {path: "/home", component: home, name: "Home", meta: {title: "后台首页", roles: [0, 1]}},
+        meta: {roles: STAFF_ROLES}, children: [
+            {path: "/home", component: home, name: "Home", meta: {title: "后台首页", roles: STAFF_ROLES}},
             {
                 path: "/article/category",
                 component: articleCategory,
                 name: "ArticleCategory",
-                meta: {noTransition: true, title: "分类管理", roles: [0, 1]}
+                meta: {noTransition: true, title: "分类管理", roles: STAFF_ROLES}
             },
             {
                 path: "/article/list",
                 component: articleList,
                 name: "ArticleList",
-                meta: {noTransition: true, title: "文章管理", roles: [0, 1]}
+                meta: {noTransition: true, title: "文章管理", roles: STAFF_ROLES}
             },
             {
                 path: "/user/info",
                 component: userInfo,
                 name: "UserInfo",
-                meta: {noTransition: true, title: "个人信息", roles: [0, 1]}
+                meta: {noTransition: true, title: "个人信息", roles: STAFF_ROLES}
             },
             {
                 path: "/user/updateLogo",
                 component: UserLogo,
                 name: "UserLogo",
-                meta: {noTransition: true, title: "修改头像", roles: [0, 1]}
+                meta: {noTransition: true, title: "修改头像", roles: STAFF_ROLES}
             },
             {
                 path: "/user/updatePassword",
                 component: updateUserPassword,
                 name: "UpdateUserPassword",
-                meta: {noTransition: true, title: "修改密码", roles: [0, 1]}
+                meta: {noTransition: true, title: "修改密码", roles: STAFF_ROLES}
             },
             {
                 path: "/user/favorites",
                 component: myFavorites,
                 name: "UserFavorites",
-                meta: {noTransition: true, title: "我的收藏", roles: [0, 1]}
+                meta: {noTransition: true, title: "我的收藏", roles: STAFF_ROLES}
             },
             {
                 path: "/user/accountManage",
                 component: accountManage,
                 name: "AccountManage",
-                meta: {noTransition: true, title: "账号管理", roles: [0]}
+                meta: {noTransition: true, title: "账号管理", roles: MASTER_ROLES}
             },
             {
                 path: "/avatar/review",
                 component: avatarReview,
                 name: "AvatarReview",
-                meta: {noTransition: true, title: "头像审核", roles: [0]}
+                meta: {noTransition: true, title: "头像审核", roles: MASTER_ROLES}
             },
             {
                 path: "/report/manage",
                 component: reportManage,
                 name: "ReportManage",
-                meta: {noTransition: true, title: "举报处理", roles: [0]}
+                meta: {noTransition: true, title: "举报处理", roles: MASTER_ROLES}
             },
             {
                 path: "/review/center",
                 component: reviewCenter,
                 name: "ReviewCenter",
-                meta: {noTransition: true, title: "审核中心", roles: [0]}
+                meta: {noTransition: true, title: "审核中心", roles: MASTER_ROLES}
             }
         ],
     },

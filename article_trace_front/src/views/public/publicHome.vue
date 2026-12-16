@@ -21,6 +21,7 @@ import {formatDate} from "@/utils/date.js";
 import TopArticlesList from "@/components/TopArticlesList.vue";
 import AuthorCard from "@/components/AuthorCard.vue";
 import {getSiteFeatures} from "@/api/site.js";
+import {ROLE_LABELS, ROLE_TAG_TYPES, STAFF_ROLES} from "@/constants/role.js";
 
 const loading = ref(true)
 const topArticleLoading = ref(true)
@@ -166,7 +167,7 @@ const onCurrentChange = (num) => {
 const switchCommand = (command) => {
   switch (command) {
     case "profile":
-      if (userInfoStore().type !== 0 && userInfoStore().type !== 1) router.push({name: "ReaderHome"})
+      if (!STAFF_ROLES.includes(userInfoStore().type)) router.push({name: "ReaderHome"})
       else router.push({name: "MainPage"})
       break;
     case "logout":
@@ -299,12 +300,9 @@ const searchArticleInWriter = (nickName) => {
             <span class="el-dropdown__box">
               <span class="welcome-text">欢迎回来！
                 <span class="username">{{ userInfoStore().nickname ? userInfoStore().nickname : "匿名用户" }}</span>
-                <el-tag size="small" v-if="userInfoStore().type === 0" round style="margin-bottom: 2px"
-                        type="primary" disable-transitions>站长</el-tag>
-                <el-tag size="small" v-if="userInfoStore().type === 1" round style="margin-bottom: 2px"
-                        type="warning" disable-transitions>作者</el-tag>
-                <el-tag size="small" v-if="userInfoStore().type === 2" round style="margin-bottom: 2px"
-                        type="info" disable-transitions>读者</el-tag>
+                <el-tag size="small" v-if="ROLE_LABELS[userInfoStore().type]" round style="margin-bottom: 2px"
+                        :type="ROLE_TAG_TYPES[userInfoStore().type]"
+                        disable-transitions>{{ ROLE_LABELS[userInfoStore().type] }}</el-tag>
               </span>
               <el-avatar :size="36" :src="userInfoStore().userPicThumbSrc || avatar"/>
               <el-icon class="arrow"><CaretBottom/></el-icon>

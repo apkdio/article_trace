@@ -34,6 +34,7 @@ import {
   unlikeArticleService
 } from "@/api/interaction.js";
 import {useActionGuard} from "@/utils/actionGuard.js";
+import {ROLE, ROLE_LABELS, ROLE_TAG_TYPES} from "@/constants/role.js";
 
 const props = defineProps(["id"])
 const loading = ref(true)
@@ -474,12 +475,9 @@ const pushSearch = (type) => {
             <span class="el-dropdown__box">
               <span class="welcome-text">欢迎回来！
                 <span class="username">{{ userInfoStore().nickname || "匿名用户" }}</span>
-                <el-tag size="small" v-if="userInfoStore().type === 0" round type="primary"
-                        style="margin-bottom: 2px" disable-transitions>站长</el-tag>
-                <el-tag size="small" v-if="userInfoStore().type === 1" round type="warning"
-                        style="margin-bottom: 2px" disable-transitions>作者</el-tag>
-                <el-tag size="small" v-if="userInfoStore().type === 2" round type="info"
-                        style="margin-bottom: 2px" disable-transitions>读者</el-tag>
+                <el-tag size="small" v-if="ROLE_LABELS[userInfoStore().type]" round
+                        :type="ROLE_TAG_TYPES[userInfoStore().type]"
+                        style="margin-bottom: 2px" disable-transitions>{{ ROLE_LABELS[userInfoStore().type] }}</el-tag>
               </span>
               <el-avatar :size="36" :src="userInfoStore().userPicThumbSrc || avatar"/>
               <el-icon class="arrow"><CaretBottom/></el-icon>
@@ -590,7 +588,7 @@ const pushSearch = (type) => {
                   <div class="comment-action">
                     <ReportButton target-type="comment" :target-id="item.id" :owner-id="item.userId"/>
                     <el-button
-                        v-if="isLogin && (userInfoStore().id === item.userId || userInfoStore().type === 0 || userInfoStore().nickname === articleInfo.createUserName)"
+                        v-if="isLogin && (userInfoStore().id === item.userId || userInfoStore().type === ROLE.MASTER || userInfoStore().nickname === articleInfo.createUserName)"
                         :icon="Delete" type="danger" link @click="DeleteComment(item.id)">删除
                     </el-button>
                   </div>
@@ -624,8 +622,8 @@ const pushSearch = (type) => {
           <AuthorCard :info="writerInfo" :loading="writerLoading" default-name="文迹作者" contact-prefix="联系作者："
                       header-bg="linear-gradient(135deg, #35736e 0%, #2c4c5e 100%)">
             <template #role>
-              <el-tag size="small" v-if="writerInfo.type === 0" type="danger" disable-transitions>站长</el-tag>
-              <el-tag size="small" v-else type="warning" disable-transitions>作者</el-tag>
+              <el-tag size="small" v-if="writerInfo.type === ROLE.MASTER" type="danger" disable-transitions>{{ ROLE_LABELS[ROLE.MASTER] }}</el-tag>
+              <el-tag size="small" v-else type="warning" disable-transitions>{{ ROLE_LABELS[ROLE.AUTHOR] }}</el-tag>
             </template>
             <template #actions>
               <ReportButton target-type="user" :target-id="writerInfo.id" :owner-id="writerInfo.id"

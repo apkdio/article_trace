@@ -57,8 +57,8 @@ export const getAllAccountsService = (pageNum, pageSize) => {
 export const deleteAccountService = (id, masterPass) => {
     return request.delete('/user/delete', {params: {userId: id, masterPass: masterPass}})
 }
-export const checkType = (type) => {
-    return type.includes(userInfoStore().type);
+export const checkType = (roles) => {
+    return roles.includes(userInfoStore().type);
 }
 export const changeType = (id, type, masterPass) => {
     return request.patch('/user/changeType', null,
