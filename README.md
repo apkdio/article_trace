@@ -57,7 +57,7 @@
 ## 技术栈
 
 - **后端**：Spring Boot 3.5 · Java 21 · MyBatis-Plus · MySQL 8 · Redis · RustFS(S3) · JWT · BCrypt · Spring Mail · easy-captcha · jsoup · gRPC / Protobuf
-- **前端**：Vue 3.5 · Vite 7 · Element Plus · Pinia · Vue Router · Axios · Vue-Quill · KaTeX（公式）· Sass
+- **前端**：Vue 3.5 · Vite 7 · Element Plus · Pinia · Vue Router · Axios · TipTap（富文本）· KaTeX（公式）· Sass
 - **AI 服务**：Python · gRPC · 双路召回（dense + sparse）+ RRF 融合 · LLM 生成
 - **部署**：Docker Compose（后端 + 前端 Nginx + agent）
 

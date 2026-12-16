@@ -35,7 +35,7 @@ article_trace_front/
     │   ├── category.js             #   分类相关接口
     │   ├── user.js                 #   用户相关接口（含待审头像的提交）
     │   ├── agent.js                #   AI 问答 + 多会话管理 + 可用性探测
-    │   ├── notification.js         #   站内通知（列表可按 system/apply/avatar/report 筛选、未读数、已读、删除）
+    │   ├── notification.js         #   站内通知（列表可按 system/audit/report 筛选，旧值 apply/avatar 归 audit；未读数、已读、删除）
     │   ├── apply.js                #   作者申请（提交/查询/审批）
     │   ├── avatar.js               #   头像审核（查自己的待审状态 + 站长侧列表/审批）
     │   ├── report.js               #   举报（提交 + 站长侧列表/处置）
@@ -61,7 +61,9 @@ article_trace_front/
     │   └── AgentChat.vue           #   文迹 AI 聊天窗（多会话，含未启用降级）
     ├── constants/                  # 与后端对齐的常量
     │   ├── role.js                 #   用户角色（站长/作者/读者）、角色文案与常用角色集合
-    │   └── articleState.js         #   文章状态、状态文案、标签配色与筛选选项
+    │   ├── articleState.js         #   文章状态、状态文案、标签配色与筛选选项
+    │   ├── applyStatus.js          #   申请 / 举报记录状态与筛选值映射
+    │   └── limits.js               #   长度与上传大小上限（与后端 ContentLimits 对齐）
     ├── router/
     │   └── index.js                # 路由配置（公共区/读者中心/作者后台）
     ├── stores/                     # Pinia 状态仓库

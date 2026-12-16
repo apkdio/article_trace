@@ -121,9 +121,11 @@ article_trace_back/
     │   │   └── AsyncConfig.java             #   邮件异步线程池
     │   ├── constant/                        # 常量 / 单一来源定义
     │   │   ├── ArticleState.java            #   文章状态（0 草稿 / 1 已发布 / 2 待审 / 3 驳回）
+    │   │   ├── ApplyStatus.java             #   申请 / 举报记录状态（待处理 / 通过或已处置 / 驳回）
+    │   │   ├── ContentLimits.java           #   长度与上传大小上限（标题 / 昵称 / 签名 / 评论 / 封面 / 头像等）
     │   │   ├── NotifyScene.java             #   通知场景（场景键 / 站内信类型 / 默认渠道 / 邮件模板）
     │   │   ├── ReasonLimits.java            #   审核 / 举报理由长度上限（200）
-    │   │   └── RedisKeys.java               #   跨类共用的 Redis key（article:hot:top10 等）
+    │   │   └── RedisKeys.java               #   全部 Redis key 前缀 / 派生规则与配置默认值
     │   ├── runner/
     │   │   ├── AdminInitializer.java        #   启动时自动创建站长账号
     │   │   └── ThumbnailBackfillRunner.java #   存量缩略图补齐（可选）
@@ -505,8 +507,8 @@ rpc:
       cron: "0 */5 * * * ?"           # 增量同步：每 5 分钟
       fullSyncCron: "0 0 1 * * ?"     # 全量对账：每天凌晨 1 点
       batchSize: 100                   # 每批最多推送文章数
-      ingestKey: "agent:ingest:pending"  # 待入库/更新文章 id 集合
-      deleteKey: "agent:delete:pending"  # 待删除文章 id 集合
+      # 待入库 / 待删除文章 id 集合默认值见 RedisKeys.AGENT_INGEST_SET / AGENT_DELETE_SET，
+      # 需要覆盖时再加 ingestKey / deleteKey
 email:
   from: ${MAIL_FROM:}                # 发件人，留空则用 spring.mail.username
   subjectPrefix: "[文迹]"            # 邮件主题前缀
@@ -597,6 +599,25 @@ notification:
 - **鉴权**：`/user/favorites` 与点赞 / 收藏 / 评论等写接口默认需要登录，由 `TokenCheck` 做完整三层校验（JWT + Redis + 库身份），未登录或会话失效直接 401；公开阅读接口标 `@AllowAnonymous`。
 - **存量库升级**：新库由 `article_trace.sql` 初始化即包含两张表；存量库先执行 `scripts/migrate_article_interactions.sql`（`CREATE TABLE IF NOT EXISTS`，可重复执行）再发布后端，详见「部署」一节。
 - 一致性取舍（为什么不照搬浏览量的 Redis 缓冲、下架收藏如何展示等）见本机 `docs/reader-interaction-plan.md`（临时开发文档，不入库）。
+
+### 14. 长度与大小上限（单一来源）
+
+后端定义在 `constant/ContentLimits` / `ReasonLimits` / `Utils/BodyImageLimits`，前端定义在 `constants/limits.js` / `utils/bodyImages.js`；两边修改时必须成对更新：
+
+| 项目 | 上限 | 后端 | 前端 |
+|---|---|---|---|
+| 用户名 / 密码 | 15 / 72 非空白字符 | `ContentLimits.USERNAME_MAX / PASSWORD_MAX`（`User`、`RegisterUserPojo`） | `constants/limits.js`（`login.vue` / `UserResetPassword.vue`） |
+| 文章标题 | 30 字符 | `ContentLimits.TITLE_MAX`（`Article @Size`） | `TITLE_MAX_LENGTH`（`ArticleManage.vue`） |
+| 分类名 / 别名 | 20 / 30 字符 | `CATEGORY_NAME_MAX / CATEGORY_ALIAS_MAX`（`Category @Size`） | `CATEGORY_NAME_MAX_LENGTH / CATEGORY_ALIAS_MAX_LENGTH`（`ArticleCategory.vue`） |
+| 昵称 / 个签 | 2-20 / 60 字符 | `NICKNAME_MIN / NICKNAME_MAX / SIGNATURE_MAX`（`User @Size`、`ProfileGuard`） | `NICKNAME_* / SIGNATURE_MAX_LENGTH`（`UserInfo.vue`） |
+| 评论 | 200 字符 | `COMMENT_MAX`（`ArticleController.addComment`） | `COMMENT_MAX_LENGTH`（`articleInfo.vue`） |
+| 举报 / 拒绝理由 | 200 字符 | `ReasonLimits.MAX_REASON_LENGTH` | `REASON_MAX_LENGTH`（`ReportButton.vue`） |
+| 搜索关键词 | 50 字符（超出截断） | `SEARCH_KEYWORD_MAX`（`ArticleServiceImpl`） | — |
+| 头像 / 封面 | 2MB / 3MB | `AVATAR_MAX_BYTES / COVER_MAX_BYTES`（`UserController` / `ArticleController`） | `AVATAR_MAX_SIZE / COVER_MAX_SIZE`（`UserLogo.vue` / `ArticleManage.vue`） |
+| 正文图片 | 单张 400KB / 总 5MB / 15 张 | `BodyImageLimits` | `utils/bodyImages.js` |
+| 批量版本查询 / 审核锁 | 50 篇 / 10 分钟 | `VERSION_BATCH_MAX / REVIEW_LOCK_MINUTES` | — |
+
+`ContentLimitsTest` 校验测试配置的 multipart 上限能覆盖正文图片与封面；改上限时同步跑后端测试与前端构建。
 
 ## 数据库设计
 
