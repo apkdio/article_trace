@@ -343,22 +343,28 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public void deleteUser(int id) {
+        // 以删除瞬间库里的登录名为准：按 id + username CAS 删行，并发改名就重读重试，避免清错 Redis 键
         User user = userMapper.selectById(id);
         if (user == null) {
             throw new BusinessException("用户不存在！");
         }
-        deleteUser(user);
-    }
-
-    @Override
-    public void deleteUser(User user) {
-        int id = user.getId();
-        QueryWrapper<User> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("id", id);
-        if (userMapper.delete(queryWrapper) != 1) {
+        boolean deleted = false;
+        for (int attempt = 0; attempt < 5; attempt++) {
+            if (user == null) {
+                throw new BusinessException("删除失败！");
+            }
+            QueryWrapper<User> queryWrapper = new QueryWrapper<>();
+            queryWrapper.eq("id", id).eq("username", user.getUsername());
+            if (userMapper.delete(queryWrapper) == 1) {
+                deleted = true;
+                break;
+            }
+            user = userMapper.selectById(id);
+        }
+        if (!deleted) {
             throw new BusinessException("删除失败！");
         }
-        // 删行前已取到登录名：注销后要清 Redis 令牌，否则旧 Cookie 在 JWT 有效期内仍通过双校验
+        // 删行成功时 user 是被删行的最新快照：注销后要清 Redis 令牌，否则旧 Cookie 在 JWT 有效期内仍通过双校验
         deleteRedisToken(user.getUsername());
         // 账号注销后，同步清理该用户在 agent 侧的会话数据与归属索引
         agentSessionService.clearAll(String.valueOf(id));

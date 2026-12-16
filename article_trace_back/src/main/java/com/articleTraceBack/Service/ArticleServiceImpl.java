@@ -335,13 +335,31 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     @Override
-    public void deleteArticle(Article article) {
-        int id = article.getId();
-        // 先删库行再删对象：反过来的话 DB 删除失败会留下指向已删对象的行，正文永久变空且不可逆。
-        // 这边删对象失败只是孤儿文件，不影响可用性
-        if (articleMapper.deleteById(id) != 1) {
+    public void deleteArticle(int id) {
+        // 以库中最新记录为准：按入口版本 CAS 删行，并发保存（version+1）就重读重试，
+        // 保证随后清理的是最后一次保存写入的对象名，而不是调用方早先读到的旧快照
+        Article article = articleMapper.selectById(id);
+        if (article == null) {
+            throw new BusinessException("error", "未找到文章!");
+        }
+        boolean deleted = false;
+        for (int attempt = 0; attempt < 5; attempt++) {
+            if (article == null) {
+                throw new BusinessException("error", "删除失败，请稍后重试");
+            }
+            QueryWrapper<Article> where = new QueryWrapper<>();
+            where.eq("id", id).eq("version", article.getVersion());
+            if (articleMapper.delete(where) == 1) {
+                deleted = true;
+                break;
+            }
+            article = articleMapper.selectById(id);
+        }
+        if (!deleted) {
             throw new BusinessException("error", "删除失败，请稍后重试");
         }
+        // 先删库行再删对象：反过来的话 DB 删除失败会留下指向已删对象的行，正文永久变空且不可逆。
+        // 这边删对象失败只是孤儿文件，不影响可用性
         rustFsUtil.delete(article.getCoverImg(), "image");
         // 草稿槽与发布版是两个对象，两个都要删
         if (article.getContentDraftVersion() != null) {

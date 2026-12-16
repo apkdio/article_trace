@@ -7,6 +7,7 @@ import com.articleTraceBack.mapper.UserMapper;
 import com.articleTraceBack.pojo.AuthorApply;
 import com.articleTraceBack.pojo.User;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -88,5 +89,30 @@ public class UserDeleteCascadeTest {
 
         userService.deleteUser(user.getId());
         assertNull(stringRedisTemplate.opsForValue().get(RedisKeys.loginToken(username)), "注销后 Redis 令牌应被清除");
+    }
+
+    /** DATA-2：注销按库中最新登录名清 Redis 令牌（调用方若先读到旧用户名也不会清错键） */
+    @Test
+    public void testDeleteUserClearsLatestUsernameToken() {
+        String username = "udr" + (System.currentTimeMillis() % 100000000L);
+        String newUsername = username + "n";
+        User user = new User();
+        user.setUsername(username);
+        user.setNickname("注销改名测试");
+        user.setPassword("x");
+        user.setEmail(newUsername + "@example.invalid");
+        user.setType(2);
+        user.setCreateTime(LocalDateTime.now());
+        userMapper.insert(user);
+
+        UpdateWrapper<User> rename = new UpdateWrapper<>();
+        rename.eq("id", user.getId()).set("username", newUsername);
+        userMapper.update(null, rename);
+        stringRedisTemplate.opsForValue().set(RedisKeys.loginToken(newUsername), "token-to-be-cleared");
+
+        userService.deleteUser(user.getId());
+        assertNull(userMapper.selectById(user.getId()));
+        assertNull(stringRedisTemplate.opsForValue().get(RedisKeys.loginToken(newUsername)),
+                "注销应按库中最新登录名清掉 Redis 令牌");
     }
 }

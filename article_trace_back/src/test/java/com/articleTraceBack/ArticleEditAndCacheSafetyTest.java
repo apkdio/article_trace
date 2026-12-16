@@ -323,7 +323,39 @@ public class ArticleEditAndCacheSafetyTest {
 
         given(rustFsUtil.delete(anyString(), anyString())).willReturn(false);
 
-        articleService.deleteArticle(articleMapper.selectById(id));
+        articleService.deleteArticle(id);
         assertNull(articleMapper.selectById(id), "库行必须已删除");
+    }
+
+    /** DATA-2：删除按库中最新对象名清理，调用方早先读到的旧快照不再参与 */
+    @Test
+    public void deleteRemovesLatestStoredObjects() {
+        int userId = fixtures.ensureUser(AUTHOR);
+        String oldCover = "zz-test-old-cover-" + System.nanoTime() + ".png";
+        String newCover = "zz-test-new-cover-" + System.nanoTime() + ".png";
+        String oldBase = "zz-test-del-old-base-" + System.nanoTime();
+        String newBase = "zz-test-del-new-base-" + System.nanoTime();
+        int id = insertArticle(userId, "zz-test-删除最新对象-" + System.nanoTime(), oldBase);
+        UpdateWrapper<Article> init = new UpdateWrapper<>();
+        init.eq("id", id).set("cover_img", oldCover);
+        articleMapper.update(null, init);
+
+        // 模拟「调用方读到旧快照后、真正删除前」有人保存了新版：封面/正文对象名与版本变化
+        UpdateWrapper<Article> update = new UpdateWrapper<>();
+        update.eq("id", id)
+                .set("cover_img", newCover)
+                .set("content_base", newBase)
+                .set("content_version", 2)
+                .setSql("version = version + 1");
+        articleMapper.update(null, update);
+        given(rustFsUtil.delete(anyString(), anyString())).willReturn(true);
+
+        articleService.deleteArticle(id);
+
+        verify(rustFsUtil).delete(eq(newCover), eq("image"));
+        verify(rustFsUtil).delete(eq(ArticleContentKeys.key(newBase, 1)), eq("json"));
+        verify(rustFsUtil).delete(eq(ArticleContentKeys.key(newBase, 2)), eq("json"));
+        verify(rustFsUtil, never()).delete(eq(oldCover), eq("image"));
+        verify(rustFsUtil, never()).delete(eq(ArticleContentKeys.key(oldBase, 1)), eq("json"));
     }
 }

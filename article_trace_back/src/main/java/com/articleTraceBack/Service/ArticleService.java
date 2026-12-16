@@ -32,8 +32,8 @@ public interface ArticleService {
     /** 批量轻量读取（版本探针用）：只取 meta，不读正文对象 */
     List<Article> findArticleMetasByIds(List<Integer> ids);
 
-    /** 删除已读到的文章 meta（不再回表取内容对象名）；删除失败抛 {@code BusinessException} */
-    void deleteArticle(Article article);
+    /** 按库中最新记录删除文章并清理对象（版本 CAS 防并发保存留孤儿）；未找到或删除失败抛 {@code BusinessException} */
+    void deleteArticle(int articleId);
 
     /** 点赞（幂等）；仅已发布文章可操作，返回 liked / likeCount */
     Map<String, Object> like(int articleId, int userId);

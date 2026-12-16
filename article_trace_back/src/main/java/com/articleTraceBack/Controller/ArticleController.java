@@ -244,7 +244,7 @@ public class ArticleController {
                 throw new BusinessException("error", "站长密码错误！");
             }
         }
-        articleService.deleteArticle(art);
+        articleService.deleteArticle(articleId);
         return Result.success();
     }
 

@@ -588,7 +588,7 @@ public class UserController {
         if (userId == me.id()) {
             throw new BusinessException("error", "无法删除自己的账号！");
         }
-        userService.deleteUser(waitDelete);
+        userService.deleteUser(userId);
         return Result.success();
     }
 }

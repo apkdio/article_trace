@@ -53,11 +53,8 @@ public interface UserService {
 
     int findAllAccounts();
 
-    /** 注销账号并清理关联数据；用户不存在或删除失败抛 {@code BusinessException} */
+    /** 注销账号并清理关联数据（按库中最新登录名清 Redis 令牌）；用户不存在或删除失败抛 {@code BusinessException} */
     void deleteUser(int id);
-
-    /** 注销已读到的用户（不再回表取登录名）；删除失败抛 {@code BusinessException} */
-    void deleteUser(User user);
 
     PageBean<User> findAllAccountsWithPage(int pageNum, int pageSize);
 
