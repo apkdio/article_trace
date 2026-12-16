@@ -29,9 +29,6 @@ public class TokenCheck implements AsyncHandlerInterceptor {
     private String[] writerNotAllow;
     @Value("${spring.tokenCheck.notAllowUrl.reader}")
     private String[] readerNotAllow;
-    /** /reader 下必须登录的接口：评论与点赞 / 收藏；其余 /reader 匿名可读，登录则带上身份 */
-    @Value("${spring.tokenCheck.readerLoginUrls}")
-    private String[] readerLoginUrls;
     private final JwtUtil jwtUtil;
     private final StringRedisTemplate stringRedisTemplate;
     private final UserMapper userMapper;
@@ -52,18 +49,16 @@ public class TokenCheck implements AsyncHandlerInterceptor {
         if (uri.matches("/reader/.*")) {
             // 先清除上一次遗留的user信息
             ThreadLocalUtil.remove();
-            // 针对 添加评论 、 删除评论 、 点赞 / 收藏  需要登录；其余放行并尽量还原登录身份
-            if (!matchesAny(readerLoginUrls, uri)) {
-                // 避免登录用户的信息被忽略；令牌身份与库对不上时按匿名处理，不能因为旧 Cookie 拦掉公开阅读
-                try {
-                    Map<String, Object> userInfo = jwtUtil.parseToken(token);
-                    if (userInfo.get("type") != null && identityMatches(userInfo)) {
-                        ThreadLocalUtil.set(userInfo);
-                    }
-                } catch (Exception ignored) {
+            // /reader 统一放行并尽量还原登录身份；写动作是否要求登录由 Controller 的 CurrentUser.require() 判定。
+            // 令牌身份与库对不上时按匿名处理，不能因为旧 Cookie 拦掉公开阅读
+            try {
+                Map<String, Object> userInfo = jwtUtil.parseToken(token);
+                if (userInfo.get("type") != null && identityMatches(userInfo)) {
+                    ThreadLocalUtil.set(userInfo);
                 }
-                return true;
+            } catch (Exception ignored) {
             }
+            return true;
         }
         if (token == null) {
             throw new NotLoggedInException();
