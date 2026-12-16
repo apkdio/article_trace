@@ -4,6 +4,8 @@ import com.articleTraceBack.constant.RedisKeys;
 import com.articleTraceBack.exception.ForbiddenException;
 import com.articleTraceBack.exception.NotLoggedInException;
 import com.articleTraceBack.exception.SessionExpiredException;
+import com.articleTraceBack.mapper.UserMapper;
+import com.articleTraceBack.pojo.User;
 import com.auth0.jwt.exceptions.TokenExpiredException;
 import io.micrometer.common.util.StringUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,10 +34,12 @@ public class TokenCheck implements AsyncHandlerInterceptor {
     private String[] readerLoginUrls;
     private final JwtUtil jwtUtil;
     private final StringRedisTemplate stringRedisTemplate;
+    private final UserMapper userMapper;
 
-    public TokenCheck(JwtUtil jwtUtil, StringRedisTemplate stringRedisTemplate) {
+    public TokenCheck(JwtUtil jwtUtil, StringRedisTemplate stringRedisTemplate, UserMapper userMapper) {
         this.jwtUtil = jwtUtil;
         this.stringRedisTemplate = stringRedisTemplate;
+        this.userMapper = userMapper;
     }
 
     @Override
@@ -50,10 +54,10 @@ public class TokenCheck implements AsyncHandlerInterceptor {
             ThreadLocalUtil.remove();
             // 针对 添加评论 、 删除评论 、 点赞 / 收藏  需要登录；其余放行并尽量还原登录身份
             if (!matchesAny(readerLoginUrls, uri)) {
-                // 避免登录用户的信息被忽略
+                // 避免登录用户的信息被忽略；令牌身份与库对不上时按匿名处理，不能因为旧 Cookie 拦掉公开阅读
                 try {
                     Map<String, Object> userInfo = jwtUtil.parseToken(token);
-                    if (userInfo.get("type") != null) {
+                    if (userInfo.get("type") != null && identityMatches(userInfo)) {
                         ThreadLocalUtil.set(userInfo);
                     }
                 } catch (Exception ignored) {
@@ -96,8 +100,34 @@ public class TokenCheck implements AsyncHandlerInterceptor {
             // 令牌被服务端清掉或被其它设备顶掉：账号还在，会话没了
             throw new SessionExpiredException();
         }
+        // 签名与 Redis 都过了还要和库对一次：删号 / 改角色后旧令牌里的身份不可信，按会话过期处理
+        boolean identityOk;
+        try {
+            identityOk = identityMatches(userInfo);
+        } catch (Exception e) {
+            throw new SessionExpiredException();
+        }
+        if (!identityOk) {
+            throw new SessionExpiredException();
+        }
         ThreadLocalUtil.set(userInfo);
         return true;
+    }
+
+    /** JWT 里的 id / type 是否与库中当前用户一致（name 即登录名，Redis 令牌键也是按它存的） */
+    private boolean identityMatches(Map<String, Object> userInfo) {
+        Object name = userInfo.get("name");
+        Object id = userInfo.get("id");
+        Object type = userInfo.get("type");
+        if (name == null || !(id instanceof Number) || !(type instanceof Number)) {
+            return false;
+        }
+        User user = userMapper.findAuthIdentityByUsername(name.toString());
+        if (user == null || user.getId() == null) {
+            return false;
+        }
+        return user.getId().intValue() == ((Number) id).intValue()
+                && user.getType() == ((Number) type).intValue();
     }
 
     /**

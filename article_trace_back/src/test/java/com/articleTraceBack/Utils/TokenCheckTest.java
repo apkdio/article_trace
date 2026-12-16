@@ -1,8 +1,11 @@
 package com.articleTraceBack.Utils;
 
+import com.articleTraceBack.constant.RedisKeys;
 import com.articleTraceBack.exception.ForbiddenException;
 import com.articleTraceBack.exception.NotLoggedInException;
 import com.articleTraceBack.exception.SessionExpiredException;
+import com.articleTraceBack.mapper.UserMapper;
+import com.articleTraceBack.pojo.User;
 import com.auth0.jwt.exceptions.TokenExpiredException;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeAll;
@@ -20,8 +23,10 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.BDDMockito.given;
@@ -137,7 +142,7 @@ class TokenCheckTest {
     /** 没有令牌：抛 NotLoggedInException，由全局处理器输出 401 + Result，而不是拦截器自己写空 body */
     @Test
     void missingTokenThrowsNotLoggedIn() {
-        TokenCheck check = new TokenCheck(null, null);
+        TokenCheck check = new TokenCheck(null, null, mock(UserMapper.class));
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/article/list");
         assertThrows(NotLoggedInException.class,
                 () -> check.preHandle(request, new MockHttpServletResponse(), new Object()));
@@ -146,7 +151,7 @@ class TokenCheckTest {
     /** 点赞 / 收藏 / 我的收藏未登录直接 401；公开阅读接口仍匿名放行 */
     @Test
     void readerInteractionRequiresLogin() {
-        TokenCheck check = new TokenCheck(null, null);
+        TokenCheck check = new TokenCheck(null, null, mock(UserMapper.class));
         ReflectionTestUtils.setField(check, "readerLoginUrls", readerLoginRules);
         for (String uri : new String[]{"/reader/like/3", "/reader/favorite/3", "/reader/favorites"}) {
             MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
@@ -164,7 +169,7 @@ class TokenCheckTest {
     void expiredJwtIsSessionExpired() {
         JwtUtil jwt = mock(JwtUtil.class);
         given(jwt.parseToken("t")).willThrow(new TokenExpiredException("expired", Instant.now()));
-        TokenCheck check = new TokenCheck(jwt, mock(StringRedisTemplate.class));
+        TokenCheck check = new TokenCheck(jwt, mock(StringRedisTemplate.class), mock(UserMapper.class));
         assertThrows(SessionExpiredException.class,
                 () -> check.preHandle(request("/article/list", "t"), new MockHttpServletResponse(), new Object()));
     }
@@ -185,6 +190,47 @@ class TokenCheckTest {
                 () -> check.preHandle(request("/user/delete", "t"), new MockHttpServletResponse(), new Object()));
     }
 
+    /** 身份与库一致时放行，并写入 ThreadLocal */
+    @Test
+    void matchingIdentityPassesAndSetsThreadLocal() {
+        TokenCheck check = withValidSession(currentIdentity(1, 1));
+        try {
+            assertTrue(check.preHandle(request("/article/list", "t"), new MockHttpServletResponse(), new Object()));
+            assertEquals(1, CurrentUser.optional().id());
+        } finally {
+            ThreadLocalUtil.remove();
+        }
+    }
+
+    /** 库中角色已变 / 用户已删 / id 对不上：JWT 里的旧身份不可信，按会话过期 401 */
+    @Test
+    void identityMismatchIsSessionExpired() {
+        for (User dbUser : new User[]{currentIdentity(1, 0), null, currentIdentity(2, 1)}) {
+            TokenCheck check = withValidSession(dbUser);
+            assertThrows(SessionExpiredException.class,
+                    () -> check.preHandle(request("/article/list", "t"), new MockHttpServletResponse(), new Object()),
+                    "身份与库不一致应按会话过期处理");
+        }
+    }
+
+    /** 公开阅读接口遇到身份不一致的旧 Cookie：按匿名放行，不能把人拦在文章页外 */
+    @Test
+    void optionalReaderDropsMismatchedIdentity() {
+        TokenCheck mismatched = withValidSession(currentIdentity(1, 0));
+        try {
+            assertTrue(mismatched.preHandle(request("/reader/article/3", "t"),
+                    new MockHttpServletResponse(), new Object()));
+            assertNull(CurrentUser.optional(), "身份对不上时不写入 ThreadLocal");
+
+            TokenCheck matched = withValidSession(currentIdentity(1, 1));
+            assertTrue(matched.preHandle(request("/reader/article/3", "t"),
+                    new MockHttpServletResponse(), new Object()));
+            assertEquals(1, CurrentUser.optional().id());
+        } finally {
+            ThreadLocalUtil.remove();
+        }
+    }
+
     private JwtUtil validJwt() {
         JwtUtil jwt = mock(JwtUtil.class);
         given(jwt.parseToken("t")).willReturn(new HashMap<>(Map.of("id", 1, "name", "u", "type", 1)));
@@ -196,11 +242,35 @@ class TokenCheckTest {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         ValueOperations<String, String> ops = mock(ValueOperations.class);
         given(redis.opsForValue()).willReturn(ops);
-        TokenCheck check = new TokenCheck(jwt, redis);
+        TokenCheck check = new TokenCheck(jwt, redis, mock(UserMapper.class));
         ReflectionTestUtils.setField(check, "writerNotAllow",
                 writerRule.isEmpty() ? new String[]{} : new String[]{writerRule});
         ReflectionTestUtils.setField(check, "readerNotAllow", new String[]{});
         return check;
+    }
+
+    /** 会话完整链路：JWT 可解析、Redis 令牌匹配，库中身份由 dbUser 决定（null 表示查无此人） */
+    @SuppressWarnings("unchecked")
+    private TokenCheck withValidSession(User dbUser) {
+        JwtUtil jwt = validJwt();
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        ValueOperations<String, String> ops = mock(ValueOperations.class);
+        given(redis.opsForValue()).willReturn(ops);
+        given(ops.get(RedisKeys.loginToken("u"))).willReturn("t");
+        UserMapper userMapper = mock(UserMapper.class);
+        given(userMapper.findAuthIdentityByUsername("u")).willReturn(dbUser);
+        TokenCheck check = new TokenCheck(jwt, redis, userMapper);
+        ReflectionTestUtils.setField(check, "writerNotAllow", new String[]{});
+        ReflectionTestUtils.setField(check, "readerNotAllow", new String[]{});
+        ReflectionTestUtils.setField(check, "readerLoginUrls", new String[]{"/reader/like/**"});
+        return check;
+    }
+
+    private User currentIdentity(int id, int type) {
+        User u = new User();
+        u.setId(id);
+        u.setType(type);
+        return u;
     }
 
     private MockHttpServletRequest request(String uri, String token) {

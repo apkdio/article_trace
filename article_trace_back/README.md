@@ -148,7 +148,7 @@ article_trace_back/
 **流程**：登录成功 → 后端签发 JWT、→ 存入 Redis → 以 **HttpOnly Cookie**（`article_trace_token`）下发。后续请求由浏览器自动携带该 Cookie，`TokenCheck` 拦截器从 Cookie 读取并校验。
 - **JWT 有效期**：勾选「记住我」为 72 小时（`longTime`），否则 24 小时（`shortTime`）。
 - **Cookie 安全开关**：`JWT.cookieSecure`（容器侧由 `JWT_COOKIE_SECURE` 透传）。
-- **双重校验**：拦截器解析 JWT 后，再与 Redis 中存储的 Token 比对，实现单点登录。
+- **双重校验**：拦截器解析 JWT 后，再与 Redis 中存储的 Token 比对，实现单点登录；令牌通过后还会按登录名回库轻量核对 `id` 与 `type`（只取这两列），对不上（删号 / 直接改过角色）按会话过期 401，不把 JWT 里的旧身份写进 ThreadLocal；`/reader/**` 公开接口上身份对不上只按匿名处理，不拦阅读。
 - **会话键**：`login:token:<用户名>`（`constant/RedisKeys.loginToken`），删除该键即把用户踢下线；2026-12 之前存的是裸用户名，升级后旧会话全部失效、需要重新登录一次。
 - **校验失败分三种**：无令牌 / 解析失败 → `NotLoggedInException`（401 + `expired:false`）；JWT 到期，或 Redis 里的令牌被清掉/顶掉 → `SessionExpiredException`（401 + `expired:true`）；身份有效但角色不允许 → `ForbiddenException`（403）。前端只对 401 清会话登出，403 只提示。
 - **ThreadLocal**：校验通过后，用户信息写入 `ThreadLocalUtil`，业务层无侵入读取；请求结束在 `afterCompletion` 中清理。
