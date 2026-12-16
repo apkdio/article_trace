@@ -119,7 +119,10 @@ article_trace_back/
     │   │   ├── SensitiveWordHolder.java     #   敏感词匹配器持有者（业务与定时任务共用可替换引用）
     │   │   ├── NotificationProperties.java  #   通知/邮件配置绑定
     │   │   └── AsyncConfig.java             #   邮件异步线程池
-    │   ├── constant/                        # 常量
+    │   ├── constant/                        # 常量 / 单一来源定义
+    │   │   ├── ArticleState.java            #   文章状态（0 草稿 / 1 已发布 / 2 待审 / 3 驳回）
+    │   │   ├── NotifyScene.java             #   通知场景（场景键 / 站内信类型 / 默认渠道 / 邮件模板）
+    │   │   ├── ReasonLimits.java            #   审核 / 举报理由长度上限（200）
     │   │   └── RedisKeys.java               #   跨类共用的 Redis key（article:hot:top10 等）
     │   ├── runner/
     │   │   ├── AdminInitializer.java        #   启动时自动创建站长账号
@@ -184,7 +187,7 @@ article_trace_back/
 - **标题在同一作者内唯一**（`uk_user_title`）：应用层按 `(create_user, title)` 查重，并发冲突由唯一索引兜底并转成友好提示；不同作者可以同名。
 - **删除文章**：`deleteArticle(id)` 以库中最新记录为准，按 `version` CAS 删行（并发保存则重读重试），再按最终快照清理封面与正文对象，避免调用方旧快照留下孤儿对象。
 - **标题 1-30 字符，允许中间空格、首尾不能是空格**
-- **目标状态由服务端决定**：请求体里的 `state` 只当作「草稿 / 提交」的意图（`Service/Support/ArticlePublishPolicy.resolveTargetState`），作者只能落到草稿(0) 或送审(2)，只有站长才能直接发布(1)。取值不在 `{0,1,2,3}` 内报「非合理值！」。
+- **目标状态由服务端决定**：请求体里的 `state` 只当作「草稿 / 提交」的意图（`Service/Support/ArticlePublishPolicy.resolveTargetState`），作者只能落到草稿(0) 或送审(2)，只有站长才能直接发布(1)。取值不在 `{0,1,2,3}` 内报「非合理值！」。状态常量统一在 `constant/ArticleState`，Java 判断、Mapper SQL 与前端 `constants/articleState.js` 都引用它。
 - **命中违禁词时目标状态被强制改成待审,草稿例外**：草稿不进敏感词监测，只有送审 / 发布才判定。
 - **目标状态与当前一致时跳过状态机**（例如已在待审的稿子再保存）：这不是状态流转，否则会误报「当前文章状态不允许该操作！」。
 - **版本探针（冲突提前提示）**：`GET /article/version/{id}`与 `POST /article/versions`只回 `version / state / updateTime`，供编辑抽屉与审核列表轮询；前端 15s 一次、页面隐藏时暂停，发现版本变化就禁用保存/审核并提示刷新，避免「作者改完才发现审完了」或「站长审完才发现稿被改过」。真正的并发仍由提交时的 `version` CAS 兜底。
@@ -439,7 +442,7 @@ flowchart LR
 
 **② 通知门面 `NotificationService`**
 
-业务只调这一个入口，投递渠道由 `notification.scenes` 按场景解析（`inbox` / `mail` / `both` / `none`）：
+业务只调这一个入口。场景键、站内信类型、默认渠道与邮件模板统一在 `constant/NotifyScene`；投递渠道由 `notification.scenes` 按场景覆盖（`inbox` / `mail` / `both` / `none`），yml 未配置时用场景默认渠道而不是一律回落 inbox：
 
 | 方法 | 作用 |
 |---|---|
@@ -853,6 +856,7 @@ notification:
 | PATCH | `/applyAuthor/manage/review/{id}` | 审批（站长）：`pass=true/false` |
 
 > 审批通过会把申请人提升为作者（type=1）并失效其登录态；提交与结果均通过站内信/邮件通知。
+> 拒绝理由最长 200 字，与头像 / 资料 / 举报理由及文章驳回理由共用 `constant/ReasonLimits.MAX_REASON_LENGTH`。
 >
 > `/manage/**` 下的接口同时受两道保护：方法上的 `@RequireRole(CurrentUser.ROLE_MASTER)`，以及 Controller 内的 `CurrentUser.requireMaster()`。
 > 后者是纵深防御——注解万一漏标，默认登录也挡住匿名，角色判断仍在。
@@ -908,11 +912,11 @@ notification:
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| `GET` | `/review/summary` | 四类待办数（站长）。返回固定四个键：`article` / `avatar` / `authorApply` / `report`；非站长返回「权限不足」|
+| `GET` | `/review/summary` | 五类待办数（站长）。返回固定五个键：`article` / `avatar` / `authorApply` / `report` / `profile`；非站长返回「权限不足」|
 
 **只做汇总，不做任何状态变更**：列表与处置仍走各自原有的接口（`/article/manageArticles` + `/article/assess`、
 `/avatar/manage/**`、`/applyAuthor/manage/**`、`/report/manage/**`）。各类型的数据模型天然不同，
-不新建统一审核表——前端 `ReviewCenter.vue` 只负责把四个面板收在一处。
+不新建统一审核表——前端 `ReviewCenter.vue` 只负责把五个面板收在一处。
 
 > 权限两层：`/review/summary` 标 `@RequireRole(CurrentUser.ROLE_MASTER)`（作者、读者均 403），
 > Controller 里另有 `CurrentUser.requireMaster()` 兜底。

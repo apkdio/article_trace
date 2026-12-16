@@ -39,7 +39,7 @@ article_trace_front/
     │   ├── apply.js                #   作者申请（提交/查询/审批）
     │   ├── avatar.js               #   头像审核（查自己的待审状态 + 站长侧列表/审批）
     │   ├── report.js               #   举报（提交 + 站长侧列表/处置）
-    │   ├── review.js               #   审核中心（四类待办数的聚合）
+    │   ├── review.js               #   审核中心（五类待办数的聚合）
     │   ├── checkPersonInfo.js      #   个人信息校验
     │   ├── confirmDeleteAccount.js #   账号注销确认
     │   └── site.js                 #   站点功能开关（免登录探测：注册/评论/申请/站名/logo）
@@ -59,6 +59,9 @@ article_trace_front/
     │   ├── ReportButton.vue        #   举报入口（按钮 + 理由弹窗，文章 / 评论 / 作者卡三处共用）
     │   ├── ImageCropper.vue        #   图片裁剪对话框（头像 1:1 / 封面 3:2 共用）
     │   └── AgentChat.vue           #   文迹 AI 聊天窗（多会话，含未启用降级）
+    ├── constants/                  # 与后端对齐的常量
+    │   ├── role.js                 #   用户角色（站长/作者/读者）、角色文案与常用角色集合
+    │   └── articleState.js         #   文章状态、状态文案、标签配色与筛选选项
     ├── router/
     │   └── index.js                # 路由配置（公共区/读者中心/作者后台）
     ├── stores/                     # Pinia 状态仓库
@@ -116,7 +119,7 @@ article_trace_front/
 
 **页面标题**：每个路由带 `meta.title`，`router.afterEach` 直接把它写成浏览器标题；文章详情、门户首页、登录页、404 这几处在页面里覆盖成更具体的内容（文章标题 / 站名 / 登录·注册·重置密码）。
 
-**路由守卫**：受保护路由带 `meta.roles`（文章/分类 `[0,1]`，账号管理、审核中心、举报处理 `[0]`，读者中心 `[0,1,2]`；**未标注 `roles` 的视为公开**）。`router.beforeEach` 做两件事：未登录 → 跳 `Login?redirect=<原路径>`（登录成功后按 `redirect` 回跳）；角色不符 → 跳出错页。store 用动态 `import` 取，避免 `store → request.js → router` 的加载环。
+**路由守卫**：受保护路由带 `meta.roles`（文章/分类用 `STAFF_ROLES`，账号管理、审核中心、举报处理用 `MASTER_ROLES`，读者中心用 `ALL_ROLES`，均来自 `constants/role.js`；**未标注 `roles` 的视为公开**）。`router.beforeEach` 做两件事：未登录 → 跳 `Login?redirect=<原路径>`（登录成功后按 `redirect` 回跳）；角色不符 → 跳出错页。store 用动态 `import` 取，避免 `store → request.js → router` 的加载环。
 
 > ⚠️ **它只管入口显隐与跳转，不是安全防线**——真正的权限判定在后端 `TokenCheck`：
 > 接口默认需要登录，`@AllowAnonymous` 公开，`@RequireRole(...)` 限定角色。
