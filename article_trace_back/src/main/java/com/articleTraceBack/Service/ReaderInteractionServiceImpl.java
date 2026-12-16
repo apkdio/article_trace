@@ -4,10 +4,12 @@ import com.articleTraceBack.Utils.PageUtil;
 import com.articleTraceBack.Utils.RustFsUtil;
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.mapper.ArticleFavoriteMapper;
+import com.articleTraceBack.mapper.ArticleInteractionMapper;
 import com.articleTraceBack.mapper.ArticleLikeMapper;
 import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.pojo.Article;
 import com.articleTraceBack.pojo.ArticleFavorite;
+import com.articleTraceBack.pojo.ArticleInteractionStats;
 import com.articleTraceBack.pojo.ArticleLike;
 import com.articleTraceBack.pojo.PageBean;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
@@ -32,15 +34,18 @@ public class ReaderInteractionServiceImpl implements ReaderInteractionService {
     private final ArticleMapper articleMapper;
     private final ArticleLikeMapper likeMapper;
     private final ArticleFavoriteMapper favoriteMapper;
+    private final ArticleInteractionMapper interactionMapper;
     private final RustFsUtil rustFsUtil;
 
     public ReaderInteractionServiceImpl(ArticleMapper articleMapper,
                                         ArticleLikeMapper likeMapper,
                                         ArticleFavoriteMapper favoriteMapper,
+                                        ArticleInteractionMapper interactionMapper,
                                         RustFsUtil rustFsUtil) {
         this.articleMapper = articleMapper;
         this.likeMapper = likeMapper;
         this.favoriteMapper = favoriteMapper;
+        this.interactionMapper = interactionMapper;
         this.rustFsUtil = rustFsUtil;
     }
 
@@ -115,19 +120,11 @@ public class ReaderInteractionServiceImpl implements ReaderInteractionService {
 
     @Override
     public void fillDetailStats(Article article, Integer userId) {
-        int articleId = article.getId();
-        article.setLikeCount(likeMapper.countByArticleId(articleId));
-        article.setFavoriteCount(favoriteMapper.countByArticleId(articleId));
-        boolean liked = false;
-        boolean favorited = false;
-        if (userId != null) {
-            liked = likeMapper.selectCount(new QueryWrapper<ArticleLike>()
-                    .eq("user_id", userId).eq("article_id", articleId)) > 0;
-            favorited = favoriteMapper.selectCount(new QueryWrapper<ArticleFavorite>()
-                    .eq("user_id", userId).eq("article_id", articleId)) > 0;
-        }
-        article.setLiked(liked);
-        article.setFavorited(favorited);
+        ArticleInteractionStats stats = interactionMapper.findStats(article.getId(), userId);
+        article.setLikeCount(stats.getLikeCount());
+        article.setFavoriteCount(stats.getFavoriteCount());
+        article.setLiked(Boolean.TRUE.equals(stats.getLiked()));
+        article.setFavorited(Boolean.TRUE.equals(stats.getFavorited()));
     }
 
     /** 只能操作已发布文章；不存在与未发布同一句话，不泄露未发布内容的存在 */

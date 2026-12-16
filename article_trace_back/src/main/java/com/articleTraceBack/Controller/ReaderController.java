@@ -63,10 +63,10 @@ public class ReaderController {
     /** 公开文章详情（未发布不可见） */
     @GetMapping("/article/{id}")
     public Result<Article> getArticleById(@PathVariable int id) {
-        if (!articleService.findArticleById(id)) {
+        Article article = articleService.findArticleByIdWithEntity(id);
+        if (article == null) {
             throw new BusinessException("文章不存在!");
         }
-        Article article = articleService.findArticleByIdWithEntity(id);
         if (article.getState() != 1) {
             throw new BusinessException("文章未发布！");
         }
