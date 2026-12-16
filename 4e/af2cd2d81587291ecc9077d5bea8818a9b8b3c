@@ -1,0 +1,33 @@
+article_trace_back/src/main/java/com/articleTraceBack/Controller/ReaderController.java
+  s_ab74ea15e793d1::t_6ff01d2474caff 33,71,79,86,93,100,113
+article_trace_back/README.md
+  s_ab74ea15e793d1::t_560aa6be806513 587
+article_trace_back/src/main/java/com/articleTraceBack/Service/ArticleService.java
+  s_ab74ea15e793d1::t_7738b5eb1b3ff7 43-60
+article_trace_back/src/main/java/com/articleTraceBack/Service/ArticleServiceImpl.java
+  s_ab74ea15e793d1::t_b0a50b1b5a6036 58-60
+  s_ab74ea15e793d1::t_569611d1b672b7 20-22,25,27-28
+  s_ab74ea15e793d1::t_c1f422d194b997 81-83,88-90
+  s_ab74ea15e793d1::t_d87b79d2b497b1 374-468
+article_trace_back/src/test/java/com/articleTraceBack/ReaderInteractionControllerTest.java
+  s_ab74ea15e793d1::t_7eae294a003e46 353-354
+  s_ab74ea15e793d1::t_4033a3de545d8d 58
+  s_ab74ea15e793d1::t_d005a44704c47d 4
+  s_ab74ea15e793d1::t_16b57d83194fca 340-341
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "4eaf2cd2d81587291ecc9077d5bea8818a9b8b3c",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
