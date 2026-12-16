@@ -3,7 +3,7 @@ import request from "@/utils/request.js";
 /**
  * 我的站内信分页（按发送时间倒序）。
  *
- * @param type system / apply；不传或 all 查全部
+ * @param type system / audit / report（旧值 apply / avatar 仍归 audit）；不传或 all 查全部
  */
 export function listNotifications(type, pageNum = 1, pageSize = 10) {
     return request.get("/notification/list", {params: {type, pageNum, pageSize}})

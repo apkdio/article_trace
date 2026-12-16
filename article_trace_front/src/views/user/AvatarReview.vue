@@ -6,12 +6,10 @@ import {listAvatarApplies, reviewAvatarApply} from '@/api/avatar.js'
 import PageHeader from '@/components/PageHeader.vue'
 import {errorText} from '@/utils/errorText.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
+import {FILTER_TO_STATUS} from '@/constants/applyStatus.js'
 
 // 提交锁：慢网下连点不再发第二次审核
 const {busyKey, isBusy, run} = useActionGuard()
-
-/** 筛选值 → 后端 status 参数；all 传 undefined，axios 会省略该参数（即查全部） */
-const FILTER_TO_STATUS = {pending: 0, approved: 1, rejected: 2, all: undefined}
 
 const loading = ref(false)
 // 处置完通知外层刷新待办数（菜单角标与左侧列表共用一份计数）

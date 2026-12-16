@@ -11,6 +11,7 @@ import PageHeader from "@/components/PageHeader.vue";
 import StatCard from "@/components/StatCard.vue";
 import {checkType} from "@/api/user.js";
 import {ROLE, STAFF_ROLES} from "@/constants/role.js";
+import {CATEGORY_ALIAS_MAX_LENGTH, CATEGORY_NAME_MAX_LENGTH} from "@/constants/limits.js";
 
 const categories = ref([])
 const categoryRef = ref()
@@ -26,7 +27,7 @@ const categoryData = ref({
 
 const rules = {
   categoryName: [{required: true, message: '请输入分类名称', trigger: 'blur'},
-    {min: 1, max: 20, message: "分类名称长度需在 1 到 20 个字符", trigger: 'blur'},
+    {min: 1, max: CATEGORY_NAME_MAX_LENGTH, message: `分类名称长度需在 1 到 ${CATEGORY_NAME_MAX_LENGTH} 个字符`, trigger: 'blur'},
     {pattern: /^\S(.*\S)?$/, message: '首尾不能是空格', trigger: 'blur'}]
 }
 
@@ -216,12 +217,12 @@ const handleClose = (done) => {
                class="custom-dialog" :before-close="handleClose">
       <el-form :model="categoryData" :rules="rules" label-position="top" ref="categoryRef">
         <el-form-item label="分类名称" prop="categoryName" :error="errorList.categoryName">
-          <el-input v-model="categoryData.categoryName" placeholder="输入名称（如：技术分享、生活随笔）" maxlength="20"
+          <el-input v-model="categoryData.categoryName" placeholder="输入名称（如：技术分享、生活随笔）" :maxlength="CATEGORY_NAME_MAX_LENGTH"
                     show-word-limit></el-input>
         </el-form-item>
         <el-form-item label="分类别名 / 描述" prop="categoryAlias" :error="errorList.categoryAlias">
           <el-input v-model="categoryData.categoryAlias" type="textarea" :rows="3"
-                    placeholder="输入该分类的详细描述，有助于清晰管理内容" maxlength="30" show-word-limit></el-input>
+                    placeholder="输入该分类的详细描述，有助于清晰管理内容" :maxlength="CATEGORY_ALIAS_MAX_LENGTH" show-word-limit></el-input>
         </el-form-item>
       </el-form>
       <template #footer>

@@ -6,6 +6,7 @@ import {submitReport} from "@/api/report.js"
 import {userInfoStore} from "@/stores/userInfo.js";
 import {errorText} from "@/utils/errorText.js";
 import router from "@/router/index.js";
+import {REASON_MAX_LENGTH} from "@/constants/limits.js";
 
 /**
  * 举报入口（按钮 + 理由弹窗）。
@@ -22,7 +23,6 @@ const props = defineProps({
     ownerId: {type: [Number, String], default: null}
 })
 
-const REASON_MAX = 200
 const REASON_PRESETS = ['广告或引流', '辱骂或人身攻击', '涉嫌违法违规', '抄袭或侵权']
 
 const dialogVisible = ref(false)
@@ -83,7 +83,7 @@ const submit = async () => {
                     @click="usePreset(item)">{{ item }}
             </el-tag>
         </div>
-        <el-input v-model="reason" type="textarea" :rows="3" :maxlength="REASON_MAX" show-word-limit
+        <el-input v-model="reason" type="textarea" :rows="3" :maxlength="REASON_MAX_LENGTH" show-word-limit
                   placeholder="请说明举报理由，站长会据此处理"/>
         <template #footer>
             <el-button @click="dialogVisible = false">取消</el-button>

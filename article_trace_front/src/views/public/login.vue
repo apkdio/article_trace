@@ -17,7 +17,10 @@ import {confirmPasswordValid} from "@/utils/validators.js";
 import {getSiteFeatures} from "@/api/site.js";
 import {errorText} from "@/utils/errorText.js";
 import {ElMessage} from "element-plus";
+import {PASSWORD_MAX_LENGTH, USERNAME_MAX_LENGTH} from "@/constants/limits.js";
 
+const USERNAME_PATTERN = new RegExp(`^\\S{1,${USERNAME_MAX_LENGTH}}$`)
+const PASSWORD_PATTERN = new RegExp(`^\\S{1,${PASSWORD_MAX_LENGTH}}$`)
 
 let isRegister = ref(true)
 let resetPass = ref(false)
@@ -144,7 +147,7 @@ const FormDataRules = computed(() => {
       emailCode: [{required: true, message: '请输入验证码！', trigger: 'blur'}],
       password: [
         {required: true, message: '请输入新密码！'},
-        {pattern: /^\S{1,72}$/, message: '密码需为 1-72 个非空白字符！'}
+        {pattern: PASSWORD_PATTERN, message: `密码需为 1-${PASSWORD_MAX_LENGTH} 个非空白字符！`}
       ],
       confirmPassword: [{validator: confirmPasswordValidator}]
     }
@@ -161,11 +164,11 @@ const FormDataRules = computed(() => {
     return {
       username: [
         {required: true, message: '请输入用户名！'},
-        {pattern: /^\S{1,15}$/, message: '用户名需为 1-15 个非空白字符！'}
+        {pattern: USERNAME_PATTERN, message: `用户名需为 1-${USERNAME_MAX_LENGTH} 个非空白字符！`}
       ],
       password: [
         {required: true, message: '请输入密码！'},
-        {pattern: /^\S{1,72}$/, message: '密码需为 1-72 个非空白字符！'}
+        {pattern: PASSWORD_PATTERN, message: `密码需为 1-${PASSWORD_MAX_LENGTH} 个非空白字符！`}
       ],
       confirmPassword: [{validator: confirmPasswordValidator}],
       email: [
@@ -384,11 +387,11 @@ function clearInf() {
                      :rules="FormDataRules">
               <h1 class="gradient-title">创建账号</h1>
               <el-form-item prop="username" :error="errorsList.username">
-                <el-input :prefix-icon="User" placeholder="设置用户名" maxlength="20" show-word-limit
+                <el-input :prefix-icon="User" :placeholder="`设置用户名（${USERNAME_MAX_LENGTH}位以内）`" :maxlength="USERNAME_MAX_LENGTH" show-word-limit
                           v-model="FormData.username"/>
               </el-form-item>
               <el-form-item prop="password">
-                <el-input :prefix-icon="Lock" type="password" placeholder="设置密码（60位以内）" show-password
+                <el-input :prefix-icon="Lock" type="password" :placeholder="`设置密码（${PASSWORD_MAX_LENGTH}位以内）`" show-password
                           v-model="FormData.password"/>
               </el-form-item>
               <el-form-item prop="confirmPassword" :error="errorsList.confirmPassword">
@@ -470,7 +473,7 @@ function clearInf() {
                 </div>
               </el-form-item>
               <el-form-item prop="password" :error="errorsList.password">
-                <el-input :prefix-icon="Lock" type="password" placeholder="新密码（60位以内）" show-password
+                <el-input :prefix-icon="Lock" type="password" :placeholder="`新密码（${PASSWORD_MAX_LENGTH}位以内）`" show-password
                           v-model="FormData.password"/>
               </el-form-item>
               <el-form-item prop="confirmPassword" :error="errorsList.confirmPassword">

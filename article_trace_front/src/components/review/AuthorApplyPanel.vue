@@ -5,6 +5,7 @@ import {CloseBold, Select} from '@element-plus/icons-vue'
 import {listApplies, reviewApply} from '@/api/apply.js'
 import {errorText} from '@/utils/errorText.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
+import {APPLY_STATUS} from '@/constants/applyStatus.js'
 
 /**
  * 审核中心 · 作者申请面板。
@@ -12,8 +13,6 @@ import {useActionGuard} from '@/utils/actionGuard.js'
  * 这段原先藏在「账号管理」页里——站长要审申请得先想到去那儿翻。
  * 接口不变：`/applyAuthor/manage/list` 与 `PATCH /applyAuthor/manage/review/{id}`。
  */
-const STATUS_PENDING = 0
-
 const loading = ref(false)
 // 处置完通知外层刷新待办数
 const emit = defineEmits(['handled'])
@@ -25,7 +24,7 @@ const pageSize = ref(10)
 const load = async () => {
   loading.value = true
   try {
-    const res = await listApplies(STATUS_PENDING, pageNum.value, pageSize.value)
+    const res = await listApplies(APPLY_STATUS.PENDING, pageNum.value, pageSize.value)
     if (res.code === 0) {
       items.value = res.data?.items || []
       total.value = res.data?.total || 0

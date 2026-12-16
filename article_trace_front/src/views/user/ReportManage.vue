@@ -8,12 +8,10 @@ import PageHeader from '@/components/PageHeader.vue'
 import {errorText} from '@/utils/errorText.js'
 import router from '@/router/index.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
+import {FILTER_TO_STATUS} from '@/constants/applyStatus.js'
 
 // 提交锁：慢网下连点不再重复处置
 const {busyKey, isBusy, run} = useActionGuard()
-
-/** 筛选值 → 后端 status 参数；all 传 undefined，axios 会省略该参数（即查全部） */
-const FILTER_TO_STATUS = {pending: 0, handled: 1, rejected: 2, all: undefined}
 
 /** 举报对象类型的中文名 */
 const TARGET_LABEL = {article: '文章', comment: '评论', user: '用户'}

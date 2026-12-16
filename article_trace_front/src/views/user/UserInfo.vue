@@ -6,6 +6,7 @@ import { errorText } from "@/utils/errorText.js";
 import { User, Postcard, Message } from '@element-plus/icons-vue'
 import InfoFormShell from "@/components/InfoFormShell.vue";
 import {ROLE} from "@/constants/role.js";
+import {NICKNAME_MAX_LENGTH, NICKNAME_MIN_LENGTH, SIGNATURE_MAX_LENGTH} from "@/constants/limits.js";
 
 const userInfoRef = ref()
 const errorList = ref({})
@@ -27,14 +28,19 @@ const rules = {
       message: '昵称首尾不能是空格',
       trigger: 'blur'
     },
-    {min: 2, max: 20, message: '昵称长度需为 2-20 个字符', trigger: 'blur'}
+    {
+      min: NICKNAME_MIN_LENGTH,
+      max: NICKNAME_MAX_LENGTH,
+      message: `昵称长度需为 ${NICKNAME_MIN_LENGTH}-${NICKNAME_MAX_LENGTH} 个字符`,
+      trigger: 'blur'
+    }
   ],
   email: [
     { required: true, message: '请输入用户邮箱', trigger: 'blur' },
     { type: 'email', message: '邮箱格式不正确', trigger: 'blur' }
   ],
   signature:[
-    {max:60,message:'个性签名长度不能超过60个字符!'}
+    {max: SIGNATURE_MAX_LENGTH, message: `个性签名长度不能超过${SIGNATURE_MAX_LENGTH}个字符!`}
   ]
 }
 
@@ -117,7 +123,7 @@ const updateUserInfo = () => {
                   v-model="userInfo.nickname"
                   placeholder="设置一个响亮的昵称吧"
                   :prefix-icon="Postcard"
-                  maxlength="20"
+                  :maxlength="NICKNAME_MAX_LENGTH"
                   show-word-limit
               />
             </el-form-item>
@@ -136,8 +142,8 @@ const updateUserInfo = () => {
                   v-model="userInfo.signature"
                   type="textarea"
                   :rows="2"
-                  placeholder="一句自我介绍一下（可选，最长 60 字）"
-                  maxlength="60"
+                  :placeholder="`一句自我介绍一下（可选，最长 ${SIGNATURE_MAX_LENGTH} 字）`"
+                  :maxlength="SIGNATURE_MAX_LENGTH"
                   show-word-limit
               />
             </el-form-item>

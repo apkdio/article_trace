@@ -6,6 +6,7 @@ import {Lock} from '@element-plus/icons-vue'
 import router from "@/router/index.js";
 import {confirmPasswordValid} from "@/utils/validators.js";
 import InfoFormShell from "@/components/InfoFormShell.vue";
+import {PASSWORD_MAX_LENGTH} from "@/constants/limits.js";
 
 const userPassRef = ref()
 const errorList = ref({})
@@ -24,7 +25,7 @@ const rules = {
   ],
   newPass: [
     {required: true, message: '请输入新密码', trigger: 'blur'},
-    {pattern: /^\S{1,72}$/, message: '密码需为 1-72 个非空白字符！', trigger: 'blur'}
+    {pattern: new RegExp(`^\\S{1,${PASSWORD_MAX_LENGTH}}$`), message: `密码需为 1-${PASSWORD_MAX_LENGTH} 个非空白字符！`, trigger: 'blur'}
   ],
   confirmPass: [
     {required: true, message: '请输入确认密码！'},

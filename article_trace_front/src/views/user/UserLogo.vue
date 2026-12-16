@@ -6,7 +6,8 @@ import {userInfoStore} from "@/stores/userInfo.js";
 import {removeUserLogoService, submitUserLogoService} from "@/api/user.js";
 import {getMyAvatarApply} from "@/api/avatar.js";
 import {errorText} from "@/utils/errorText.js";
-import {checkImageFile, CROP_PRESETS, isAllowedImageType, MAX_IMAGE_SIZE, MAX_SOURCE_IMAGE_SIZE, MAX_SOURCE_IMAGE_SIZE_TEXT} from "@/utils/upload.js";
+import {checkImageFile, CROP_PRESETS, isAllowedImageType} from "@/utils/upload.js";
+import {AVATAR_MAX_SIZE, AVATAR_MAX_SIZE_TEXT, SOURCE_IMAGE_MAX_SIZE, SOURCE_IMAGE_MAX_SIZE_TEXT} from "@/constants/limits.js";
 import PageHeader from "@/components/PageHeader.vue";
 import ImageCropper from "@/components/ImageCropper.vue";
 import {ROLE, STAFF_ROLES} from "@/constants/role.js";
@@ -101,7 +102,7 @@ function changeSetSrc(file, fileList) {
     const currentFile = fileList[fileList.length - 1]
     if (currentFile.raw && isAllowedImageType(currentFile.raw.type)) {
       // 非动图会先裁剪，所以按原图上限校验；动图跳过裁剪，仍按产物上限
-      const limit = currentFile.raw.type === 'image/gif' ? MAX_IMAGE_SIZE : MAX_SOURCE_IMAGE_SIZE
+      const limit = currentFile.raw.type === 'image/gif' ? AVATAR_MAX_SIZE : SOURCE_IMAGE_MAX_SIZE
       if (!checkImageFile(currentFile.raw, limit)) {
         uploadRef.value.clearFiles()
         return
@@ -216,7 +217,7 @@ const uploadSubmit = async () => {
 
               <div class="info-text">
                 <p><el-icon><InfoFilled/></el-icon> 支持 JPG/PNG/WEBP 等主流格式，选图后按 1:1 裁剪</p>
-                <p><el-icon><WarningFilled/></el-icon> 原图不超过 {{ MAX_SOURCE_IMAGE_SIZE_TEXT }}，裁剪后自动压到 2MB 以内</p>
+                <p><el-icon><WarningFilled/></el-icon> 原图不超过 {{ SOURCE_IMAGE_MAX_SIZE_TEXT }}，裁剪后自动压到 {{ AVATAR_MAX_SIZE_TEXT }} 以内</p>
               </div>
 
               <div class="button-group">

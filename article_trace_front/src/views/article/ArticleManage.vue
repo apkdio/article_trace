@@ -22,7 +22,8 @@ import router from "@/router/index.js";
 import {checkType} from "@/api/user.js";
 import {ROLE, STAFF_ROLES} from "@/constants/role.js";
 import {ARTICLE_STATE, ARTICLE_STATE_OPTIONS, articleStateLabel, articleStateTagType} from "@/constants/articleState.js";
-import {CROP_PRESETS, checkImageFile, MAX_IMAGE_SIZE, MAX_SOURCE_IMAGE_SIZE} from "@/utils/upload.js";
+import {CROP_PRESETS, checkImageFile} from "@/utils/upload.js";
+import {COVER_MAX_SIZE, SOURCE_IMAGE_MAX_SIZE, TITLE_MAX_LENGTH} from "@/constants/limits.js";
 import {
   BODY_IMAGE_MAX_BASE64,
   BODY_IMAGE_MAX_BASE64_TEXT,
@@ -243,7 +244,7 @@ const validateContent = (rule, value, callback) => {
 const articleModelRule = {
   title: [
     {required: true, message: '请输入标题', trigger: 'blur'},
-    {min: 1, max: 30, message: '长度在 1 到 30 个字符', trigger: 'blur'},
+    {min: 1, max: TITLE_MAX_LENGTH, message: `长度在 1 到 ${TITLE_MAX_LENGTH} 个字符`, trigger: 'blur'},
     {pattern: /^\S(.*\S)?$/, message: '首尾不能是空格', trigger: 'blur'}
   ],
   content: [{validator: validateContent}],
@@ -410,7 +411,7 @@ const revokeCoverPreview = () => {
 const onCoverChange = (file) => {
   if (!file || !file.raw) return
   // 非动图会先裁剪，按原图上限校验；动图跳过裁剪，仍按产物上限
-  const limit = file.raw.type === 'image/gif' ? MAX_IMAGE_SIZE : MAX_SOURCE_IMAGE_SIZE
+  const limit = file.raw.type === 'image/gif' ? COVER_MAX_SIZE : SOURCE_IMAGE_MAX_SIZE
   if (!checkImageFile(file.raw, limit)) {
     if (coverRef.value) coverRef.value.clearFiles()
     return
@@ -971,7 +972,7 @@ const refreshAfterDelete = async () => {
         <el-row :gutter="20">
           <el-col :span="16">
             <el-form-item label="文章标题" prop="title" :error="errorList.title">
-              <el-input v-model="articleModel.title" maxlength="30" show-word-limit
+              <el-input v-model="articleModel.title" :maxlength="TITLE_MAX_LENGTH" show-word-limit
                         placeholder="一个好标题是文迹之旅的第一步"></el-input>
             </el-form-item>
           </el-col>
@@ -996,7 +997,7 @@ const refreshAfterDelete = async () => {
                 :auto-upload="false"
                 :show-file-list="false"
                 accept="image/*"
-                :before-upload="(f) => checkImageFile(f, MAX_SOURCE_IMAGE_SIZE)"
+                :before-upload="(f) => checkImageFile(f, SOURCE_IMAGE_MAX_SIZE)"
                 :on-change="onCoverChange"
             >
               <div v-if="articleModel.coverImgSrc" class="cover-preview">

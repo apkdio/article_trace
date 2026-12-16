@@ -35,6 +35,7 @@ import {
 } from "@/api/interaction.js";
 import {useActionGuard} from "@/utils/actionGuard.js";
 import {ROLE, ROLE_LABELS, ROLE_TAG_TYPES} from "@/constants/role.js";
+import {COMMENT_MAX_LENGTH} from "@/constants/limits.js";
 
 const props = defineProps(["id"])
 const loading = ref(true)
@@ -561,7 +562,7 @@ const pushSearch = (type) => {
                 </div>
 
                 <el-input v-model="commentModel.content" type="textarea" :rows="3" :disabled="!canComment"
-                          placeholder="友善发言，记录思想..." maxlength="200" show-word-limit/>
+                          placeholder="友善发言，记录思想..." :maxlength="COMMENT_MAX_LENGTH" show-word-limit/>
                 <div class="comment-btn-row" v-if="canComment">
                   <el-button type="primary" :disabled="!canComment" @click="AddComment">发表评论</el-button>
                 </div>

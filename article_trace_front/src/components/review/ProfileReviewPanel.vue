@@ -5,9 +5,7 @@ import {CloseBold, Refresh, Select} from '@element-plus/icons-vue'
 import {listProfileApplies, reviewProfileApply} from '@/api/profile.js'
 import {errorText} from '@/utils/errorText.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
-
-/** 筛选值 → 后端 status 参数；all 传 undefined，axios 会省略该参数（即查全部） */
-const FILTER_TO_STATUS = {pending: 0, approved: 1, rejected: 2, all: undefined}
+import {FILTER_TO_STATUS} from '@/constants/applyStatus.js'
 
 /** 资料类型的中文名；个签要等 T20 建出 user.signature 才会出现 */
 const TYPE_LABEL = {1: '昵称', 2: '个签'}
