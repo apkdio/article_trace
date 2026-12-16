@@ -1,0 +1,30 @@
+docker/backend/application-container.yml
+  s_ab74ea15e793d1::t_e571cd4be8655c 69-70
+article_trace_back/src/main/resources/application_templete.yml
+  s_ab74ea15e793d1::t_e571cd4be8655c 67-68
+article_trace_back/src/test/java/com/articleTraceBack/Utils/TokenCheckTest.java
+  s_ab74ea15e793d1::t_4c3fa10f787fec 37
+  s_ab74ea15e793d1::t_09db4e87d0324a 50-51
+  s_ab74ea15e793d1::t_da02d195ec203b 150
+article_trace_back/src/test/resources/application.yml
+  s_ab74ea15e793d1::t_e571cd4be8655c 54-55
+article_trace_back/src/main/java/com/articleTraceBack/Utils/TokenCheck.java
+  s_ab74ea15e793d1::t_f6f7502cde5a19 30-32
+  s_ab74ea15e793d1::t_21aec730eb46f9 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "8e2d6817976253fcd02725db4cb553a54c7f7528",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
