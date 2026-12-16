@@ -34,7 +34,7 @@ article_trace_back/
     │   ├── Controller/                      # 控制层（REST 接口）
     │   │   ├── ArticleController.java       #   文章：增删改查/审核/封面
     │   │   ├── CategoryController.java      #   分类：增删改查
-    │   │   ├── ReaderController.java        #   读者：文章浏览/评论/作者信息
+    │   │   ├── ReaderController.java        #   读者：文章浏览/评论/点赞收藏/作者信息
     │   │   ├── UserController.java          #   用户：注册/登录/信息/账号管理
     │   │   ├── AgentController.java         #   检索问答/会话管理/探活
     │   │   ├── NotificationController.java  #   站内信（列表/未读数/已读/删除）
@@ -56,6 +56,7 @@ article_trace_back/
     │   │   ├── AvatarApplyService.java / AvatarApplyServiceImpl.java   # 头像上传审核
     │   │   ├── ProfileApplyService.java / ProfileApplyServiceImpl.java # 资料审核（昵称 / 个签）
     │   │   ├── ReportService.java / ReportServiceImpl.java             # 举报（提交/查询/处置）
+    │   │   ├── ReaderInteractionService.java / ReaderInteractionServiceImpl.java # 读者互动：点赞 / 收藏（幂等写 + 实时计数）
     │   │   └── Support/                     # 层内支撑：规则 / 策略类，不是「接口 + 实现」那种 Service
     │   │       ├── ProfileGuard.java        #   昵称 / 个签内容规则（格式类直接拒、内容类落待审）
     │   │       ├── ArticleSensitivityGuard.java # 违禁词判定：草稿不扫、命中转待审、按结果打标
@@ -71,6 +72,8 @@ article_trace_back/
     │   │   ├── CommentMapper.java
     │   │   ├── NotificationMapper.java      #   站内信（含分页/统计）
     │   │   ├── NotificationMailMapper.java  #   邮件投递记录
+    │   │   ├── ArticleLikeMapper.java       #   文章点赞（计数）
+    │   │   ├── ArticleFavoriteMapper.java   #   文章收藏（计数 / 我的收藏分页）
     │   │   ├── AuthorApplyMapper.java       #   作者申请（含联查/统计）
     │   │   ├── AvatarApplyMapper.java       #   头像审核（含联查/统计）
     │   │   ├── ReportMapper.java            #   举报（含联查/统计）
@@ -78,6 +81,9 @@ article_trace_back/
     │   ├── pojo/                            # 实体与数据对象
     │   │   ├── Article.java                 #   文章实体
     │   │   ├── ArticleSnapshot.java         #   文章写路径的入口快照（状态 / 旧对象名 / 版本号）
+    │   │   ├── ArticleLike.java              #   点赞记录
+    │   │   ├── ArticleFavorite.java          #   收藏记录
+    │   │   ├── ArticleInteractionCount.java  #   批量计数结果
     │   │   ├── Category.java                #   分类实体
     │   │   ├── Comment.java                 #   评论实体
     │   │   ├── User.java                    #   用户实体
@@ -577,9 +583,17 @@ notification:
 - 登录**成功立即清零**（两个维度都清），避免正常用户被历史失败继续累计。
 - 失败响应额外带 `needCaptcha`（下次是否要图形码）与 `remaining`（距离锁定还剩几次），前端据此提示与倒计时。
 
+### 13. 读者互动（点赞 / 收藏）
+
+- **写直接落 MySQL**：`ReaderInteractionServiceImpl` 先校验文章存在且 `state = 1`（未发布与不存在同一句「文章不存在！」，不泄露未发布内容）再 `insert`；重复操作撞唯一索引 `DuplicateKeyException` 视为幂等成功；取消按 `(user_id, article_id)` 幂等删。
+- **计数实时 `COUNT`**：不引 Redis 缓冲（需要精确读回「我点过没有」且允许取消，量级也远小于浏览量）；详情接口把 `likeCount / favoriteCount / liked / favorited` 填进 `Article` 的瞬态字段，未登录固定 `false`。
+- **我的收藏**：`ArticleFavoriteMapper.findMyFavorites / countMyFavorites` 联表 `article / user / category`，只返回 `a.state = 1` 且按收藏时间倒序；`search / searchType` 口径同公开列表（0 标题 / 1 作者，空串不过滤）；`total` 与列表同条件。
+- **鉴权**：`/reader` 下点赞 / 收藏 / 我的收藏在 `TokenCheck` 里要求登录（`READER_LOGIN_PATTERNS`），其余阅读接口仍匿名可读。
+- 一致性取舍（为什么不照搬浏览量的 Redis 缓冲、下架收藏如何展示等）见本机 `docs/reader-interaction-plan.md`（临时开发文档，不入库）。
+
 ## 数据库设计
 
-数据库 `article_trace`，共 10 张表（见根目录 `article_trace.sql`）。
+数据库 `article_trace`，共 12 张表（见根目录 `article_trace.sql`）。
 
 ### `user` 用户表
 
@@ -734,6 +748,23 @@ notification:
 > `target_id` **没有外键**：它指向三张表之一，外键建不出来。对象被删后记录仍在（列表里显示「（原内容已不存在）」），
 > 举报历史不会因为删文章/删评论而凭空消失。
 
+### `article_like` 点赞表 / `article_favorite` 收藏表
+
+两张表结构对称：
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id | int | 主键，自增 |
+| user_id | int | 点赞人 / 收藏人 user.id |
+| article_id | int | 文章 article.id |
+| create_time | datetime | 点赞 / 收藏时间 |
+
+> 索引：`(user_id, article_id)` 唯一（`uk_like_user_article` / `uk_fav_user_article`），重复操作撞唯一键即幂等成功；
+> `article_id` 普通索引服务计数；`user_id` 与 `article_id` 均为外键 `ON DELETE CASCADE`——删文章或注销用户时关联记录自动清理。
+>
+> 收藏只记引用不存快照：文章改版 / 重新发布后收藏仍在、看到最新已发布版本；撤回 / 待审 / 驳回期间（`state != 1`）
+> 我的收藏列表按 `a.state = 1` 过滤隐藏，重新发布后自动恢复。
+
 ## 核心接口概览
 
 统一响应格式 `Result`：`{ "code": 0, "message": "...", "data": ... }`（0 成功 / 1 失败）。
@@ -792,7 +823,7 @@ notification:
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/reader/getArticles` | 公开文章分页（分类/搜索/作者）；带关键词时混合召回，agent 不可用则标题匹配，响应 `mode` 标明 |
-| GET | `/reader/article/{id}` | 文章详情 |
+| GET | `/reader/article/{id}` | 文章详情（附带 `likeCount / favoriteCount / liked / favorited`，未登录 `liked / favorited` 固定 `false`）|
 | GET | `/reader/writerInfo` | 作者信息 |
 | GET | `/reader/masterInfo` | 站长信息 |
 | POST | `/reader/addComment` | 发表评论 |
@@ -800,8 +831,13 @@ notification:
 | GET | `/reader/comments` | 评论分页 |
 | PATCH | `/reader/article/addViews/{id}` | 增加浏览量 |
 | GET | `/reader/article/hotArticles` | 热门文章 Top10 |
+| PUT | `/reader/like/{articleId}` | 点赞（幂等，需登录）；返回 `liked / likeCount` |
+| DELETE | `/reader/like/{articleId}` | 取消点赞（幂等，需登录）；返回 `liked / likeCount` |
+| PUT | `/reader/favorite/{articleId}` | 收藏（幂等，需登录）；返回 `favorited / favoriteCount` |
+| DELETE | `/reader/favorite/{articleId}` | 取消收藏（幂等，需登录）；返回 `favorited / favoriteCount` |
+| GET | `/reader/favorites` | 我的收藏分页（需登录）；按收藏时间倒序，`search / searchType`（0 标题 / 1 作者）可选，只返回已发布文章，每条带 `favoriteTime` |
 
-> 这些接口未登录可读，但**不回 `username`（登录名）**——昵称 / 个签 / 头像 / 邮箱（联系用）够公开页用了，
+> 除点赞 / 收藏 / 我的收藏（需登录，未登录 401）外，其余接口未登录可读，但**不回 `username`（登录名）**——昵称 / 个签 / 头像 / 邮箱（联系用）够公开页用了，
 > 登录名与密码是一对，公开等于把爆破目标送出去。`email` 是有意保留的联系方式。
 
 ### 作者申请 `/applyAuthor`
@@ -1030,6 +1066,8 @@ python scripts/init_test_db.py
 | `ReportServiceTest` | 举报提交 / 处置主流程：举报自己、重复举报、对象不存在、理由不合法一律拒绝且不留记录；处置走条件更新只能成功一次；**断言内容不被本服务动过**（删评论仍归原接口），并核到双方的通知 |
 | `AvatarApplyConcurrencyTest` | 并发提交只落一条待审；并发审批只有一个成功，且 `user_pic` 与最终状态一致 |
 | `ReviewRemindTaskTest` | 五类待审（文章/头像/作者申请/资料/举报）的定时邮件提醒 |
+| `ReaderInteractionMapperTest` | 点赞 / 收藏唯一索引幂等、删文章或删用户级联清理、批量计数 |
+| `ReaderInteractionControllerTest` | 点赞 / 收藏幂等与并发只落一条、未发布一律「文章不存在」、我的收藏过滤草稿 / 标题与作者搜索 / 撤回隐藏与重发恢复、详情补计数、未登录拒绝 |
 | `AgentSessionServiceTest` | agent 会话索引与清理（**需 agent 已启动**）|
 | `NotificationServiceTest` · `NotificationControllerTest` · `NotificationCleanupTest` | 站内信投递、接口、清理 |
 | `AgentDisabledTest` | agent 关闭时主业务降级 |
