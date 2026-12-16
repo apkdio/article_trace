@@ -3,6 +3,7 @@ import {
     Crop,
     EditPen,
     Promotion,
+    Star,
     User,
     UserFilled
 } from '@element-plus/icons-vue'
@@ -47,6 +48,12 @@ onMounted(async () => {
                         <Crop/>
                     </el-icon>
                     <span>更换头像</span>
+                </el-menu-item>
+                <el-menu-item index="/reader/favorites">
+                    <el-icon>
+                        <Star/>
+                    </el-icon>
+                    <span>我的收藏</span>
                 </el-menu-item>
                 <el-menu-item index="/reader/updatePassword">
                     <el-icon>

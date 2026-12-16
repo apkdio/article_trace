@@ -13,6 +13,7 @@ import reportManage from '@/views/user/ReportManage.vue'
 import reviewCenter from '@/views/user/ReviewCenter.vue'
 import publicHome from "@/views/public/publicHome.vue";
 import readerHome from "@/views/public/readerHome.vue";
+import myFavorites from "@/views/public/MyFavorites.vue";
 import authorApply from "@/views/public/AuthorApply.vue";
 import articleInfo from "@/views/public/articleInfo.vue";
 
@@ -30,6 +31,12 @@ const routes = [
         path: "/reader/home", component: readerHome, redirect: "/reader/info", name: "ReaderHome",
         meta: {roles: [0, 1, 2]}, children: [
             {path: "/reader/info", component: userInfo, name: "ReaderInfo", meta: {title: "个人信息", roles: [0, 1, 2]}},
+            {
+                path: "/reader/favorites",
+                component: myFavorites,
+                name: "ReaderFavorites",
+                meta: {noTransition: true, title: "我的收藏", roles: [0, 1, 2]}
+            },
             {
                 path: "/reader/apply",
                 component: authorApply,
