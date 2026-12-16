@@ -1,6 +1,7 @@
 package com.articleTraceBack.Service;
 
 import com.articleTraceBack.config.NotificationProperties;
+import com.articleTraceBack.constant.NotifyScene;
 import com.articleTraceBack.Utils.EmailTemplateUtil;
 import com.articleTraceBack.mapper.NotificationMapper;
 import com.articleTraceBack.mapper.UserMapper;
@@ -78,7 +79,7 @@ public class NotificationServiceImpl implements NotificationService {
                 notificationMapper.insert(notification);
             }
             if (supportsMail(channel)) {
-                sendMail(receiverId, title, content, mailTemplate, templateVars);
+                sendMail(receiverId, title, content, resolveMailTemplate(scene, mailTemplate), templateVars);
             }
         } catch (Exception e) {
             log.error("notify failed: receiverId={}, scene={}", receiverId, scene, e);
@@ -158,18 +159,10 @@ public class NotificationServiceImpl implements NotificationService {
         }
     }
 
-    /** 场景 → 站内信类型：头像、作者申请、资料均属审核类，举报单独一类，其余归系统 */
+    /** 场景 → 站内信类型：查 {@link NotifyScene}，未知场景归系统 */
     private String resolveType(String scene) {
-        if (scene == null) {
-            return Notification.TYPE_SYSTEM;
-        }
-        if (scene.startsWith("author-apply") || scene.startsWith("avatar") || scene.startsWith("profile")) {
-            return Notification.TYPE_AUDIT;
-        }
-        if (scene.startsWith("report")) {
-            return Notification.TYPE_REPORT;
-        }
-        return Notification.TYPE_SYSTEM;
+        NotifyScene notifyScene = NotifyScene.fromKey(scene);
+        return notifyScene == null ? Notification.TYPE_SYSTEM : notifyScene.inboxType();
     }
 
     /** 把前端的类型筛选参数归一化：非法/空/全部 一律返回 null（查全部） */
@@ -239,13 +232,28 @@ public class NotificationServiceImpl implements NotificationService {
         return escaped;
     }
 
-    /** 解析场景对应的投递渠道；未配置时取 defaultChannel */
+    /** 解析场景对应的投递渠道：yml 覆盖优先，其次用场景默认渠道约定，最后回落 defaultChannel */
     private String resolveChannel(String scene) {
         String channel = (scene == null) ? null : properties.getScenes().get(scene);
+        if (channel == null || channel.isBlank()) {
+            NotifyScene notifyScene = NotifyScene.fromKey(scene);
+            if (notifyScene != null) {
+                channel = notifyScene.defaultChannel();
+            }
+        }
         if (channel == null || channel.isBlank()) {
             channel = properties.getDefaultChannel();
         }
         return channel == null ? CHANNEL_INBOX : channel.toLowerCase(Locale.ROOT);
+    }
+
+    /** 调用方未显式指定时按场景约定取邮件模板；都没有则纯文本 */
+    private String resolveMailTemplate(String scene, String mailTemplate) {
+        if (mailTemplate != null && !mailTemplate.isBlank()) {
+            return mailTemplate;
+        }
+        NotifyScene notifyScene = NotifyScene.fromKey(scene);
+        return notifyScene == null ? null : notifyScene.mailTemplate();
     }
 
     private boolean supportsInbox(String channel) {

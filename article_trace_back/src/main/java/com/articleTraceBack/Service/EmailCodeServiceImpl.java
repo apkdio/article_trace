@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import com.articleTraceBack.constant.NotifyScene;
 
 /** 邮箱验证码实现：冷却检查 → 生成 6 位码 → 异步投递 → 写 Redis（5 分钟）；校验一次性，成功即删。 */
 @Slf4j
@@ -28,8 +29,6 @@ public class EmailCodeServiceImpl implements EmailCodeService {
     /** 验证码位数 */
     private static final int CODE_LENGTH = 6;
 
-    /** 邮件模板名（对应 templates/email/ 下的 email-code.html 与 email-code.txt） */
-    private static final String TEMPLATE_NAME = "email-code";
     /** 邮件主题（最终主题还会被 email.subjectPrefix 加上 [文迹] 前缀） */
     private static final String MAIL_SUBJECT = "邮箱验证码";
 
@@ -145,8 +144,9 @@ public class EmailCodeServiceImpl implements EmailCodeService {
         vars.put("year", String.valueOf(Year.now().getValue()));
         vars.put("logoUrl", logoUrl == null ? "" : logoUrl.trim());
 
-        String text = emailTemplateUtil.render(TEMPLATE_NAME, "txt", vars);
-        String html = emailTemplateUtil.render(TEMPLATE_NAME, "html", vars);
+        String template = NotifyScene.EMAIL_CODE.mailTemplate();
+        String text = emailTemplateUtil.render(template, "txt", vars);
+        String html = emailTemplateUtil.render(template, "html", vars);
         if (text == null || html == null) {
             log.error("email code not sent: template missing, email={}, text={}, html={}",
                     email, text != null, html != null);

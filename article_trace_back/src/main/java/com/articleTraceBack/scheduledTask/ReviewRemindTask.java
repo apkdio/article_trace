@@ -10,6 +10,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
+import com.articleTraceBack.constant.NotifyScene;
 
 /**
  * 待审提醒任务：每 12 小时检查审核中心的五类待办（文章 / 头像 / 作者申请 / 资料 / 举报），
@@ -23,19 +24,19 @@ import java.util.Map;
 public class ReviewRemindTask {
 
     /** 一个待办类型：计数键（与 ReviewController 对齐）+ 通知场景 + 标题 + 正文模板 */
-    private record RemindItem(String countKey, String scene, String title, String bodyTemplate) {
+    private record RemindItem(String countKey, NotifyScene scene, String title, String bodyTemplate) {
     }
 
     private static final RemindItem[] ITEMS = {
-            new RemindItem("article", "article-remind", "有文章待审核",
+            new RemindItem("article", NotifyScene.ARTICLE_REMIND, "有文章待审核",
                     "当前有 %d 篇文章待审核，请及时处理。"),
-            new RemindItem("avatar", "avatar-remind", "有头像待审核",
+            new RemindItem("avatar", NotifyScene.AVATAR_REMIND, "有头像待审核",
                     "当前有 %d 条头像待审核，请及时处理。"),
-            new RemindItem("authorApply", "author-apply-remind", "有作者申请待审批",
+            new RemindItem("authorApply", NotifyScene.AUTHOR_APPLY_REMIND, "有作者申请待审批",
                     "当前有 %d 条作者申请待审批，请及时处理。"),
-            new RemindItem("profile", "profile-remind", "有资料修改待审核",
+            new RemindItem("profile", NotifyScene.PROFILE_REMIND, "有资料修改待审核",
                     "当前有 %d 条资料修改待审核，请及时处理。"),
-            new RemindItem("report", "report-remind", "有举报待处理",
+            new RemindItem("report", NotifyScene.REPORT_REMIND, "有举报待处理",
                     "当前有 %d 条举报待处理，请及时处理。"),
     };
 
@@ -61,11 +62,12 @@ public class ReviewRemindTask {
             return;
         }
         try {
-            notificationService.notifyRole(CurrentUser.ROLE_MASTER, item.scene(), item.title(),
+            String sceneKey = item.scene().key();
+            notificationService.notifyRole(CurrentUser.ROLE_MASTER, sceneKey, item.title(),
                     String.format(item.bodyTemplate(), pending));
-            log.info("review remind sent: scene={}, pending={}", item.scene(), pending);
+            log.info("review remind sent: scene={}, pending={}", sceneKey, pending);
         } catch (Exception e) {
-            log.error("review remind failed: scene={}", item.scene(), e);
+            log.error("review remind failed: scene={}", item.scene().key(), e);
         }
     }
 }

@@ -19,15 +19,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import com.articleTraceBack.constant.NotifyScene;
 
 @Slf4j
 @Service
 public class ProfileApplyServiceImpl implements ProfileApplyService {
-
-    private static final String SCENE_APPROVED = "profile-approved";
-    private static final String SCENE_REJECTED = "profile-rejected";
-    /** 拒绝邮件模板（放 templates/email/），需 .html 与 .txt 两份 */
-    private static final String TEMPLATE_REJECTED = "profile-rejected";
 
     private final ProfileApplyMapper profileApplyMapper;
     private final UserMapper userMapper;
@@ -109,9 +105,9 @@ public class ProfileApplyServiceImpl implements ProfileApplyService {
         if (!pass) {
             // 理由要送到用户手上，所以场景配成站内信 + 邮件
             String reason = (rejectReason == null || rejectReason.isBlank()) ? "未说明原因" : rejectReason;
-            notificationService.notify(apply.getUserId(), SCENE_REJECTED, item + "审核未通过",
+            notificationService.notify(apply.getUserId(), NotifyScene.PROFILE_REJECTED.key(), item + "审核未通过",
                     "你提交的" + item + "未通过审核。原因：" + reason,
-                    TEMPLATE_REJECTED,
+                    NotifyScene.PROFILE_REJECTED.mailTemplate(),
                     Map.of("reason", reason, "item", item, "nickname", nicknameOf(apply.getUserId())));
             log.info("profile apply rejected: applyId={}, userId={}", applyId, apply.getUserId());
             return;
@@ -153,7 +149,7 @@ public class ProfileApplyServiceImpl implements ProfileApplyService {
         stringRedisTemplate.opsForValue().set(RedisKeys.PROFILE_NICKNAME_LOCK + apply.getUserId(),
                 "1", RedisKeys.PROFILE_NICKNAME_LOCK_DAYS, TimeUnit.DAYS);
         // 通过是「已生效」的轻量告知，场景配成仅站内信
-        notificationService.notify(apply.getUserId(), SCENE_APPROVED, item + "审核已通过",
+        notificationService.notify(apply.getUserId(), NotifyScene.PROFILE_APPROVED.key(), item + "审核已通过",
                 "你的新" + item + "已通过审核，现在已经在使用了。");
         log.info("profile apply approved: applyId={}, userId={}", applyId, apply.getUserId());
     }

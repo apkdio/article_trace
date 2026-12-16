@@ -16,16 +16,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import com.articleTraceBack.constant.NotifyScene;
 
 /** 作者申请-审批实现；通知渠道由 {@code notification.scenes} 配置决定。 */
 @Slf4j
 @Service
 public class AuthorApplyServiceImpl implements AuthorApplyService {
-
-    /** 与 application.yml 的 notification.scenes 对齐 */
-    private static final String SCENE_SUBMITTED = "author-apply-submitted";
-    private static final String SCENE_APPROVED = "author-apply-approved";
-    private static final String SCENE_REJECTED = "author-apply-rejected";
 
     private final AuthorApplyMapper applyMapper;
     private final UserService userService;
@@ -72,7 +68,7 @@ public class AuthorApplyServiceImpl implements AuthorApplyService {
         String who = (applicant == null)
                 ? ("用户#" + userId)
                 : (applicant.getNickname() + "（" + applicant.getUsername() + "）");
-        notificationService.notifyRole(CurrentUser.ROLE_MASTER, SCENE_SUBMITTED, "新的作者申请",
+        notificationService.notifyRole(CurrentUser.ROLE_MASTER, NotifyScene.AUTHOR_APPLY_SUBMITTED.key(), "新的作者申请",
                 who + " 提交了作者申请，请及时处理。");
         log.info("author apply submitted: userId={}, applyId={}", userId, apply.getId());
     }
@@ -118,7 +114,7 @@ public class AuthorApplyServiceImpl implements AuthorApplyService {
             }
             approveAtomically(applyId, reviewerId, applicantId);
             userService.deleteRedisToken(applicant.getUsername());
-            notificationService.notify(applicantId, SCENE_APPROVED, "作者申请已通过",
+            notificationService.notify(applicantId, NotifyScene.AUTHOR_APPLY_APPROVED.key(), "作者申请已通过",
                     "恭喜！你的作者申请已通过，现在可以发布文章了。");
             log.info("author apply approved: applyId={}, userId={}", applyId, applicantId);
             return;
@@ -137,7 +133,7 @@ public class AuthorApplyServiceImpl implements AuthorApplyService {
             throw new BusinessException("申请不存在或已处理！");
         }
         String reason = (rejectReason == null || rejectReason.isBlank()) ? "未说明原因" : rejectReason;
-        notificationService.notify(applicantId, SCENE_REJECTED, "作者申请未通过",
+        notificationService.notify(applicantId, NotifyScene.AUTHOR_APPLY_REJECTED.key(), "作者申请未通过",
                 "很遗憾，你的作者申请未通过。原因：" + reason);
         log.info("author apply rejected: applyId={}, userId={}", applyId, applicantId);
     }

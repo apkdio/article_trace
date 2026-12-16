@@ -20,6 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import com.articleTraceBack.constant.NotifyScene;
 
 /** 头像上传审核实现：审批走乐观 CAS（条件更新带 {@code status=待审}，影响行数为 0 视为已被处理）；通知渠道由 {@code notification.scenes} 决定。 */
 @Slf4j
@@ -30,13 +31,6 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
     private static final String TYPE_AVATAR = "avatar";
     /** 已生效头像的业务类型，在 pic 桶 */
     private static final String TYPE_IMAGE = "image";
-
-    /** 与 application.yml 的 notification.scenes 对齐 */
-    private static final String SCENE_SUBMITTED = "avatar-submitted";
-    private static final String SCENE_APPROVED = "avatar-approved";
-    private static final String SCENE_REJECTED = "avatar-rejected";
-    /** 拒绝邮件模板（放 templates/email/），需 .html 与 .txt 两份 */
-    private static final String TEMPLATE_REJECTED = "avatar-rejected";
 
     private final AvatarApplyMapper applyMapper;
     private final UserService userService;
@@ -96,7 +90,7 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
         String who = (applicant == null)
                 ? ("用户#" + userId)
                 : (applicant.getNickname() + "（" + applicant.getUsername() + "）");
-        notificationService.notifyRole(CurrentUser.ROLE_MASTER, SCENE_SUBMITTED, "有新的头像待审核",
+        notificationService.notifyRole(CurrentUser.ROLE_MASTER, NotifyScene.AVATAR_SUBMITTED.key(), "有新的头像待审核",
                 who + " 提交了新的头像，请及时审核。");
     }
 
@@ -207,7 +201,7 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
                 throw e;
             }
             // 通过是「已生效」的轻量告知，只发站内信（场景配置为 inbox）
-            notificationService.notify(applicantId, SCENE_APPROVED, "头像审核已通过",
+            notificationService.notify(applicantId, NotifyScene.AVATAR_APPROVED.key(), "头像审核已通过",
                     "你的新头像已通过审核，现在已经在使用中了。");
             log.info("avatar apply approved: applyId={}, userId={}", applyId, applicantId);
         } else {
@@ -217,9 +211,9 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
             }
             // 理由要送到用户手上，所以走站内信 + 邮件（场景配置为 both）
             String reason = (rejectReason == null || rejectReason.isBlank()) ? "未说明原因" : rejectReason;
-            notificationService.notify(applicantId, SCENE_REJECTED, "头像审核未通过",
+            notificationService.notify(applicantId, NotifyScene.AVATAR_REJECTED.key(), "头像审核未通过",
                     "你提交的头像未通过审核。原因：" + reason,
-                    TEMPLATE_REJECTED,
+                    NotifyScene.AVATAR_REJECTED.mailTemplate(),
                     Map.of("reason", reason, "nickname", nicknameOf(applicantId)));
             log.info("avatar apply rejected: applyId={}, userId={}", applyId, applicantId);
         }

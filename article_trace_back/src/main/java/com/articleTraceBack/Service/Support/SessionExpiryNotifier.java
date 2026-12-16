@@ -9,6 +9,7 @@ import org.springframework.util.DigestUtils;
 
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
+import com.articleTraceBack.constant.NotifyScene;
 
 /**
  * 登录到期提醒：铃铛轮询时顺带检查会话剩余 TTL，在 6 小时与 1 小时两档各提醒一次。
@@ -18,8 +19,6 @@ import java.util.concurrent.TimeUnit;
 @Component
 public class SessionExpiryNotifier {
 
-    /** 场景只投站内信（配置见 notification.scenes，缺省回落 defaultChannel） */
-    private static final String SCENE = "session-expire";
     private static final long ONE_HOUR = 3600;
     private static final long SIX_HOURS = 6 * ONE_HOUR;
     /** 去重标记：同一 token 同一档位只发一次；TTL 跟随会话剩余时长 */
@@ -55,13 +54,13 @@ public class SessionExpiryNotifier {
             String tokenHash = DigestUtils.md5DigestAsHex(token.getBytes(StandardCharsets.UTF_8));
             if (ttl <= ONE_HOUR) {
                 if (markOnce(tokenHash, "1h", ttl)) {
-                    notificationService.notify(receiverId, SCENE,
+                    notificationService.notify(receiverId, NotifyScene.SESSION_EXPIRE.key(),
                             "【登录提醒】登录将在 1 小时内过期",
                             "你的登录状态大约还剩 " + minutesOf(ttl) + " 分钟。未保存的草稿会保留在本地，重新登录后可以继续。");
                 }
             } else if (ttl <= SIX_HOURS) {
                 if (markOnce(tokenHash, "6h", ttl)) {
-                    notificationService.notify(receiverId, SCENE,
+                    notificationService.notify(receiverId, NotifyScene.SESSION_EXPIRE.key(),
                             "【登录提醒】登录将在 6 小时内过期",
                             "你的登录状态大约还剩 " + hoursOf(ttl) + " 小时。请留意保存进度，过期后需要重新登录。");
                 }

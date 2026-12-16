@@ -19,17 +19,12 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.List;
 import com.articleTraceBack.constant.ReasonLimits;
+import com.articleTraceBack.constant.NotifyScene;
 
 /** 举报实现：处置走乐观 CAS（影响行数不为 1 视为已被处理，不再发通知）；本类不碰被举报内容。 */
 @Slf4j
 @Service
 public class ReportServiceImpl implements ReportService {
-
-    /** 与 application.yml 的 notification.scenes 对齐 */
-    private static final String SCENE_SUBMITTED = "report-submitted";
-    private static final String SCENE_HANDLED = "report-handled";
-    private static final String SCENE_REJECTED = "report-rejected";
-    private static final String SCENE_NOTICE = "report-notice";
 
     /** 列表里评论摘要的截断长度 */
     private static final int SUMMARY_LENGTH = 40;
@@ -91,7 +86,7 @@ public class ReportServiceImpl implements ReportService {
         log.info("report submitted: reportId={}, reporterId={}, target={}:{}",
                 report.getId(), reporterId, targetType, targetId);
 
-        notificationService.notifyRole(CurrentUser.ROLE_MASTER, SCENE_SUBMITTED, "有新的举报待处理",
+        notificationService.notifyRole(CurrentUser.ROLE_MASTER, NotifyScene.REPORT_SUBMITTED.key(), "有新的举报待处理",
                 reporterLabel(reporterId) + " 举报了一条" + targetLabel(targetType) + "，请及时处理。");
         return true;
     }
@@ -134,16 +129,16 @@ public class ReportServiceImpl implements ReportService {
 
         int reporterId = report.getReporterId();
         if (handled) {
-            notificationService.notify(reporterId, SCENE_HANDLED, "举报已处理",
+            notificationService.notify(reporterId, NotifyScene.REPORT_HANDLED.key(), "举报已处理",
                     "你举报的内容经核实存在违规，已处理。感谢你的反馈。");
             // 被处置方也告知一声：站长是照着举报列表点掉的，当事人至少该知道原因
             Integer ownerId = ownerOf(report.getTargetType(), report.getTargetId());
             if (ownerId != null && ownerId != reporterId) {
-                notificationService.notify(ownerId, SCENE_NOTICE, "你的内容被处理",
+                notificationService.notify(ownerId, NotifyScene.REPORT_NOTICE.key(), "你的内容被处理",
                         "你发布的" + targetLabel(report.getTargetType()) + "被举报并经核实违规，已被处理。");
             }
         } else {
-            notificationService.notify(reporterId, SCENE_REJECTED, "举报未成立",
+            notificationService.notify(reporterId, NotifyScene.REPORT_REJECTED.key(), "举报未成立",
                     "你举报的内容经核实未构成违规。感谢你的反馈。");
         }
         log.info("report handled: reportId={}, handled={}, handlerId={}", reportId, handled, handlerId);
