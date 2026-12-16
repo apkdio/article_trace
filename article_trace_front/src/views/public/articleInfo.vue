@@ -341,15 +341,25 @@ const switchCommand = (command) => {
   }
 }
 
-// ---- 点赞 / 收藏：先改界面再发请求，失败回滚；请求在飞时按钮置灰 ----
+// ---- 点赞 / 收藏：先改界面再发请求，失败回滚；请求在飞时按钮置灰 + loading ----
 const openLoginGuide = (action) => {
+  const target = {name: 'Login', query: {redirect: router.currentRoute.value.fullPath}}
   ElMessage({
     type: 'warning',
+    // 可操作的引导不自动消失，给键盘/读屏用户留出 Tab 到链接的时间
+    duration: 0,
+    showClose: true,
     message: h('span', null, [
       `请先登录后再${action} `,
       h('a', {
+        href: router.resolve(target).href,
         style: 'color: var(--el-color-primary); cursor: pointer; text-decoration: underline;',
-        onClick: () => router.push({name: 'Login', query: {redirect: router.currentRoute.value.fullPath}})
+        onClick: (e) => {
+          // 保留 Ctrl/Shift/Alt 点击与中键的新标签打开行为，普通左键留在 SPA 内跳转
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+          e.preventDefault()
+          router.push(target)
+        }
       }, '去登录')
     ])
   })
@@ -523,11 +533,13 @@ const pushSearch = (type) => {
                 <div class="header-actions">
                   <div class="interact-actions">
                     <el-button class="interact-btn like-btn" :class="{active: articleInfo.liked}" round
-                               :icon="Pointer" :disabled="busyKey != null" @click="toggleLike">
+                               :icon="Pointer" :loading="busyKey === 'like'" :disabled="busyKey != null"
+                               @click="toggleLike">
                       {{ articleInfo.liked ? '已赞' : '点赞' }} {{ articleInfo.likeCount ?? 0 }}
                     </el-button>
                     <el-button class="interact-btn fav-btn" :class="{active: articleInfo.favorited}" round
-                               :icon="articleInfo.favorited ? StarFilled : Star" :disabled="busyKey != null"
+                               :icon="articleInfo.favorited ? StarFilled : Star"
+                               :loading="busyKey === 'favorite'" :disabled="busyKey != null"
                                @click="toggleFavorite">
                       {{ articleInfo.favorited ? '已收藏' : '收藏' }} {{ articleInfo.favoriteCount ?? 0 }}
                     </el-button>
@@ -872,7 +884,7 @@ const pushSearch = (type) => {
             &.active.fav-btn:not(.is-disabled) {
               color: var(--el-color-warning, #e6a23c);
               border-color: var(--el-color-warning, #e6a23c);
-              background: rgba(230, 162, 60, 0.12);
+              background: var(--at-fav-active-bg);
             }
           }
         }

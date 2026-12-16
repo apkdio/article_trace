@@ -1,5 +1,5 @@
 <script setup>
-import {ref, computed, onMounted} from 'vue'
+import {ref, onMounted} from 'vue'
 import {Search, Refresh, User, View, Calendar, Star} from '@element-plus/icons-vue'
 import router from "@/router/index.js"
 import cover from "@/assets/defaultCover.jpg"
@@ -16,10 +16,10 @@ const pageNum = ref(1)
 const pageSize = 10
 const search = ref('')
 const searchType = ref(0)
+// 空态要看「上次查询的关键词」，不能跟着输入框实时变：搜不到后删字不该跳成“还没有收藏”
+const submittedKeyword = ref('')
 
 const {busyKey, run} = useActionGuard()
-
-const hasKeyword = computed(() => search.value.trim() !== '')
 
 // 竞态守卫：只有最后一次请求的响应允许落地
 let requestSeq = 0
@@ -36,6 +36,7 @@ const load = async () => {
       searchType: keyword ? searchType.value : undefined
     })
     if (seq !== requestSeq) return
+    submittedKeyword.value = keyword
     if (res.code === 0) {
       favorites.value = res.data.items || []
       total.value = res.data.total || 0
@@ -46,6 +47,7 @@ const load = async () => {
     }
   } catch (e) {
     if (seq !== requestSeq) return
+    submittedKeyword.value = keyword
     favorites.value = []
     total.value = 0
     // 401 / 403 由 request 拦截器统一提示，别连弹两条
@@ -83,14 +85,12 @@ const cancelFavorite = (item) => {
         ElMessage.error(errorText(res.message, '取消收藏失败！'))
         return
       }
-      favorites.value = favorites.value.filter(i => i.id !== item.id)
-      total.value = Math.max(0, total.value - 1)
       ElMessage.success('已取消收藏')
-      // 当前页被删空：回退一页重新拉取
-      if (favorites.value.length === 0) {
-        if (pageNum.value > 1) pageNum.value -= 1
-        await load()
+      // 取消可能和搜索/翻页/另一标签页并发：不直接改当前数组，按当前查询条件重新拉取，总数与分页以服务端为准
+      if (favorites.value.length === 1 && favorites.value[0]?.id === item.id && pageNum.value > 1) {
+        pageNum.value -= 1
       }
+      await load()
     } catch (e) {
       // 401 / 403 由 request 拦截器统一提示
       if (e?.response?.status !== 401 && e?.response?.status !== 403) {
@@ -121,15 +121,16 @@ onMounted(load)
     </div>
 
     <div class="favorites-body" v-loading="loading">
-      <el-empty v-if="!loading && favorites.length === 0 && hasKeyword" description="没有匹配的收藏" :image-size="100">
-        <el-button type="primary" plain @click="resetSearch">清空搜索</el-button>
-      </el-empty>
-      <el-empty v-else-if="!loading && favorites.length === 0" description="还没有收藏的文章，去首页逛逛吧" :image-size="100">
-        <el-button type="primary" plain @click="router.push({name: 'PublicHome'})">去首页看看</el-button>
-      </el-empty>
+      <template v-if="!loading">
+        <el-empty v-if="favorites.length === 0 && submittedKeyword" description="没有匹配的收藏" :image-size="100">
+          <el-button type="primary" plain @click="resetSearch">清空搜索</el-button>
+        </el-empty>
+        <el-empty v-else-if="favorites.length === 0" description="还没有收藏的文章，去首页逛逛吧" :image-size="100">
+          <el-button type="primary" plain @click="router.push({name: 'PublicHome'})">去首页看看</el-button>
+        </el-empty>
 
-      <template v-else>
-        <div v-for="item in favorites" :key="item.id" class="favorite-card">
+        <template v-else>
+          <div v-for="item in favorites" :key="item.id" class="favorite-card">
           <div class="favorite-cover">
             <router-link :to="{name: 'ArticleInfo', params: {id: item.id}}" target="_blank">
               <el-image :src="item.coverThumbSrc || cover" fit="cover"/>
@@ -157,10 +158,11 @@ onMounted(load)
           </div>
         </div>
 
-        <div class="pagination-box">
-          <el-pagination background v-model:current-page="pageNum" :page-size="pageSize"
-                         layout="total, prev, pager, next" :total="total" @current-change="onCurrentChange"/>
-        </div>
+          <div class="pagination-box">
+            <el-pagination background v-model:current-page="pageNum" :page-size="pageSize"
+                           layout="total, prev, pager, next" :total="total" @current-change="onCurrentChange"/>
+          </div>
+        </template>
       </template>
     </div>
   </div>
@@ -193,13 +195,13 @@ onMounted(load)
       &:focus-within {
         background: var(--at-bg-card);
         border-color: var(--at-celadon);
-        box-shadow: 0 0 0 2px rgba(43, 122, 120, 0.12);
+        box-shadow: var(--at-focus-ring);
       }
     }
 
     .search-type-segmented {
       display: inline-flex;
-      background: rgba(44, 42, 38, 0.055);
+      background: var(--at-segmented-bg);
       border-radius: 16px;
       padding: 2px;
       margin-right: 4px;
@@ -219,7 +221,7 @@ onMounted(load)
           background: var(--at-bg-card);
           color: var(--at-celadon);
           font-weight: 600;
-          box-shadow: 0 1px 2px rgba(44, 42, 38, 0.08);
+          box-shadow: var(--at-segmented-shadow);
         }
       }
     }
