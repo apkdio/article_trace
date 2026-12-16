@@ -58,8 +58,6 @@ public class CategoryServiceImpl implements CategoryService {
 
     @Override
     public boolean delete(int id) {
-        QueryWrapper<Category> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("id", id);
-        return categoryMapper.delete(queryWrapper) == 1;
+        return categoryMapper.deleteById(id) == 1;
     }
 }

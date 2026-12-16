@@ -99,9 +99,7 @@ public class AuthorApplyServiceImpl implements AuthorApplyService {
 
     @Override
     public int pendingCount() {
-        QueryWrapper<AuthorApply> wrapper = new QueryWrapper<>();
-        wrapper.eq("status", AuthorApply.STATUS_PENDING);
-        return Math.toIntExact(applyMapper.selectCount(wrapper));
+        return applyMapper.countByStatus(AuthorApply.STATUS_PENDING);
     }
 
     @Override

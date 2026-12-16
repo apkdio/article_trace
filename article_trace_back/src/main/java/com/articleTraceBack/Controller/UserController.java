@@ -44,6 +44,7 @@ public class UserController {
     private static final long MAX_LOGO_SIZE = 2L * 1024 * 1024;
 
     private final UserService userService;
+    private final JwtUtil jwtUtil;
     private final AvatarApplyService avatarApplyService;
     private final EmailCodeService emailCodeService;
     private final CaptchaService captchaService;
@@ -63,11 +64,12 @@ public class UserController {
     @Value("${JWT.cookieSecure:false}")
     private boolean cookieSecure;
 
-    public UserController(UserService userService, AvatarApplyService avatarApplyService,
+    public UserController(UserService userService, JwtUtil jwtUtil, AvatarApplyService avatarApplyService,
                           EmailCodeService emailCodeService,
                           CaptchaService captchaService, LoginAttemptService loginAttemptService,
                           SiteFeatureProperties siteFeatures) {
         this.userService = userService;
+        this.jwtUtil = jwtUtil;
         this.avatarApplyService = avatarApplyService;
         this.emailCodeService = emailCodeService;
         this.captchaService = captchaService;
@@ -211,7 +213,7 @@ public class UserController {
                 userInfo.put("id", result.getId());
                 userInfo.put("name", username);
                 userInfo.put("type", result.getType());
-                String token = userService.genToken(userInfo, rememberMe);
+                String token = jwtUtil.genToken(userInfo, rememberMe);
                 if (!userService.setRedisToken(username, token, rememberMe)) {
                     throw new BusinessException("error", "Redis 服务异常！");
                 }
@@ -330,7 +332,7 @@ public class UserController {
         if (userLogo.getSize() >= MAX_LOGO_SIZE) {
             throw new BusinessException("file", "文件过大（不能超过 " + (MAX_LOGO_SIZE / 1024 / 1024) + "MB）！");
         }
-        if (!userService.isValidFile(userLogo)) {
+        if (!FileCheckUtil.isAcceptableImage(userLogo)) {
             throw new BusinessException("file", "不是一个图片文件！");
         }
         // 站长改自己的头像不进审核队列：他是唯一能审的人，审自己没意义，

@@ -21,9 +21,6 @@ public interface ArticleService {
     PageBean<Article> findAllArticlesWithPage(int uid, int pageNum, int pageSize,
                                               Integer categoryId, Integer state, String search, Integer timeOrder);
 
-    boolean findArticleById(int id);
-
-
     int findAllArticlesWithConditions(int uid, Integer categoryId, Integer state, String search);
 
     Article findArticleByIdWithEntity(int id);
@@ -33,9 +30,6 @@ public interface ArticleService {
 
     /** 批量轻量读取（版本探针用）：只取 meta，不读正文对象 */
     List<Article> findArticleMetasByIds(List<Integer> ids);
-
-    /** 删除文章；不存在或删除失败抛 {@code BusinessException} */
-    void deleteById(int id);
 
     /** 删除已读到的文章 meta（不再回表取内容对象名）；删除失败抛 {@code BusinessException} */
     void deleteArticle(Article article);
@@ -61,9 +55,6 @@ public interface ArticleService {
     /** 删除封面对象；只允许删除自己文章正在引用的封面（key 由客户端传入，不可信） */
     int findAllArticlesCountInMaster(Integer categoryId,
                                      Integer state, Integer userId, String search, Integer searchType, String nickName);
-
-    int findAllArticlesCountInPublic(Integer categoryId,
-                                     Integer state, String search, Integer searchType, String nickName);
 
     PageBean<Article> findAllArticlesInPublic(int pageNum, int pageSize, Integer categoryId,
                                               Integer state, String search,

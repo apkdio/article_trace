@@ -1,16 +1,13 @@
 package com.articleTraceBack.Service;
 
-import com.articleTraceBack.Utils.IPUtil;
 import com.articleTraceBack.Utils.PageUtil;
 import com.articleTraceBack.Utils.RustFsUtil;
-import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.mapper.CommentMapper;
 import com.articleTraceBack.mapper.UserMapper;
 import com.articleTraceBack.pojo.Comment;
 import com.articleTraceBack.pojo.User;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import io.micrometer.common.util.StringUtils;
-import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -23,15 +20,13 @@ import java.util.Objects;
 public class ReaderServiceImpl implements ReaderService {
     private final CommentMapper commentMapper;
     private final UserMapper userMapper;
-    private final ArticleMapper articleMapper;
     private final RustFsUtil rustFsUtil;
 
     public ReaderServiceImpl(CommentMapper commentMapper,
-                             UserMapper userMapper, ArticleMapper articleMapper,
+                             UserMapper userMapper,
                              RustFsUtil rustFsUtil) {
         this.commentMapper = commentMapper;
         this.userMapper = userMapper;
-        this.articleMapper = articleMapper;
         this.rustFsUtil = rustFsUtil;
     }
 
@@ -43,9 +38,7 @@ public class ReaderServiceImpl implements ReaderService {
 
     @Override
     public boolean deleteComment(int id) {
-        QueryWrapper<Comment> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("id", id);
-        return commentMapper.delete(queryWrapper) == 1;
+        return commentMapper.deleteById(id) == 1;
     }
 
     @Override
@@ -71,9 +64,7 @@ public class ReaderServiceImpl implements ReaderService {
 
     @Override
     public Comment findCommentById(int commentId) {
-        QueryWrapper<Comment> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("id", commentId);
-        return commentMapper.selectOne(queryWrapper);
+        return commentMapper.selectById(commentId);
     }
 
     @Override
@@ -92,13 +83,4 @@ public class ReaderServiceImpl implements ReaderService {
         } else return null;
     }
 
-    @Override
-    public int findPublishCounts(Integer id) {
-        return articleMapper.findAllArticlesWithConditions(id, null, 1, null);
-    }
-
-    @Override
-    public String getIPMixUA(HttpServletRequest request) {
-        return IPUtil.mixOf(request);
-    }
 }

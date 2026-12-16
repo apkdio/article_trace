@@ -286,7 +286,7 @@ flowchart LR
 | `Exception` | 兜底，统一结构，不把堆栈甩给调用方 |
 
 
-> **业务失败统一抛 `BusinessException`，由这里唯一出口返回**：写操作不再用 `boolean` 表示失败，成功返回 `void`，预期内的失败 `throw new BusinessException(field, 文案)`（登录的 `needCaptcha` / `remaining` / `blocked` 走 `payload` 一并带回）；Controller 只保留入口校验，同样用抛异常表达。查询/判断类（`findArticleById`、`canTransfer`、`verify`、`owns`、`checkPass`、`update` 的内部结果）继续返回 `boolean`。各模块已迁移完；**空列表不再是错误**：`/article/list`、`/reader/getArticles`、`/reader/comments`、`/user/accountManage` 都返回 `code=0` + 空页，由前端渲染空状态。
+> **业务失败统一抛 `BusinessException`，由这里唯一出口返回**：写操作不再用 `boolean` 表示失败，成功返回 `void`，预期内的失败 `throw new BusinessException(field, 文案)`（登录的 `needCaptcha` / `remaining` / `blocked` 走 `payload` 一并带回）；Controller 只保留入口校验，同样用抛异常表达。查询/判断类（`canTransfer`、`verify`、`owns`、`update` 的内部结果）继续返回 `boolean`。各模块已迁移完；**空列表不再是错误**：`/article/list`、`/reader/getArticles`、`/reader/comments`、`/user/accountManage` 都返回 `code=0` + 空页，由前端渲染空状态。
 
 ### 11. 管理员自动初始化（AdminInitializer）
 
@@ -1055,7 +1055,6 @@ python scripts/init_test_db.py
 | `ArticleTitleConflictGuardTest` | 串行重名在 Controller 层被拦截，不触碰正文文件 |
 | `AuthorApplyConcurrencyTest` | 并发审批只有一方成功；并发提交只留一条待审 |
 | `EmailCodeServiceTest` | 验证码发送 / 冷却 / 一次性消费；并发消费只成功一次；**输错 5 次后作废 + 锁定，此时拿正确的码也进不去**，且锁定期间不允许重发 |
-| `UserCheckPassTest` | 用户不存在（或并发注销）时校验返回 false，而非抛异常 |
 | `UserDeleteCascadeTest` | 注销用户时其作者申请被一并清理 |
 | `AuthorApplyServiceTest` | 作者申请提交 / 审批 / 拒绝主流程 |
 | `AvatarApplyServiceTest` | 头像提交 / 审批主流程：待审期间 `user_pic` 不变、通过时先搬进 pic 桶、拒绝只丢待审对象、转正失败回退待审；各环节的通知也一并断言（`RustFsUtil` 已 mock）|

@@ -2,9 +2,7 @@ package com.articleTraceBack.Service;
 
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.pojo.User;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.util.Map;
 
 public interface UserService {
     User findUserByName(String name);
@@ -12,13 +10,9 @@ public interface UserService {
     /** 注册；写库失败抛 {@code BusinessException}（唯一键冲突由调用方按 DuplicateKeyException 处理） */
     void userRegister(User user);
 
-    String genToken(Map<String, Object> map, int type);
-
     boolean update(User user, int type);
 
     void updateLoginTime(String name);
-
-    boolean checkPass(String oriPass, String username, String checkColumn);
 
     /** 校验原密码并改密；原密码不符或并发改密落空时抛 {@code BusinessException}，不覆盖先写者的新密码 */
     void updatePass(String username, String newPass, String oriPass);
@@ -33,8 +27,6 @@ public interface UserService {
      * 两者共用一个锁定期；个签只开放给作者与站长，读者提交会被忽略。同一次提交里的邮箱照常写入。
      */
     ProfileUpdateResult updateProfile(User user);
-
-    boolean isValidFile(MultipartFile file);
 
     /**
      * 更新头像指向。

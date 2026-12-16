@@ -4,8 +4,6 @@ import lombok.extern.slf4j.Slf4j;
 import com.articleTraceBack.Utils.BcryptUtils;
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.Utils.EmailNormalizer;
-import com.articleTraceBack.Utils.FileCheckUtil;
-import com.articleTraceBack.Utils.JwtUtil;
 import com.articleTraceBack.Utils.PageUtil;
 import com.articleTraceBack.Utils.RustFsUtil;
 import com.articleTraceBack.Service.Support.ProfileGuard;
@@ -22,12 +20,10 @@ import io.micrometer.common.util.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
@@ -48,7 +44,6 @@ public class UserServiceImpl implements UserService {
     @Value("${JWT.shortTime}")
     private long shortTime;
     private final UserMapper userMapper;
-    private final JwtUtil jwtUtil;
     private final RustFsUtil rustFsUtil;
     private final ArticleService articleService;
     private final AgentSessionService agentSessionService;
@@ -57,13 +52,12 @@ public class UserServiceImpl implements UserService {
     private final ProfileApplyService profileApplyService;
 
     public UserServiceImpl(UserMapper userMapper,
-                           JwtUtil jwtUtil, RustFsUtil rustFsUtil,
+                           RustFsUtil rustFsUtil,
                            StringRedisTemplate stringRedisTemplate, ArticleService articleService,
                            AgentSessionService agentSessionService, AuthorApplyMapper authorApplyMapper,
                            ProfileGuard profileGuard, ProfileApplyService profileApplyService) {
         this.userMapper = userMapper;
         this.articleService = articleService;
-        this.jwtUtil = jwtUtil;
         this.rustFsUtil = rustFsUtil;
         this.stringRedisTemplate = stringRedisTemplate;
         this.agentSessionService = agentSessionService;
@@ -116,11 +110,6 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public String genToken(Map<String, Object> map, int type) {
-        return jwtUtil.genToken(map, type);
-    }
-
-    @Override
     public boolean update(User user, int type) {
         User newUser = new User();
         if (type == 0) {
@@ -148,12 +137,6 @@ public class UserServiceImpl implements UserService {
         userMapper.update(null, updateWrapper);
     }
 
-
-    @Override
-    public boolean checkPass(String oriPass, String username, String checkColumn) {
-        String stored = selectColumn(username, checkColumn);
-        return stored != null && BcryptUtils.checkPass(oriPass, stored);
-    }
 
     @Override
     public void updatePass(String username, String newPass, String oriPass) {
@@ -256,13 +239,6 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public boolean isValidFile(MultipartFile file) {
-        // 统一走 FileCheckUtil：此前只要 MIME 匹配就直接放行、不再看扩展名，
-        // 而扩展名才决定最终的对象名，MIME 是客户端可伪造的。
-        return FileCheckUtil.isAcceptableImage(file);
-    }
-
-    @Override
     public UpdateUserPicResult updateUserPic(int userId, String newPic) {
         User user = userMapper.selectById(userId);
         if (user == null) {
@@ -334,7 +310,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public int findAllAccounts() {
-        return userMapper.selectList(null).size();
+        return Math.toIntExact(userMapper.selectCount(null));
     }
 
     @Override
@@ -406,8 +382,6 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public User findUserById(int userId) {
-        QueryWrapper<User> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("id", userId);
-        return userMapper.selectOne(queryWrapper);
+        return userMapper.selectById(userId);
     }
 }

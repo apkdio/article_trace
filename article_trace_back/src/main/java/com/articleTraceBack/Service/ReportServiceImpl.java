@@ -9,7 +9,6 @@ import com.articleTraceBack.pojo.Comment;
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.pojo.Report;
 import com.articleTraceBack.pojo.User;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -113,9 +112,7 @@ public class ReportServiceImpl implements ReportService {
 
     @Override
     public int pendingCount() {
-        QueryWrapper<Report> wrapper = new QueryWrapper<>();
-        wrapper.eq("status", Report.STATUS_PENDING);
-        return Math.toIntExact(reportMapper.selectCount(wrapper));
+        return reportMapper.countByStatus(Report.STATUS_PENDING);
     }
 
     @Override

@@ -323,7 +323,7 @@ public class ArticleEditAndCacheSafetyTest {
 
         given(rustFsUtil.delete(anyString(), anyString())).willReturn(false);
 
-        articleService.deleteById(id);
+        articleService.deleteArticle(articleMapper.selectById(id));
         assertNull(articleMapper.selectById(id), "库行必须已删除");
     }
 }

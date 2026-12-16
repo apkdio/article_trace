@@ -167,9 +167,7 @@ public class AvatarApplyServiceImpl implements AvatarApplyService {
 
     @Override
     public int pendingCount() {
-        QueryWrapper<AvatarApply> wrapper = new QueryWrapper<>();
-        wrapper.eq("status", AvatarApply.STATUS_PENDING);
-        return Math.toIntExact(applyMapper.selectCount(wrapper));
+        return applyMapper.countByStatus(AvatarApply.STATUS_PENDING);
     }
 
     @Override

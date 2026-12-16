@@ -284,11 +284,6 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     @Override
-    public boolean findArticleById(int id) {
-        return articleMapper.selectById(id) != null;
-    }
-
-    @Override
     public int findAllArticlesWithConditions(int uid, Integer categoryId, Integer state, String search) {
         return articleMapper.findAllArticlesWithConditions(uid, categoryId, state, search);
     }
@@ -330,15 +325,6 @@ public class ArticleServiceImpl implements ArticleService {
             article.setCoverImg("");
         }
         return article;
-    }
-
-    @Override
-    public void deleteById(int id) {
-        Article article = articleMapper.selectById(id);
-        if (article == null) {
-            throw new BusinessException("error", "文章不存在！");
-        }
-        deleteArticle(article);
     }
 
     @Override
@@ -492,11 +478,6 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     @Override
-    public int findAllArticlesCountInPublic(Integer categoryId, Integer state, String search, Integer searchType, String nickName) {
-        return articleMapper.findAllArticlesCountInPublic(categoryId, state, search, searchType, nickName);
-    }
-
-    @Override
     public PageBean<Article> findAllArticlesInPublic(int pageNum, int pageSize, Integer categoryId,
                                                      Integer state, String search, Integer searchType, String nickName) {
         String query = normalizeSearchKeyword(search);
@@ -519,7 +500,7 @@ public class ArticleServiceImpl implements ArticleService {
     /** 无关键词、作者检索或召回不可用时的 SQL 列表；total 与页码收敛都在这里算 */
     private PageBean<Article> queryPublicArticles(int pageNum, int pageSize, Integer categoryId, Integer state,
                                                   String search, Integer searchType, String nickName) {
-        int total = findAllArticlesCountInPublic(categoryId, state, search, searchType, nickName);
+        int total = articleMapper.findAllArticlesCountInPublic(categoryId, state, search, searchType, nickName);
         if (total == 0) {
             return new PageBean<>(0, List.of());
         }

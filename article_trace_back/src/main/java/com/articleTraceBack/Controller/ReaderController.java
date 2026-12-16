@@ -9,6 +9,7 @@ import com.articleTraceBack.Utils.AhoCorasickUtil;
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.Utils.PageUtil;
 import com.articleTraceBack.Utils.CurrentUser;
+import com.articleTraceBack.Utils.IPUtil;
 import com.articleTraceBack.pojo.*;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
@@ -121,7 +122,7 @@ public class ReaderController {
         if (user == null) {
             throw new BusinessException("用户不存在！");
         }
-        int publishCount = readerService.findPublishCounts(user.getId());
+        int publishCount = userService.countPublishedArticles(user.getId());
         writer.setId(user.getId());
         writer.setType(user.getType());
         writer.setWriterPicSrc(user.getUserPicSrc());
@@ -141,7 +142,7 @@ public class ReaderController {
         if (user == null) {
             throw new BusinessException("站长账号不存在！");
         }
-        int publishCount = readerService.findPublishCounts(user.getId());
+        int publishCount = userService.countPublishedArticles(user.getId());
         writer.setId(user.getId());
         writer.setType(user.getType());
         writer.setWriterPicSrc(user.getUserPicSrc());
@@ -248,7 +249,7 @@ public class ReaderController {
         if (me != null) {
             username = me.username();
         } else {
-            username = readerService.getIPMixUA(request);
+            username = IPUtil.mixOf(request);
         }
         articleService.addViews(username, articleId);
     }
