@@ -6,13 +6,11 @@ import com.articleTraceBack.Utils.RustFsUtil;
 import com.articleTraceBack.Utils.ThreadLocalUtil;
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.exception.NotLoggedInException;
-import com.articleTraceBack.mapper.ArticleFavoriteMapper;
-import com.articleTraceBack.mapper.ArticleLikeMapper;
+import com.articleTraceBack.mapper.ArticleInteractionMapper;
 import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.mapper.CategoryMapper;
 import com.articleTraceBack.mapper.UserMapper;
 import com.articleTraceBack.pojo.Article;
-import com.articleTraceBack.pojo.ArticleFavorite;
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.pojo.Result;
 import com.articleTraceBack.pojo.User;
@@ -58,10 +56,7 @@ public class ReaderInteractionControllerTest {
     private ArticleService articleService;
 
     @Autowired
-    private ArticleLikeMapper likeMapper;
-
-    @Autowired
-    private ArticleFavoriteMapper favoriteMapper;
+    private ArticleInteractionMapper interactionMapper;
 
     @Autowired
     private ArticleMapper articleMapper;
@@ -243,7 +238,7 @@ public class ReaderInteractionControllerTest {
         readerController.favorite(a3.getId());
         readerController.favorite(a2.getId());
         // 草稿直接落库模拟「收藏后作者撤回」：收藏记录还在，但列表不应展示
-        favoriteMapper.insert(new ArticleFavorite(reader, draft.getId(), LocalDateTime.now()));
+        interactionMapper.insertFavorite(reader, draft.getId(), LocalDateTime.now());
 
         PageBean<Article> all = readerController.favorites(1, 10, null, null).getData();
         assertEquals(3, all.getTotal(), "草稿不进入收藏列表");
@@ -340,7 +335,7 @@ public class ReaderInteractionControllerTest {
                 () -> articleService.like(a.getId(), reader),
                 () -> articleService.like(a.getId(), reader));
         assertTrue(results.stream().allMatch(r -> Boolean.TRUE.equals(r.get("liked"))));
-        assertEquals(1L, likeMapper.countByArticleId(a.getId()), "并发点赞只落一条");
+        assertEquals(1L, interactionMapper.countLikes(a.getId()), "并发点赞只落一条");
     }
 
     @Test
@@ -353,7 +348,7 @@ public class ReaderInteractionControllerTest {
                 () -> articleService.favorite(a.getId(), reader),
                 () -> articleService.favorite(a.getId(), reader));
         assertTrue(results.stream().allMatch(r -> Boolean.TRUE.equals(r.get("favorited"))));
-        assertEquals(1L, favoriteMapper.countByArticleId(a.getId()), "并发收藏只落一条");
+        assertEquals(1L, interactionMapper.countFavorites(a.getId()), "并发收藏只落一条");
     }
 
     private List<Map<String, Object>> runConcurrently(Callable<Map<String, Object>> t1,

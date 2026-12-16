@@ -17,15 +17,11 @@ import com.articleTraceBack.constant.RedisKeys;
 import com.articleTraceBack.Utils.RichTextCleaner;
 import com.articleTraceBack.Utils.TextExtractor;
 import com.articleTraceBack.Utils.TextNormalizer;
-import com.articleTraceBack.mapper.ArticleFavoriteMapper;
 import com.articleTraceBack.mapper.ArticleInteractionMapper;
-import com.articleTraceBack.mapper.ArticleLikeMapper;
 import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.pojo.Article;
-import com.articleTraceBack.pojo.ArticleFavorite;
 import com.articleTraceBack.pojo.ArticleHistoryEntry;
 import com.articleTraceBack.pojo.ArticleInteractionStats;
-import com.articleTraceBack.pojo.ArticleLike;
 import com.articleTraceBack.pojo.ArticleSnapshot;
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.Service.Support.AgentRecall;
@@ -55,8 +51,6 @@ public class ArticleServiceImpl implements ArticleService {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final ArticleMapper articleMapper;
-    private final ArticleLikeMapper likeMapper;
-    private final ArticleFavoriteMapper favoriteMapper;
     private final ArticleInteractionMapper interactionMapper;
     private final RustFsUtil rustFsUtil;
     private final SensitiveWordHolder sensitiveWordHolder;
@@ -78,15 +72,12 @@ public class ArticleServiceImpl implements ArticleService {
     private static final int MAX_SEARCH_KEYWORD_LENGTH = 50;
 
 
-    public ArticleServiceImpl(ArticleMapper articleMapper, ArticleLikeMapper likeMapper,
-                              ArticleFavoriteMapper favoriteMapper, ArticleInteractionMapper interactionMapper,
+    public ArticleServiceImpl(ArticleMapper articleMapper, ArticleInteractionMapper interactionMapper,
                               RustFsUtil rustFsUtil,
                               @Qualifier("stringRedisTemplateArticle") StringRedisTemplate stringRedisTemplateArticle,
                               SensitiveWordHolder sensitiveWordHolder, AgentRecall agentRecall) {
         this.sensitiveWordHolder = sensitiveWordHolder;
         this.articleMapper = articleMapper;
-        this.likeMapper = likeMapper;
-        this.favoriteMapper = favoriteMapper;
         this.interactionMapper = interactionMapper;
         this.rustFsUtil = rustFsUtil;
         this.stringRedisTemplateArticle = stringRedisTemplateArticle;
@@ -377,38 +368,36 @@ public class ArticleServiceImpl implements ArticleService {
     public Map<String, Object> like(int articleId, int userId) {
         requirePublishedArticle(articleId);
         try {
-            likeMapper.insert(new ArticleLike(userId, articleId, LocalDateTime.now()));
+            interactionMapper.insertLike(userId, articleId, LocalDateTime.now());
         } catch (DuplicateKeyException ignored) {
             // 已点过：幂等成功
         }
-        return interactionResult("liked", true, "likeCount", likeMapper.countByArticleId(articleId));
+        return interactionResult("liked", true, "likeCount", interactionMapper.countLikes(articleId));
     }
 
     @Override
     public Map<String, Object> unlike(int articleId, int userId) {
         requirePublishedArticle(articleId);
-        likeMapper.delete(new QueryWrapper<ArticleLike>()
-                .eq("user_id", userId).eq("article_id", articleId));
-        return interactionResult("liked", false, "likeCount", likeMapper.countByArticleId(articleId));
+        interactionMapper.deleteLike(userId, articleId);
+        return interactionResult("liked", false, "likeCount", interactionMapper.countLikes(articleId));
     }
 
     @Override
     public Map<String, Object> favorite(int articleId, int userId) {
         requirePublishedArticle(articleId);
         try {
-            favoriteMapper.insert(new ArticleFavorite(userId, articleId, LocalDateTime.now()));
+            interactionMapper.insertFavorite(userId, articleId, LocalDateTime.now());
         } catch (DuplicateKeyException ignored) {
             // 已收藏过：幂等成功
         }
-        return interactionResult("favorited", true, "favoriteCount", favoriteMapper.countByArticleId(articleId));
+        return interactionResult("favorited", true, "favoriteCount", interactionMapper.countFavorites(articleId));
     }
 
     @Override
     public Map<String, Object> unfavorite(int articleId, int userId) {
         requirePublishedArticle(articleId);
-        favoriteMapper.delete(new QueryWrapper<ArticleFavorite>()
-                .eq("user_id", userId).eq("article_id", articleId));
-        return interactionResult("favorited", false, "favoriteCount", favoriteMapper.countByArticleId(articleId));
+        interactionMapper.deleteFavorite(userId, articleId);
+        return interactionResult("favorited", false, "favoriteCount", interactionMapper.countFavorites(articleId));
     }
 
     @Override
@@ -417,7 +406,7 @@ public class ArticleServiceImpl implements ArticleService {
         String keyword = query.isEmpty() ? null : query;
         // 带词但没指定类型时按标题处理，与首页公开列表口径一致
         Integer type = keyword == null ? null : (searchType != null ? searchType : 0);
-        int total = favoriteMapper.countMyFavorites(userId, keyword, type);
+        int total = interactionMapper.countMyFavorites(userId, keyword, type);
         if (total == 0) {
             return new PageBean<>(0, List.of());
         }
@@ -426,7 +415,7 @@ public class ArticleServiceImpl implements ArticleService {
             pageNum = pageTotal;
         }
         int offset = PageUtil.offset(pageNum, pageSize);
-        List<Article> items = favoriteMapper.findMyFavorites(userId, keyword, type, offset, pageSize);
+        List<Article> items = interactionMapper.findMyFavorites(userId, keyword, type, offset, pageSize);
         for (Article article : items) {
             if (article.getCoverImg() != null && !article.getCoverImg().isEmpty()) {
                 article.setCoverImgSrc(rustFsUtil.getPciUrl(article.getCoverImg()));

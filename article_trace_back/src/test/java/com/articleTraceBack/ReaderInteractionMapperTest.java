@@ -1,13 +1,9 @@
 package com.articleTraceBack;
 
-import com.articleTraceBack.mapper.ArticleFavoriteMapper;
-import com.articleTraceBack.mapper.ArticleLikeMapper;
+import com.articleTraceBack.mapper.ArticleInteractionMapper;
 import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.mapper.UserMapper;
 import com.articleTraceBack.pojo.Article;
-import com.articleTraceBack.pojo.ArticleFavorite;
-import com.articleTraceBack.pojo.ArticleInteractionCount;
-import com.articleTraceBack.pojo.ArticleLike;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,9 +11,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -31,10 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 public class ReaderInteractionMapperTest {
 
     @Autowired
-    private ArticleLikeMapper likeMapper;
-
-    @Autowired
-    private ArticleFavoriteMapper favoriteMapper;
+    private ArticleInteractionMapper interactionMapper;
 
     @Autowired
     private ArticleMapper articleMapper;
@@ -48,14 +38,9 @@ public class ReaderInteractionMapperTest {
     private Integer userId;
     private Integer authorId;
     private Integer articleId;
-    private Integer firstArticleId;
 
     @AfterEach
     public void tearDown() {
-        if (firstArticleId != null) {
-            articleMapper.deleteById(firstArticleId);
-            firstArticleId = null;
-        }
         if (articleId != null) {
             articleMapper.deleteById(articleId);
             articleId = null;
@@ -91,11 +76,11 @@ public class ReaderInteractionMapperTest {
         int aid = articleId;
         int uid = userId;
 
-        likeMapper.insert(new ArticleLike(uid, aid, LocalDateTime.now()));
+        interactionMapper.insertLike(uid, aid, LocalDateTime.now());
 
         assertThrows(DuplicateKeyException.class,
-                () -> likeMapper.insert(new ArticleLike(uid, aid, LocalDateTime.now())));
-        assertEquals(1L, likeMapper.countByArticleId(aid));
+                () -> interactionMapper.insertLike(uid, aid, LocalDateTime.now()));
+        assertEquals(1L, interactionMapper.countLikes(aid));
     }
 
     @Test
@@ -106,11 +91,11 @@ public class ReaderInteractionMapperTest {
         int aid = articleId;
         int uid = userId;
 
-        favoriteMapper.insert(new ArticleFavorite(uid, aid, LocalDateTime.now()));
+        interactionMapper.insertFavorite(uid, aid, LocalDateTime.now());
 
         assertThrows(DuplicateKeyException.class,
-                () -> favoriteMapper.insert(new ArticleFavorite(uid, aid, LocalDateTime.now())));
-        assertEquals(1L, favoriteMapper.countByArticleId(aid));
+                () -> interactionMapper.insertFavorite(uid, aid, LocalDateTime.now()));
+        assertEquals(1L, interactionMapper.countFavorites(aid));
     }
 
     @Test
@@ -120,14 +105,14 @@ public class ReaderInteractionMapperTest {
         articleId = insertArticle(authorId);
         int aid = articleId;
 
-        likeMapper.insert(new ArticleLike(userId, aid, LocalDateTime.now()));
-        favoriteMapper.insert(new ArticleFavorite(userId, aid, LocalDateTime.now()));
+        interactionMapper.insertLike(userId, aid, LocalDateTime.now());
+        interactionMapper.insertFavorite(userId, aid, LocalDateTime.now());
 
         articleMapper.deleteById(aid);
         articleId = null;
 
-        assertEquals(0L, likeMapper.countByArticleId(aid));
-        assertEquals(0L, favoriteMapper.countByArticleId(aid));
+        assertEquals(0L, interactionMapper.countLikes(aid));
+        assertEquals(0L, interactionMapper.countFavorites(aid));
     }
 
     @Test
@@ -137,44 +122,13 @@ public class ReaderInteractionMapperTest {
         articleId = insertArticle(authorId);
         int aid = articleId;
 
-        likeMapper.insert(new ArticleLike(userId, aid, LocalDateTime.now()));
-        favoriteMapper.insert(new ArticleFavorite(userId, aid, LocalDateTime.now()));
+        interactionMapper.insertLike(userId, aid, LocalDateTime.now());
+        interactionMapper.insertFavorite(userId, aid, LocalDateTime.now());
 
         userMapper.deleteById(userId);
         userId = null;
 
-        assertEquals(0L, likeMapper.countByArticleId(aid));
-        assertEquals(0L, favoriteMapper.countByArticleId(aid));
-    }
-
-    @Test
-    public void batchCountReturnsPerArticleTotals() {
-        authorId = fixtures.ensureUser(1);
-        userId = fixtures.ensureUser(2);
-        articleId = insertArticle(authorId);
-        firstArticleId = insertArticle(authorId);
-        int aid = articleId;
-        int first = firstArticleId;
-        int liker1 = userId;
-        int liker2 = fixtures.ensureUser(2);
-
-        try {
-            likeMapper.insert(new ArticleLike(liker1, aid, LocalDateTime.now()));
-            likeMapper.insert(new ArticleLike(liker2, aid, LocalDateTime.now()));
-            likeMapper.insert(new ArticleLike(liker1, first, LocalDateTime.now()));
-            favoriteMapper.insert(new ArticleFavorite(liker1, first, LocalDateTime.now()));
-
-            Map<Integer, Long> likeCounts = likeMapper.countByArticleIds(List.of(aid, first)).stream()
-                    .collect(Collectors.toMap(ArticleInteractionCount::getArticleId, ArticleInteractionCount::getCnt));
-            Map<Integer, Long> favoriteCounts = favoriteMapper.countByArticleIds(List.of(aid, first)).stream()
-                    .collect(Collectors.toMap(ArticleInteractionCount::getArticleId, ArticleInteractionCount::getCnt));
-
-            assertEquals(2L, likeCounts.get(aid));
-            assertEquals(1L, likeCounts.get(first));
-            assertEquals(1L, favoriteCounts.get(first));
-            assertEquals(null, favoriteCounts.get(aid), "没有收藏记录的文章不出现在结果里");
-        } finally {
-            userMapper.deleteById(liker2);
-        }
+        assertEquals(0L, interactionMapper.countLikes(aid));
+        assertEquals(0L, interactionMapper.countFavorites(aid));
     }
 }

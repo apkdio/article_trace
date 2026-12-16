@@ -71,8 +71,7 @@ article_trace_back/
     │   │   ├── CommentMapper.java
     │   │   ├── NotificationMapper.java      #   站内信（含分页/统计）
     │   │   ├── NotificationMailMapper.java  #   邮件投递记录
-    │   │   ├── ArticleLikeMapper.java       #   文章点赞（计数）
-    │   │   ├── ArticleFavoriteMapper.java   #   文章收藏（计数 / 我的收藏分页）
+    │   │   ├── ArticleInteractionMapper.java #  点赞 / 收藏（写入、计数、详情聚合、我的收藏分页）
     │   │   ├── AuthorApplyMapper.java       #   作者申请（含联查/统计）
     │   │   ├── AvatarApplyMapper.java       #   头像审核（含联查/统计）
     │   │   ├── ReportMapper.java            #   举报（含联查/统计）
@@ -80,9 +79,7 @@ article_trace_back/
     │   ├── pojo/                            # 实体与数据对象
     │   │   ├── Article.java                 #   文章实体
     │   │   ├── ArticleSnapshot.java         #   文章写路径的入口快照（状态 / 旧对象名 / 版本号）
-    │   │   ├── ArticleLike.java              #   点赞记录
-    │   │   ├── ArticleFavorite.java          #   收藏记录
-    │   │   ├── ArticleInteractionCount.java  #   批量计数结果
+    │   │   ├── ArticleInteractionStats.java #  详情页互动聚合（计数 + 本人是否已操作）
     │   │   ├── Category.java                #   分类实体
     │   │   ├── Comment.java                 #   评论实体
     │   │   ├── User.java                    #   用户实体
@@ -586,7 +583,7 @@ notification:
 
 - **写直接落 MySQL**：方法并在 `ArticleServiceImpl`（不另开服务，复用文章常量与关键词归一化）里，先校验文章存在且 `state = 1`（未发布与不存在同一句「文章不存在！」，不泄露未发布内容）再 `insert`；重复操作撞唯一索引 `DuplicateKeyException` 视为幂等成功；取消按 `(user_id, article_id)` 幂等删。
 - **计数实时 `COUNT`**：不引 Redis 缓冲（需要精确读回「我点过没有」且允许取消，量级也远小于浏览量）；详情接口把 `likeCount / favoriteCount / liked / favorited` 填进 `Article` 的瞬态字段，未登录固定 `false`。
-- **我的收藏**：`ArticleFavoriteMapper.findMyFavorites / countMyFavorites` 联表 `article / user / category`，只返回 `a.state = 1` 且按收藏时间倒序；`search / searchType` 口径同公开列表（0 标题 / 1 作者，空串不过滤）；`total` 与列表同条件。
+- **我的收藏**：`ArticleInteractionMapper.findMyFavorites / countMyFavorites` 联表 `article / user / category`，只返回 `a.state = 1` 且按收藏时间倒序；`search / searchType` 口径同公开列表（0 标题 / 1 作者，空串不过滤）；`total` 与列表同条件。
 - **鉴权**：`/reader/**` 在 `TokenCheck` 里一律匿名放行（带合法令牌且与库中一致时还原身份），点赞 / 收藏 / 我的收藏由 Controller 用 `CurrentUser.require()` 要求登录，未登录直接 401。
 - 一致性取舍（为什么不照搬浏览量的 Redis 缓冲、下架收藏如何展示等）见本机 `docs/reader-interaction-plan.md`（临时开发文档，不入库）。
 
