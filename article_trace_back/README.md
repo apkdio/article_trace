@@ -592,6 +592,7 @@ notification:
 - **计数实时 `COUNT`**：不引 Redis 缓冲（需要精确读回「我点过没有」且允许取消，量级也远小于浏览量）；详情接口把 `likeCount / favoriteCount / liked / favorited` 填进 `Article` 的瞬态字段，未登录固定 `false`。
 - **我的收藏**：`GET /user/favorites`（挂在用户域，所有角色共用，默认需要登录）；`ArticleInteractionMapper.findMyFavorites / countMyFavorites` 联表 `article / user / category`，只返回 `a.state = 1` 且按收藏时间倒序；`search / searchType` 口径同公开列表（0 标题 / 1 作者，空串不过滤）；`total` 与列表同条件。
 - **鉴权**：`/user/favorites` 与点赞 / 收藏 / 评论等写接口默认需要登录，由 `TokenCheck` 做完整三层校验（JWT + Redis + 库身份），未登录或会话失效直接 401；公开阅读接口标 `@AllowAnonymous`。
+- **存量库升级**：新库由 `article_trace.sql` 初始化即包含两张表；存量库先执行 `scripts/migrate_article_interactions.sql`（`CREATE TABLE IF NOT EXISTS`，可重复执行）再发布后端，详见「部署」一节。
 - 一致性取舍（为什么不照搬浏览量的 Redis 缓冲、下架收藏如何展示等）见本机 `docs/reader-interaction-plan.md`（临时开发文档，不入库）。
 
 ## 数据库设计
@@ -974,6 +975,13 @@ mvn clean package && java -jar target/article_trace-*.jar
 >
 > 脚本幂等：整库还没迁移时做全量迁移；已经迁移过、只是缺 `content_draft_version` 列时做增量补列并回填。
 > 迁移前会把 `article` 整表备份成 `article_bak_yyyyMMdd_HHmmss`。
+>
+> **从旧版本升级（读者互动表）**：`article_like` / `article_favorite` 是后加的两张表，存量库必须先执行增量 DDL
+> （可重复执行），再发布后端；否则文章详情会因查不到互动表直接 500：
+>
+> ```bash
+> mysql -u<用户> -p <库名> < scripts/migrate_article_interactions.sql
+> ```
 
 ### 上公网时的两个额外配置
 
@@ -1022,7 +1030,7 @@ mvn clean package && java -jar target/article_trace-*.jar
 python scripts/init_test_db.py
 ```
 
-表结构以仓库根目录的 `article_trace.sql` 为唯一来源，不存在第二份需要同步的建库脚本。
+新库建表以仓库根目录的 `article_trace.sql` 为唯一来源；存量库升级用 `scripts/` 下的迁移脚本（`migrate_article_versions.py`、`migrate_article_interactions.sql` 等），不是第二份建库脚本。
 数据库连接可用环境变量覆盖，便于 CI：`TEST_DB_HOST` / `TEST_DB_PORT` / `TEST_DB_USER` / `TEST_DB_PASSWORD` / `TEST_DB_NAME`。
 
 > ⚠️ **本地跑测试要先传口令**：测试配置里的 MySQL / Redis 口令默认是 **占位符**（`test-only-db-pw` 等），
