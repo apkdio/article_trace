@@ -1,0 +1,39 @@
+article_trace_front/src/views/article/ArticleCategory.vue
+  s_ab74ea15e793d1::t_5e4049ebceaabc 128
+article_trace_front/src/views/user/ReviewCenter.vue
+  s_ab74ea15e793d1::t_5e4049ebceaabc 52
+article_trace_front/src/views/user/UserInfo.vue
+  s_ab74ea15e793d1::t_5e4049ebceaabc 96
+article_trace_front/src/views/user/UserLogo.vue
+  s_ab74ea15e793d1::t_5e4049ebceaabc 168
+article_trace_front/src/views/user/AvatarReview.vue
+  s_ab74ea15e793d1::t_5e4049ebceaabc 107
+article_trace_front/src/views/user/AccountManage.vue
+  s_ab74ea15e793d1::t_5e4049ebceaabc 153
+article_trace_front/src/components/InfoFormShell.vue
+  s_ab74ea15e793d1::t_5e4049ebceaabc 13
+article_trace_front/src/views/user/UserResetPassword.vue
+  s_ab74ea15e793d1::t_5e4049ebceaabc 65
+article_trace_front/src/views/user/ReportManage.vue
+  s_ab74ea15e793d1::t_5e4049ebceaabc 150
+article_trace_front/src/components/PageHeader.vue
+  s_ab74ea15e793d1::t_5e4049ebceaabc 12
+article_trace_front/src/views/article/ArticleManage.vue
+  s_ab74ea15e793d1::t_5e4049ebceaabc 788
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "9d591e1f0747db1e887acbbb3fc8fc78f2430fb4",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
