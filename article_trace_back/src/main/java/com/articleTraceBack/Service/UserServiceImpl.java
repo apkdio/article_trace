@@ -85,6 +85,23 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public User findUserByNickName(String nickName) {
+        // nickname 无唯一索引，重复时取首条，避免 selectOne 抛 TooManyResultsException
+        User user = userMapper.selectOne(new QueryWrapper<User>().eq("nickname", nickName).last("limit 1"));
+        if (user == null) {
+            return null;
+        }
+        if (!StringUtils.isBlank(user.getUserPic())) {
+            user.setUserPicSrc(rustFsUtil.getPciUrl(user.getUserPic()));
+            user.setUserPicThumbSrc(rustFsUtil.getThumbUrl(user.getUserPic()));
+        } else {
+            user.setUserPicSrc("");
+            user.setUserPicThumbSrc("");
+        }
+        return user;
+    }
+
+    @Override
     public void userRegister(User user) {
         String encoderPass = BcryptUtils.encodePass(user.getPassword());
         LocalDateTime now = LocalDateTime.now();

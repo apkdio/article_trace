@@ -118,7 +118,7 @@ public class ReaderController {
     @GetMapping("/writerInfo")
     public Result<WriterInfo> getWriterInfo(@RequestParam String nickName) {
         WriterInfo writer = new WriterInfo();
-        User user = readerService.findUserByNickName(nickName);
+        User user = userService.findUserByNickName(nickName);
         if (user == null) {
             throw new BusinessException("用户不存在！");
         }

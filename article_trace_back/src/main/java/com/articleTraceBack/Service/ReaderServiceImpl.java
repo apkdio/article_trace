@@ -3,30 +3,23 @@ package com.articleTraceBack.Service;
 import com.articleTraceBack.Utils.PageUtil;
 import com.articleTraceBack.Utils.RustFsUtil;
 import com.articleTraceBack.mapper.CommentMapper;
-import com.articleTraceBack.mapper.UserMapper;
 import com.articleTraceBack.pojo.Comment;
-import com.articleTraceBack.pojo.User;
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import io.micrometer.common.util.StringUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Objects;
 
 @Slf4j
 @Service
 public class ReaderServiceImpl implements ReaderService {
     private final CommentMapper commentMapper;
-    private final UserMapper userMapper;
     private final RustFsUtil rustFsUtil;
 
     public ReaderServiceImpl(CommentMapper commentMapper,
-                             UserMapper userMapper,
                              RustFsUtil rustFsUtil) {
         this.commentMapper = commentMapper;
-        this.userMapper = userMapper;
         this.rustFsUtil = rustFsUtil;
     }
 
@@ -65,22 +58,6 @@ public class ReaderServiceImpl implements ReaderService {
     @Override
     public Comment findCommentById(int commentId) {
         return commentMapper.selectById(commentId);
-    }
-
-    @Override
-    public User findUserByNickName(String nickName) {
-        // nickname 无唯一索引，重复时取首条，避免 selectOne 抛 TooManyResultsException
-        User user = userMapper.selectOne(new QueryWrapper<User>().eq("nickname", nickName).last("limit 1"));
-        if (user != null) {
-            if (!Objects.equals(user.getUserPic(), "")) {
-                user.setUserPicSrc(rustFsUtil.getPciUrl(user.getUserPic()));
-                user.setUserPicThumbSrc(rustFsUtil.getThumbUrl(user.getUserPic()));
-            } else {
-                user.setUserPicSrc("");
-                user.setUserPicThumbSrc("");
-            }
-            return user;
-        } else return null;
     }
 
 }

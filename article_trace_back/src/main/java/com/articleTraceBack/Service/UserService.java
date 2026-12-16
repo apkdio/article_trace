@@ -7,6 +7,9 @@ import com.articleTraceBack.pojo.User;
 public interface UserService {
     User findUserByName(String name);
 
+    /** 按昵称查作者（公开页用）；昵称可重复，取首条 */
+    User findUserByNickName(String nickName);
+
     /** 注册；写库失败抛 {@code BusinessException}（唯一键冲突由调用方按 DuplicateKeyException 处理） */
     void userRegister(User user);
 
