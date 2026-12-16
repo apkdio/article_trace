@@ -15,10 +15,12 @@ public interface ArticleInteractionMapper {
 
     // ---- 点赞 ----
 
+    /** 单条条件插入：仅已发布文章可点赞；返回 0 表示文章不存在或未发布 */
     @Insert("insert into article_like (user_id, article_id, create_time) " +
-            "values (#{userId}, #{articleId}, #{createTime})")
-    int insertLike(@Param("userId") int userId, @Param("articleId") int articleId,
-                   @Param("createTime") LocalDateTime createTime);
+            "select #{userId}, #{articleId}, #{createTime} from article " +
+            "where id = #{articleId} and state = 1")
+    int insertLikeIfPublished(@Param("userId") int userId, @Param("articleId") int articleId,
+                              @Param("createTime") LocalDateTime createTime);
 
     @Delete("delete from article_like where user_id = #{userId} and article_id = #{articleId}")
     int deleteLike(@Param("userId") int userId, @Param("articleId") int articleId);
@@ -28,10 +30,12 @@ public interface ArticleInteractionMapper {
 
     // ---- 收藏 ----
 
+    /** 单条条件插入：仅已发布文章可收藏；返回 0 表示文章不存在或未发布 */
     @Insert("insert into article_favorite (user_id, article_id, create_time) " +
-            "values (#{userId}, #{articleId}, #{createTime})")
-    int insertFavorite(@Param("userId") int userId, @Param("articleId") int articleId,
-                       @Param("createTime") LocalDateTime createTime);
+            "select #{userId}, #{articleId}, #{createTime} from article " +
+            "where id = #{articleId} and state = 1")
+    int insertFavoriteIfPublished(@Param("userId") int userId, @Param("articleId") int articleId,
+                                  @Param("createTime") LocalDateTime createTime);
 
     @Delete("delete from article_favorite where user_id = #{userId} and article_id = #{articleId}")
     int deleteFavorite(@Param("userId") int userId, @Param("articleId") int articleId);

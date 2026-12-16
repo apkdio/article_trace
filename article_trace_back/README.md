@@ -588,7 +588,7 @@ notification:
 
 ### 13. 读者互动（点赞 / 收藏）
 
-- **写直接落 MySQL**：方法并在 `ArticleServiceImpl`（不另开服务，复用文章常量与关键词归一化）里，先校验文章存在且 `state = 1`（未发布与不存在同一句「文章不存在！」，不泄露未发布内容）再 `insert`；重复操作撞唯一索引 `DuplicateKeyException` 视为幂等成功；取消按 `(user_id, article_id)` 幂等删。
+- **写直接落 MySQL**：方法并在 `ArticleServiceImpl`（不另开服务，复用文章常量与关键词归一化）里，点赞 / 收藏用单条条件插入（`insert ... select ... from article where id=? and state=1`）：未发布与不存在同一句「文章不存在！」，不泄露未发布内容；与并发删文擦肩而过的外键失败也按「文章不存在！」处理；重复操作撞唯一索引 `DuplicateKeyException` 视为幂等成功；取消仍先校验已发布，再按 `(user_id, article_id)` 幂等删。
 - **计数实时 `COUNT`**：不引 Redis 缓冲（需要精确读回「我点过没有」且允许取消，量级也远小于浏览量）；详情接口把 `likeCount / favoriteCount / liked / favorited` 填进 `Article` 的瞬态字段，未登录固定 `false`。
 - **我的收藏**：`GET /user/favorites`（挂在用户域，所有角色共用，默认需要登录）；`ArticleInteractionMapper.findMyFavorites / countMyFavorites` 联表 `article / user / category`，只返回 `a.state = 1` 且按收藏时间倒序；`search / searchType` 口径同公开列表（0 标题 / 1 作者，空串不过滤）；`total` 与列表同条件。
 - **鉴权**：`/user/favorites` 与点赞 / 收藏 / 评论等写接口默认需要登录，由 `TokenCheck` 做完整三层校验（JWT + Redis + 库身份），未登录或会话失效直接 401；公开阅读接口标 `@AllowAnonymous`。

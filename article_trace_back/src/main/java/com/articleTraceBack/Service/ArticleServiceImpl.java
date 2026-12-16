@@ -38,6 +38,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -377,11 +378,15 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     public Map<String, Object> like(int articleId, int userId) {
-        requirePublishedArticle(articleId);
         try {
-            interactionMapper.insertLike(userId, articleId, LocalDateTime.now());
+            if (interactionMapper.insertLikeIfPublished(userId, articleId, LocalDateTime.now()) == 0) {
+                throw new BusinessException("文章不存在！");
+            }
         } catch (DuplicateKeyException ignored) {
             // 已点过：幂等成功
+        } catch (DataIntegrityViolationException e) {
+            // 条件插入与并发删文擦肩而过（外键失败）时按文章不存在处理，不暴露 500
+            throw new BusinessException("文章不存在！");
         }
         return interactionResult("liked", true, "likeCount", interactionMapper.countLikes(articleId));
     }
@@ -395,11 +400,15 @@ public class ArticleServiceImpl implements ArticleService {
 
     @Override
     public Map<String, Object> favorite(int articleId, int userId) {
-        requirePublishedArticle(articleId);
         try {
-            interactionMapper.insertFavorite(userId, articleId, LocalDateTime.now());
+            if (interactionMapper.insertFavoriteIfPublished(userId, articleId, LocalDateTime.now()) == 0) {
+                throw new BusinessException("文章不存在！");
+            }
         } catch (DuplicateKeyException ignored) {
             // 已收藏过：幂等成功
+        } catch (DataIntegrityViolationException e) {
+            // 条件插入与并发删文擦肩而过（外键失败）时按文章不存在处理，不暴露 500
+            throw new BusinessException("文章不存在！");
         }
         return interactionResult("favorited", true, "favoriteCount", interactionMapper.countFavorites(articleId));
     }

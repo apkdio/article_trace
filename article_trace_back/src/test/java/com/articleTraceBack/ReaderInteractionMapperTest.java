@@ -76,10 +76,10 @@ public class ReaderInteractionMapperTest {
         int aid = articleId;
         int uid = userId;
 
-        interactionMapper.insertLike(uid, aid, LocalDateTime.now());
+        assertEquals(1, interactionMapper.insertLikeIfPublished(uid, aid, LocalDateTime.now()));
 
         assertThrows(DuplicateKeyException.class,
-                () -> interactionMapper.insertLike(uid, aid, LocalDateTime.now()));
+                () -> interactionMapper.insertLikeIfPublished(uid, aid, LocalDateTime.now()));
         assertEquals(1L, interactionMapper.countLikes(aid));
     }
 
@@ -91,11 +91,31 @@ public class ReaderInteractionMapperTest {
         int aid = articleId;
         int uid = userId;
 
-        interactionMapper.insertFavorite(uid, aid, LocalDateTime.now());
+        assertEquals(1, interactionMapper.insertFavoriteIfPublished(uid, aid, LocalDateTime.now()));
 
         assertThrows(DuplicateKeyException.class,
-                () -> interactionMapper.insertFavorite(uid, aid, LocalDateTime.now()));
+                () -> interactionMapper.insertFavoriteIfPublished(uid, aid, LocalDateTime.now()));
         assertEquals(1L, interactionMapper.countFavorites(aid));
+    }
+
+    /** DATA-3：条件插入只命中已发布文章，未发布 / 不存在时影响 0 行且不抛外键异常 */
+    @Test
+    public void conditionalInsertOnlyMatchesPublishedArticle() {
+        authorId = fixtures.ensureUser(1);
+        userId = fixtures.ensureUser(2);
+        articleId = insertArticle(authorId);
+        int aid = articleId;
+
+        Article toDraft = new Article();
+        toDraft.setId(aid);
+        toDraft.setState(0);
+        articleMapper.updateById(toDraft);
+
+        assertEquals(0, interactionMapper.insertLikeIfPublished(userId, aid, LocalDateTime.now()));
+        assertEquals(0, interactionMapper.insertFavoriteIfPublished(userId, aid, LocalDateTime.now()));
+        assertEquals(0, interactionMapper.insertLikeIfPublished(userId, 999999999, LocalDateTime.now()));
+        assertEquals(0L, interactionMapper.countLikes(aid));
+        assertEquals(0L, interactionMapper.countFavorites(aid));
     }
 
     @Test
@@ -105,8 +125,8 @@ public class ReaderInteractionMapperTest {
         articleId = insertArticle(authorId);
         int aid = articleId;
 
-        interactionMapper.insertLike(userId, aid, LocalDateTime.now());
-        interactionMapper.insertFavorite(userId, aid, LocalDateTime.now());
+        assertEquals(1, interactionMapper.insertLikeIfPublished(userId, aid, LocalDateTime.now()));
+        assertEquals(1, interactionMapper.insertFavoriteIfPublished(userId, aid, LocalDateTime.now()));
 
         articleMapper.deleteById(aid);
         articleId = null;
@@ -122,8 +142,8 @@ public class ReaderInteractionMapperTest {
         articleId = insertArticle(authorId);
         int aid = articleId;
 
-        interactionMapper.insertLike(userId, aid, LocalDateTime.now());
-        interactionMapper.insertFavorite(userId, aid, LocalDateTime.now());
+        assertEquals(1, interactionMapper.insertLikeIfPublished(userId, aid, LocalDateTime.now()));
+        assertEquals(1, interactionMapper.insertFavoriteIfPublished(userId, aid, LocalDateTime.now()));
 
         userMapper.deleteById(userId);
         userId = null;

@@ -237,14 +237,18 @@ public class ReaderInteractionControllerTest {
         Article a1 = newArticle(author, token + "-甲", 1);
         Article a2 = newArticle(author, token + "-乙", 1);
         Article a3 = newArticle(author, "zz无关" + uniqueTag(), 1);
-        Article draft = newArticle(author, token + "-草稿", 0);
+        Article hidden = newArticle(author, token + "-草稿", 1);
 
         loginAs(reader, ROLE_READER);
+        articleController.favorite(hidden.getId());
+        // 模拟「收藏后作者撤回」：收藏记录还在，但列表不应展示
+        Article toDraft = new Article();
+        toDraft.setId(hidden.getId());
+        toDraft.setState(0);
+        articleMapper.updateById(toDraft);
         articleController.favorite(a1.getId());
         articleController.favorite(a3.getId());
         articleController.favorite(a2.getId());
-        // 草稿直接落库模拟「收藏后作者撤回」：收藏记录还在，但列表不应展示
-        interactionMapper.insertFavorite(reader, draft.getId(), LocalDateTime.now());
 
         PageBean<Article> all = userController.favorites(1, 10, null, null).getData();
         assertEquals(3, all.getTotal(), "草稿不进入收藏列表");
