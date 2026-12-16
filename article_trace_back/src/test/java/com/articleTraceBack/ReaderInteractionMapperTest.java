@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 点赞 / 收藏两张关联表的约束：唯一索引兜住重复，删文章或删用户时外键级联清理。
@@ -60,7 +61,7 @@ public class ReaderInteractionMapperTest {
         a.setTitle("zz-like-" + System.nanoTime() % 100000);
         a.setContentBase("zz-test-like");
         a.setContentVersion(1);
-        a.setState(1);
+        a.setState(ArticleState.PUBLISHED);
         a.setCreateUser(uid);
         a.setCreateTime(LocalDateTime.now());
         a.setCoverImg("");
@@ -108,7 +109,7 @@ public class ReaderInteractionMapperTest {
 
         Article toDraft = new Article();
         toDraft.setId(aid);
-        toDraft.setState(0);
+        toDraft.setState(ArticleState.DRAFT);
         articleMapper.updateById(toDraft);
 
         assertEquals(0, interactionMapper.insertLikeIfPublished(userId, aid, LocalDateTime.now()));

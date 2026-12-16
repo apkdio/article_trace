@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 首页「我的发布」的计数口径：只算已发布（state=1），草稿、待审、已驳回都不算。
@@ -37,11 +38,11 @@ public class UserPublishedCountTest {
     public void testCountsOnlyPublished() {
         int uid = fixtures.ensureUser(AUTHOR);
         Integer[] created = {
-                insert(uid, ArticleService.STATE_DRAFT),
-                insert(uid, ArticleService.STATE_PUBLISHED),
-                insert(uid, ArticleService.STATE_PUBLISHED),
-                insert(uid, ArticleService.STATE_PENDING),
-                insert(uid, ArticleService.STATE_REJECTED)
+                insert(uid, ArticleState.DRAFT),
+                insert(uid, ArticleState.PUBLISHED),
+                insert(uid, ArticleState.PUBLISHED),
+                insert(uid, ArticleState.PENDING),
+                insert(uid, ArticleState.REJECTED)
         };
         try {
             assertEquals(2, userService.countPublishedArticles(uid),

@@ -14,14 +14,13 @@ import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.articleTraceBack.constant.ArticleState;
 
 /** 审核通过（2→1）后应当清掉「命中违禁词」标记，但保留命中的词供排查。 */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE,
         properties = "notification.mail.enabled=false")
 public class ArticleSensitiveFlagTest {
 
-    private static final int STATE_PUBLISHED = 1;
-    private static final int STATE_PENDING = 2;
 
     @Autowired
     private ArticleService articleService;
@@ -39,17 +38,17 @@ public class ArticleSensitiveFlagTest {
         article.setTitle("zz-test-命中稿-" + System.nanoTime());
         article.setContentBase("zz-test-content");
         article.setContentDraftVersion(1);
-        article.setState(STATE_PENDING);
+        article.setState(ArticleState.PENDING);
         article.setSensitiveHit(1);
         article.setSensitiveWords("zztest违禁词甲");
         article.setCreateUser(userId);
         article.setCreateTime(LocalDateTime.now());
         articleMapper.insert(article);
 
-        articleService.updateState(article.getId(), STATE_PUBLISHED, null,
+        articleService.updateState(article.getId(), ArticleState.PUBLISHED, null,
                 new ArticleSnapshot(article.getState(), ArticleContentKeys.key(article), article.getCoverImg(), 0L));
         Article after = articleMapper.selectById(article.getId());
-        assertEquals(STATE_PUBLISHED, after.getState());
+        assertEquals(ArticleState.PUBLISHED, after.getState());
         assertEquals(0, after.getSensitiveHit(), "审核通过后不该再挂命中标记");
         assertEquals("zztest违禁词甲", after.getSensitiveWords(), "命中的词要留着作排查依据");
     }

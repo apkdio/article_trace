@@ -18,6 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 文章列表按发布时间排序：1 升序 / -1 降序，null 保持默认顺序。
@@ -46,7 +47,7 @@ public class ArticleListSortTest {
         a.setTitle(title);
         a.setContentBase("zz-test-sort-content");
         a.setContentDraftVersion(1);
-        a.setState(ArticleService.STATE_DRAFT);
+        a.setState(ArticleState.DRAFT);
         a.setCreateUser(userId);
         a.setCreateTime(createTime);
         a.setCoverImg("");
@@ -70,9 +71,9 @@ public class ArticleListSortTest {
         int id = insertArticle(uid, title("nose"), LocalDateTime.now());
         articleMapper.update(null,
                 new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Article>()
-                        .eq("id", id).set("state", ArticleService.STATE_PENDING));
+                        .eq("id", id).set("state", ArticleState.PENDING));
         try {
-            assertEquals(ArticleService.STATE_PENDING, articleMapper.selectById(id).getState(),
+            assertEquals(ArticleState.PENDING, articleMapper.selectById(id).getState(),
                     "前置：文章应已置为待审");
             // total 由 Controller 设置，service 这里只验证 items 没有被过滤空
             PageBean<Article> page = articleService.findAllArticlesInMaster(

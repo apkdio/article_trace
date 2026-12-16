@@ -30,6 +30,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 待审提醒任务：审核中心五类待办（文章 / 头像 / 作者申请 / 资料 / 举报）各自有待审时提醒站长，
@@ -134,7 +135,7 @@ public class ReviewRemindTaskTest {
         a.setTitle("zz-remind-" + System.nanoTime() % 100000);
         a.setContentBase("zz-remind-test");
         a.setContentDraftVersion(1);
-        a.setState(2);
+        a.setState(ArticleState.PENDING);
         a.setCreateUser(master.getId());
         a.setCreateTime(LocalDateTime.now());
         a.setCoverImg("");

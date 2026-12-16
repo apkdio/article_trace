@@ -80,11 +80,6 @@ public interface ArticleService {
                                               Integer categoryId, Integer state, Integer userId,
                                               String search, Integer searchType, String nickName, Integer timeOrder);
 
-    /** 文章状态：0 草稿 / 1 已发布 / 2 待审核 / 3 已驳回 */
-    int STATE_DRAFT = 0;
-    int STATE_PUBLISHED = 1;
-    int STATE_PENDING = 2;
-    int STATE_REJECTED = 3;
 
     /** 审核文章：state=1 通过发布，state=3 驳回（必须给理由，会展示给作者）；{@code snapshot} 决定并发条件。失败抛 {@code BusinessException} */
     void updateState(int id, int state, String rejectReason, ArticleSnapshot snapshot);

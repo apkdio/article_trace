@@ -8,6 +8,7 @@ import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 import java.util.Map;
+import com.articleTraceBack.constant.ArticleState;
 
 public interface ArticleMapper extends BaseMapper<Article> {
 
@@ -55,7 +56,7 @@ public interface ArticleMapper extends BaseMapper<Article> {
             "where a.id = #{id}")
     Article findArticleById(int id);
 
-    @Select("SELECT id, title, views FROM article WHERE state = 1 ORDER BY views DESC LIMIT 10")
+    @Select("SELECT id, title, views FROM article WHERE state = " + ArticleState.PUBLISHED + " ORDER BY views DESC LIMIT 10")
     List<Article> getHotArticlesTop10();
 
     @Select("select count(*)" +
@@ -66,9 +67,9 @@ public interface ArticleMapper extends BaseMapper<Article> {
             "   or a.category_id = #{categoryId} " +
             ") " +
             "and ( " +
-            " (#{state} is null and (a.state in (1,2,3) or (a.state = 0 and a.create_user = #{userId})))" +
+            " (#{state} is null and (a.state in (" + ArticleState.PUBLISHED + "," + ArticleState.PENDING + "," + ArticleState.REJECTED + ") or (a.state = " + ArticleState.DRAFT + " and a.create_user = #{userId})))" +
             "or " +
-            "(#{state} is not null and a.state = #{state} and (#{state} != 0 or a.create_user = #{userId}))" +
+            "(#{state} is not null and a.state = #{state} and (#{state} != " + ArticleState.DRAFT + " or a.create_user = #{userId}))" +
             "  )" +
             "and (#{nickName} is null or u.nickname = #{nickName}) " +
             "and (#{searchType} is null or #{search} is null " +
@@ -95,7 +96,7 @@ public interface ArticleMapper extends BaseMapper<Article> {
             "IFNULL(c.category_name,'未分类') as categoryName, u.nickname as createUserName " +
             "from article a left join user u on a.create_user = u.id " +
             "left join category c on a.category_id = c.id " +
-            "where a.state = 1 and a.id in " +
+            "where a.state = " + ArticleState.PUBLISHED + " and a.id in " +
             "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>" +
             "</script>")
     List<Article> findPublishedSummariesByIds(@Param("ids") List<Integer> ids);
@@ -111,9 +112,9 @@ public interface ArticleMapper extends BaseMapper<Article> {
             "   or a.category_id = #{categoryId} " +
             ") " +
             "and ( " +
-            " (#{state} is null and (a.state in (1,2,3) or (a.state = 0 and a.create_user = #{userId})))" +
+            " (#{state} is null and (a.state in (" + ArticleState.PUBLISHED + "," + ArticleState.PENDING + "," + ArticleState.REJECTED + ") or (a.state = " + ArticleState.DRAFT + " and a.create_user = #{userId})))" +
             "or " +
-            "(#{state} is not null and a.state = #{state} and (#{state} != 0 or a.create_user = #{userId}))" +
+            "(#{state} is not null and a.state = #{state} and (#{state} != " + ArticleState.DRAFT + " or a.create_user = #{userId}))" +
             "  )" +
             "and (#{nickName} is null or u.nickname = #{nickName}) " +
             "and (#{searchType} is null or #{search} is null " +
@@ -126,7 +127,7 @@ public interface ArticleMapper extends BaseMapper<Article> {
             "<when test='timeOrder != null and timeOrder == 1'>a.create_time asc</when>" +
             "<when test='timeOrder != null and timeOrder == -1'>a.create_time desc</when>" +
             "<otherwise>" +
-            "<if test='state != null and state == 2'>a.sensitive_hit desc,</if>" +
+            "<if test='state != null and state == " + ArticleState.PENDING + "'>a.sensitive_hit desc,</if>" +
             "case when a.update_time is not null then a.update_time else a.create_time end desc" +
             "</otherwise>" +
             "</choose> " +

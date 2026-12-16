@@ -19,6 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 文章状态机验证。
@@ -71,26 +72,26 @@ public class ArticleStateMachineTest {
 
     @Test
     public void testUpdateStateRespectsStateMachine() {
-        Integer id = insertArticle(ArticleService.STATE_PENDING);
+        Integer id = insertArticle(ArticleState.PENDING);
         try {
             assertThrows(BusinessException.class,
                     () -> articleService.updateState(id, 99, null, snapshotOf(id)), "非法目标状态应被拒绝");
             assertThrows(BusinessException.class,
                     () -> articleService.updateState(id, 0, null, snapshotOf(id)), "站长不能把待审文章改成草稿");
             assertThrows(BusinessException.class,
-                    () -> articleService.updateState(id, ArticleService.STATE_REJECTED, "  ", snapshotOf(id)),
+                    () -> articleService.updateState(id, ArticleState.REJECTED, "  ", snapshotOf(id)),
                     "驳回不给理由应被拒绝（作者要知道怎么改）");
 
-            articleService.updateState(id, ArticleService.STATE_REJECTED, "第二节引用缺少出处", snapshotOf(id));
+            articleService.updateState(id, ArticleState.REJECTED, "第二节引用缺少出处", snapshotOf(id));
             assertEquals("第二节引用缺少出处", articleMapper.selectById(id).getRejectReason(),
                     "驳回理由要落库，作者列表里能看到");
 
             assertThrows(BusinessException.class,
-                    () -> articleService.updateState(id, ArticleService.STATE_PUBLISHED, null, snapshotOf(id)),
+                    () -> articleService.updateState(id, ArticleState.PUBLISHED, null, snapshotOf(id)),
                     "3→1 应被拒绝");
             assertThrows(BusinessException.class,
-                    () -> articleService.updateState(999999, ArticleService.STATE_PUBLISHED, null,
-                            new ArticleSnapshot(ArticleService.STATE_PENDING, "x.json", "", 0L)),
+                    () -> articleService.updateState(999999, ArticleState.PUBLISHED, null,
+                            new ArticleSnapshot(ArticleState.PENDING, "x.json", "", 0L)),
                     "文章不存在应抛业务异常");
         } finally {
             articleMapper.deleteById(id);
@@ -100,16 +101,16 @@ public class ArticleStateMachineTest {
     /** 审核入口不得越过「待审」直接发布草稿，也不能对已发布文章重复点通过 */
     @Test
     public void testAssessRequiresPendingOrPublishedSource() {
-        Integer draftId = insertArticle(ArticleService.STATE_DRAFT);
-        Integer publishedId = insertArticle(ArticleService.STATE_PUBLISHED);
+        Integer draftId = insertArticle(ArticleState.DRAFT);
+        Integer publishedId = insertArticle(ArticleState.PUBLISHED);
         try {
             assertThrows(BusinessException.class,
-                    () -> articleService.updateState(draftId, ArticleService.STATE_PUBLISHED, null, snapshotOf(draftId)),
+                    () -> articleService.updateState(draftId, ArticleState.PUBLISHED, null, snapshotOf(draftId)),
                     "0→1 不属于审核动作：作者撤回的草稿不能靠点「通过」发布");
             assertThrows(BusinessException.class,
-                    () -> articleService.updateState(publishedId, ArticleService.STATE_PUBLISHED, null, snapshotOf(publishedId)),
+                    () -> articleService.updateState(publishedId, ArticleState.PUBLISHED, null, snapshotOf(publishedId)),
                     "1→1 不是流转：重复点通过应被拒绝");
-            articleService.updateState(publishedId, ArticleService.STATE_REJECTED, "追回误审", snapshotOf(publishedId));
+            articleService.updateState(publishedId, ArticleState.REJECTED, "追回误审", snapshotOf(publishedId));
         } finally {
             articleMapper.deleteById(draftId);
             articleMapper.deleteById(publishedId);
@@ -119,12 +120,12 @@ public class ArticleStateMachineTest {
     /** 通过发布必须清掉上一条驳回理由，否则「已发布」还挂着旧理由 */
     @Test
     public void testPublishClearsRejectReason() {
-        Integer id = insertArticle(ArticleService.STATE_PENDING);
+        Integer id = insertArticle(ArticleState.PENDING);
         try {
             // 直接落一条旧理由（模拟上一轮驳回留下的），再从待审通过发布
             articleMapper.update(null, new UpdateWrapper<Article>()
                     .eq("id", id).set("reject_reason", "旧理由"));
-            articleService.updateState(id, ArticleService.STATE_PUBLISHED, null, snapshotOf(id));
+            articleService.updateState(id, ArticleState.PUBLISHED, null, snapshotOf(id));
             assertNull(articleMapper.selectById(id).getRejectReason(), "通过发布后旧理由应被清空");
         } finally {
             articleMapper.deleteById(id);
@@ -134,10 +135,10 @@ public class ArticleStateMachineTest {
     /** 审核通过 = 作者最后保存的草稿槽正式发布：content_version 前移一版 */
     @Test
     public void approveAdvancesContentVersion() {
-        Integer id = insertArticle(ArticleService.STATE_PENDING);
+        Integer id = insertArticle(ArticleState.PENDING);
         try {
             Article before = articleMapper.selectById(id);
-            articleService.updateState(id, ArticleService.STATE_PUBLISHED, null, snapshotOf(id));
+            articleService.updateState(id, ArticleState.PUBLISHED, null, snapshotOf(id));
             Article after = articleMapper.selectById(id);
             assertEquals(before.getContentVersion() + 1, after.getContentVersion(),
                     "通过后正文版本应前移，正文对象不搬家");
@@ -150,12 +151,12 @@ public class ArticleStateMachineTest {
     /** 审核通过把草稿槽升级为发布版本，草稿清空 */
     @Test
     public void approveMovesPointerToDraftSlot() {
-        Integer id = insertArticle(ArticleService.STATE_PENDING);
+        Integer id = insertArticle(ArticleState.PENDING);
         try {
             articleMapper.update(null, new UpdateWrapper<Article>().eq("id", id)
                     .set("content_version", 10)
                     .set("content_draft_version", 11));
-            articleService.updateState(id, ArticleService.STATE_PUBLISHED, null, snapshotOf(id));
+            articleService.updateState(id, ArticleState.PUBLISHED, null, snapshotOf(id));
             Article after = articleMapper.selectById(id);
             assertEquals(11, after.getContentVersion());
             assertNull(after.getContentDraftVersion());
@@ -167,12 +168,12 @@ public class ArticleStateMachineTest {
     /** 追回已发布文章只是改状态：不复制正文、不产生草稿，继续读发布版 */
     @Test
     public void rejectPublishedKeepsPublishedContent() {
-        Integer id = insertArticle(ArticleService.STATE_PUBLISHED);
+        Integer id = insertArticle(ArticleState.PUBLISHED);
         try {
             Article before = articleMapper.selectById(id);
-            articleService.updateState(id, ArticleService.STATE_REJECTED, "追回误审", snapshotOf(id));
+            articleService.updateState(id, ArticleState.REJECTED, "追回误审", snapshotOf(id));
             Article after = articleMapper.selectById(id);
-            assertEquals(ArticleService.STATE_REJECTED, after.getState());
+            assertEquals(ArticleState.REJECTED, after.getState());
             assertEquals(before.getContentVersion(), after.getContentVersion(), "追回不改变版本指针");
             assertNull(after.getContentDraftVersion(), "追回不产生草稿");
         } finally {
@@ -183,12 +184,12 @@ public class ArticleStateMachineTest {
     /** 两个站长同时审：后点的人拿着旧快照，提示要说明「已被其他站长处理」 */
     @Test
     public void secondReviewerOnStaleSnapshotIsToldHandledByAnotherMaster() {
-        Integer id = insertArticle(ArticleService.STATE_PENDING);
+        Integer id = insertArticle(ArticleState.PENDING);
         try {
             ArticleSnapshot first = snapshotOf(id);
-            articleService.updateState(id, ArticleService.STATE_PUBLISHED, null, first);
+            articleService.updateState(id, ArticleState.PUBLISHED, null, first);
             BusinessException ex = assertThrows(BusinessException.class,
-                    () -> articleService.updateState(id, ArticleService.STATE_REJECTED, "慢了一步", first));
+                    () -> articleService.updateState(id, ArticleState.REJECTED, "慢了一步", first));
             assertTrue(ex.getMessage().contains("已被其他站长处理"), "实际：" + ex.getMessage());
         } finally {
             articleMapper.deleteById(id);
@@ -198,15 +199,15 @@ public class ArticleStateMachineTest {
     /** 作者把已发布文章改稿重投（1→2）时，审核落空不能被说成「别的站长处理了」 */
     @Test
     public void authorResubmitIsNotBlamedOnAnotherMaster() {
-        Integer id = insertArticle(ArticleService.STATE_PUBLISHED);
+        Integer id = insertArticle(ArticleState.PUBLISHED);
         try {
             ArticleSnapshot snapshot = snapshotOf(id);   // state = 1
             // 模拟作者保存已发布文章：目标 2，版本 +1
             articleMapper.update(null, new UpdateWrapper<Article>().eq("id", id)
-                    .set("state", ArticleService.STATE_PENDING).setSql("version = version + 1"));
+                    .set("state", ArticleState.PENDING).setSql("version = version + 1"));
 
             BusinessException ex = assertThrows(BusinessException.class,
-                    () -> articleService.updateState(id, ArticleService.STATE_REJECTED, "追回误审", snapshot));
+                    () -> articleService.updateState(id, ArticleState.REJECTED, "追回误审", snapshot));
             assertTrue(ex.getMessage().contains("作者已重新提交"), "实际：" + ex.getMessage());
         } finally {
             articleMapper.deleteById(id);

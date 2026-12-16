@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 举报链路：提交 → 站长处置 → 双方收到通知。
@@ -78,7 +79,7 @@ public class ReportServiceTest {
         article.setTitle("zy-report-" + seed);
         article.setContentBase("zz-test-content");
         article.setContentVersion(1);
-        article.setState(1);
+        article.setState(ArticleState.PUBLISHED);
         article.setCreateUser(authorId);
         article.setCreateTime(LocalDateTime.now());
         articleMapper.insert(article);

@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 历史版本只对作者本人开放：别的作者、站长读别人的历史都必须 403。
@@ -39,7 +40,7 @@ public class ArticleHistoryAccessTest {
         article.setContentBase("zz-access-" + System.nanoTime());
         article.setContentVersion(0);
         article.setContentDraftVersion(1);
-        article.setState(0);
+        article.setState(ArticleState.DRAFT);
         article.setCreateUser(owner);
         article.setCreateTime(LocalDateTime.now());
         articleMapper.insert(article);

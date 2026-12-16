@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 知识库定时同步任务：每 5 分钟读 Redis 待处理 id 批量推送到 agent（成功后清空，失败保留重试）。
@@ -262,7 +263,7 @@ public class AgentSyncTask {
         }
         List<Article> articles = articleMapper.selectByIds(ids);
         for (Article a : articles) {
-            if (a.getState() == null || a.getState() != 1) {
+            if (a.getState() == null || a.getState() != ArticleState.PUBLISHED) {
                 continue;
             }
             try {

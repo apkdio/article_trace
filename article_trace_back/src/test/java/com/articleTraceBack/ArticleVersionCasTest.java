@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 版本号并发判据：保存与审核都基于「进入接口时读到的版本」，任何后到的写入都会落空。
@@ -101,18 +102,18 @@ public class ArticleVersionCasTest {
     public void approveFailsWhenAuthorEditedPendingArticle() {
         int userId = fixtures.ensureUser(AUTHOR);
         int categoryId = fixtures.ensureCategory(userId);
-        int id = insertArticle(userId, categoryId, ArticleService.STATE_PENDING);
+        int id = insertArticle(userId, categoryId, ArticleState.PENDING);
         given(rustFsUtil.upload(any(), anyString(), anyString())).willReturn(true);
         given(rustFsUtil.delete(anyString(), anyString())).willReturn(true);
 
         ArticleSnapshot reviewer = snapshotOf(id);
-        save(id, userId, ArticleService.STATE_PENDING, "作者改后的正文");
+        save(id, userId, ArticleState.PENDING, "作者改后的正文");
 
         assertThrows(BusinessException.class,
-                () -> articleService.updateState(id, ArticleService.STATE_PUBLISHED, null, reviewer),
+                () -> articleService.updateState(id, ArticleState.PUBLISHED, null, reviewer),
                 "正文已换、版本已变，审核必须落空");
         Article after = articleMapper.selectById(id);
-        assertEquals(ArticleService.STATE_PENDING, after.getState(), "落空的审核不能改变状态");
+        assertEquals(ArticleState.PENDING, after.getState(), "落空的审核不能改变状态");
         assertTrue(after.getVersion() > reviewer.version(), "每次写入都应推高版本");
     }
 
@@ -121,15 +122,15 @@ public class ArticleVersionCasTest {
     public void saveFailsWhenAnotherWriterCompletedFirst() {
         int userId = fixtures.ensureUser(AUTHOR);
         int categoryId = fixtures.ensureCategory(userId);
-        int id = insertArticle(userId, categoryId, ArticleService.STATE_DRAFT);
+        int id = insertArticle(userId, categoryId, ArticleState.DRAFT);
         given(rustFsUtil.upload(any(), anyString(), anyString())).willReturn(true);
         given(rustFsUtil.delete(anyString(), anyString())).willReturn(true);
 
         ArticleSnapshot aSnapshot = snapshotOf(id);          // A 进入接口时的读数
-        save(id, userId, ArticleService.STATE_DRAFT, "B 的正文");
+        save(id, userId, ArticleState.DRAFT, "B 的正文");
         Article afterB = articleMapper.selectById(id);
 
-        Article aEdit = editWithStaleSnapshot(id, userId, ArticleService.STATE_DRAFT, "A 的正文");
+        Article aEdit = editWithStaleSnapshot(id, userId, ArticleState.DRAFT, "A 的正文");
         aEdit.setVersion(999L);                              // 请求体里的版本不得参与写入
         assertThrows(ArticleConcurrentEditException.class,
                 () -> articleService.articleAddOrUpdate(aEdit, 1, null, "zz-test-ver", aSnapshot),
@@ -145,19 +146,19 @@ public class ArticleVersionCasTest {
     public void oldVersionCannotBeReusedAfterStateReturns() {
         int userId = fixtures.ensureUser(AUTHOR);
         int categoryId = fixtures.ensureCategory(userId);
-        int id = insertArticle(userId, categoryId, ArticleService.STATE_PENDING);
+        int id = insertArticle(userId, categoryId, ArticleState.PENDING);
         given(rustFsUtil.upload(any(), anyString(), anyString())).willReturn(true);
         given(rustFsUtil.delete(anyString(), anyString())).willReturn(true);
 
         ArticleSnapshot initial = snapshotOf(id);
-        articleService.updateState(id, ArticleService.STATE_REJECTED, "先驳回", initial);
-        save(id, userId, ArticleService.STATE_PENDING, "改完重投");
-        assertEquals(ArticleService.STATE_PENDING, articleMapper.selectById(id).getState());
+        articleService.updateState(id, ArticleState.REJECTED, "先驳回", initial);
+        save(id, userId, ArticleState.PENDING, "改完重投");
+        assertEquals(ArticleState.PENDING, articleMapper.selectById(id).getState());
 
         assertThrows(BusinessException.class,
-                () -> articleService.updateState(id, ArticleService.STATE_PUBLISHED, null, initial),
+                () -> articleService.updateState(id, ArticleState.PUBLISHED, null, initial),
                 "状态虽然回到了待审，但版本已经变了，旧审核结果不能复用");
-        assertEquals(ArticleService.STATE_PENDING, articleMapper.selectById(id).getState());
+        assertEquals(ArticleState.PENDING, articleMapper.selectById(id).getState());
     }
 
     /** 新增从版本 0 开始，客户端传什么版本都不生效 */
@@ -170,7 +171,7 @@ public class ArticleVersionCasTest {
         Article article = new Article();
         article.setTitle(uniqueTitle());
         article.setContent("新增正文");
-        article.setState(ArticleService.STATE_DRAFT);
+        article.setState(ArticleState.DRAFT);
         article.setCategoryId(categoryId);
         article.setCreateUser(userId);
         article.setCreateTime(LocalDateTime.now());

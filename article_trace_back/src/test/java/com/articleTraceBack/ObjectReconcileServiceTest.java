@@ -29,6 +29,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 对账服务的判定与安全阀：白名单命中不删、太新的不删、形态不明的只报告；
@@ -76,7 +77,7 @@ public class ObjectReconcileServiceTest {
         article.setContentVersion(2);
         article.setContentDraftVersion(3);
         article.setCoverImg(coverKey);
-        article.setState(1);
+        article.setState(ArticleState.PUBLISHED);
         article.setCreateUser(author);
         article.setCategoryId(category);
         article.setCreateTime(LocalDateTime.now());

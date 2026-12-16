@@ -28,6 +28,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import com.articleTraceBack.constant.ArticleState;
 
 @Slf4j
 @Service
@@ -298,7 +299,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public int countPublishedArticles(int uid) {
-        return articleService.findAllArticlesWithConditions(uid, null, ArticleService.STATE_PUBLISHED, null);
+        return articleService.findAllArticlesWithConditions(uid, null, ArticleState.PUBLISHED, null);
     }
 
     @Override

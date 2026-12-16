@@ -48,6 +48,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
+import com.articleTraceBack.constant.ArticleState;
 
 @Slf4j
 @Service
@@ -136,7 +137,7 @@ public class ArticleServiceImpl implements ArticleService {
             contentSlot = 1;
             fileName = ArticleContentKeys.key(contentBase, contentSlot);
             article.setContentBase(contentBase);
-            if (Objects.equals(article.getState(), STATE_PUBLISHED)) {
+            if (Objects.equals(article.getState(), ArticleState.PUBLISHED)) {
                 // 新增即发布（站长直接发布）时，v1 就是发布版本
                 article.setContentVersion(1);
             } else {
@@ -146,7 +147,7 @@ public class ArticleServiceImpl implements ArticleService {
             contentBase = ArticleContentKeys.baseOf(currentContentKey);
             int currentVersion = ArticleContentKeys.versionOf(currentContentKey);
             // 已发布的当前对象是发布版，保存落进下一版；未发布的当前对象就是草稿槽，原地覆盖
-            contentSlot = Objects.equals(snapshot.state(), STATE_PUBLISHED)
+            contentSlot = Objects.equals(snapshot.state(), ArticleState.PUBLISHED)
                     ? currentVersion + 1 : currentVersion;
             fileName = ArticleContentKeys.key(contentBase, contentSlot);
         }
@@ -202,7 +203,7 @@ public class ArticleServiceImpl implements ArticleService {
                 UpdateWrapper<Article> cas = new UpdateWrapper<>();
                 cas.eq("id", article.getId()).eq("version", snapshot.version());
                 cas.setSql("version = version + 1");
-                if (Objects.equals(article.getState(), STATE_PUBLISHED)) {
+                if (Objects.equals(article.getState(), ArticleState.PUBLISHED)) {
                     // 保存即发布（站长直接发布草稿 / 保留已发布状态改稿）：草稿槽升级为发布版本
                     cas.setSql("content_version = content_version + 1");
                     cas.set("content_draft_version", null);
@@ -254,7 +255,7 @@ public class ArticleServiceImpl implements ArticleService {
 
         // Agent侧
         // 保存成功后标记待同步：已发布 → 待入库，非发布 → 待删除（避免草稿被检索）
-        if (article.getState() != null && article.getState() == 1) {
+        if (article.getState() != null && article.getState() == ArticleState.PUBLISHED) {
             markIngestPending(article.getId());
         } else {
             markDeletePending(article.getId());
@@ -463,7 +464,7 @@ public class ArticleServiceImpl implements ArticleService {
     /** 只能操作已发布文章；不存在与未发布同一句话，不泄露未发布内容的存在 */
     private void requirePublishedArticle(int articleId) {
         Article article = articleMapper.selectById(articleId);
-        if (article == null || !Integer.valueOf(STATE_PUBLISHED).equals(article.getState())) {
+        if (article == null || !Integer.valueOf(ArticleState.PUBLISHED).equals(article.getState())) {
             throw new BusinessException("文章不存在！");
         }
     }
@@ -656,24 +657,24 @@ public class ArticleServiceImpl implements ArticleService {
     public boolean canTransfer(int from, int to, int roleType) {
         boolean master = (roleType == CurrentUser.ROLE_MASTER);
         switch (to) {
-            case STATE_DRAFT:
+            case ArticleState.DRAFT:
                 // 任何已存在的状态都可以回到草稿（下架 / 撤回 / 放弃）
-                return from == STATE_DRAFT || from == STATE_PUBLISHED
-                        || from == STATE_PENDING || from == STATE_REJECTED;
-            case STATE_PENDING:
+                return from == ArticleState.DRAFT || from == ArticleState.PUBLISHED
+                        || from == ArticleState.PENDING || from == ArticleState.REJECTED;
+            case ArticleState.PENDING:
                 // 送审：草稿首投、已发布改后重送、已驳回改后重投
-                return from == STATE_DRAFT || from == STATE_PUBLISHED
-                        || from == STATE_REJECTED || from == STATE_PENDING;
-            case STATE_PUBLISHED:
+                return from == ArticleState.DRAFT || from == ArticleState.PUBLISHED
+                        || from == ArticleState.REJECTED || from == ArticleState.PENDING;
+            case ArticleState.PUBLISHED:
                 // 仅站长：审核通过（2→1）、直接发布自己的草稿（0→1），
                 // 以及「已发布文章改完仍保持已发布」（1→1）。没有最后这条，站长想改个错字
                 // 就只能先下架再发布，中间文章是离线的。
                 // 注意：文章命中违禁词时，目标状态在 Controller 里已被改成待审，根本走不到这一支。
-                return master && (from == STATE_PENDING || from == STATE_DRAFT
-                        || from == STATE_PUBLISHED);
-            case STATE_REJECTED:
+                return master && (from == ArticleState.PENDING || from == ArticleState.DRAFT
+                        || from == ArticleState.PUBLISHED);
+            case ArticleState.REJECTED:
                 // 仅站长：驳回待审（2→3），或追回已误审发布的文章（1→3）
-                return master && (from == STATE_PENDING || from == STATE_PUBLISHED);
+                return master && (from == ArticleState.PENDING || from == ArticleState.PUBLISHED);
             default:
                 return false;
         }
@@ -685,13 +686,13 @@ public class ArticleServiceImpl implements ArticleService {
             throw new BusinessException("error", "审核参数缺失，请刷新后重试");
         }
         // 审核入口只做「发布 / 驳回」两类动作；「撤回为草稿」属于作者侧操作，不走这里
-        if (state != STATE_PUBLISHED && state != STATE_REJECTED) {
+        if (state != ArticleState.PUBLISHED && state != ArticleState.REJECTED) {
             log.warn("article assess rejected non-assess target: id={}, target={}", id, state);
             throw new BusinessException("state", "只能通过（1）或驳回（3）！");
         }
         // 驳回必须给理由：作者靠它知道怎么改，空理由等于「不知道为什么被拒」
         String reason = rejectReason == null ? null : rejectReason.trim();
-        if (state == STATE_REJECTED && (reason == null || reason.isEmpty())) {
+        if (state == ArticleState.REJECTED && (reason == null || reason.isEmpty())) {
             log.warn("article reject without reason: id={}", id);
             throw new BusinessException("error", "驳回理由不能为空！");
         }
@@ -699,8 +700,8 @@ public class ArticleServiceImpl implements ArticleService {
         // 不能复用 canTransfer：它给站长放行 0→1 与 1→1，会让「通过」把作者刚撤回的草稿直接发布，
         // 重复点通过也会再成功一次
         int from = snapshot.state();
-        boolean legal = (from == STATE_PENDING && (state == STATE_PUBLISHED || state == STATE_REJECTED))
-                || (from == STATE_PUBLISHED && state == STATE_REJECTED);
+        boolean legal = (from == ArticleState.PENDING && (state == ArticleState.PUBLISHED || state == ArticleState.REJECTED))
+                || (from == ArticleState.PUBLISHED && state == ArticleState.REJECTED);
         if (!legal) {
             log.warn("illegal article assess transfer rejected: id={}, {} -> {}", id, from, state);
             throw new BusinessException("error", "当前文章状态不允许该操作，请刷新后重试！");
@@ -711,8 +712,8 @@ public class ArticleServiceImpl implements ArticleService {
                 .setSql("version = version + 1")
                 .set("state", state)
                 // 驳回记理由；通过发布时清掉上一条，避免「已发布」还挂着旧理由
-                .set("reject_reason", state == STATE_REJECTED ? truncate(reason, 200) : null);
-        if (state == STATE_PUBLISHED) {
+                .set("reject_reason", state == ArticleState.REJECTED ? truncate(reason, 200) : null);
+        if (state == ArticleState.PUBLISHED) {
             // 审核完毕的文章不再挂「命中违禁词」标记：当初已判无伤、或那个词早已从词表移除，
             // 再当敏感稿排在待审列表前面毫无意义。命中的词留在 sensitive_words 里，排查与调词表时还要看。
             updateWrapper.set("sensitive_hit", 0);
@@ -730,16 +731,16 @@ public class ArticleServiceImpl implements ArticleService {
             if (Objects.equals(latest.getState(), snapshot.state())) {
                 throw new BusinessException("error", "文章内容刚被修改（版本已变化），请刷新后重试！");
             }
-            if (latest.getState() == STATE_PENDING && snapshot.state() == STATE_PUBLISHED) {
+            if (latest.getState() == ArticleState.PENDING && snapshot.state() == ArticleState.PUBLISHED) {
                 throw new BusinessException("error", "作者已重新提交稿件，请刷新列表！");
             }
-            if (latest.getState() == STATE_DRAFT) {
+            if (latest.getState() == ArticleState.DRAFT) {
                 throw new BusinessException("error", "作者已把文章撤回为草稿，请刷新列表！");
             }
             throw new BusinessException("error", "这篇文章已被其他站长处理，请刷新列表！");
         }
         // 审核通过 → 待入库；下架/驳回/转草稿 → 待删除
-        if (state == 1) {
+        if (state == ArticleState.PUBLISHED) {
             markIngestPending(id);
         } else {
             markDeletePending(id);
@@ -859,7 +860,7 @@ public class ArticleServiceImpl implements ArticleService {
     @Override
     public void addViews(String username, int articleId) {
         Article article = articleMapper.selectById(articleId);
-        if (article == null || article.getState() == null || article.getState() != 1) {
+        if (article == null || article.getState() == null || article.getState() != ArticleState.PUBLISHED) {
             return;
         }
         String dedupKey = RedisKeys.viewDedupKey(ARTICLE_PENDING_VIEWS_KEY, username, articleId);

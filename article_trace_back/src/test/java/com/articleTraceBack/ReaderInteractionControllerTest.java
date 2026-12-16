@@ -40,6 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 点赞 / 收藏服务与接口：幂等、未发布不可操作、我的收藏过滤与搜索、详情补计数、登录校验。
@@ -244,7 +245,7 @@ public class ReaderInteractionControllerTest {
         // 模拟「收藏后作者撤回」：收藏记录还在，但列表不应展示
         Article toDraft = new Article();
         toDraft.setId(hidden.getId());
-        toDraft.setState(0);
+        toDraft.setState(ArticleState.DRAFT);
         articleMapper.updateById(toDraft);
         articleController.favorite(a1.getId());
         articleController.favorite(a3.getId());
@@ -290,14 +291,14 @@ public class ReaderInteractionControllerTest {
 
         Article toPending = new Article();
         toPending.setId(a.getId());
-        toPending.setState(2);
+        toPending.setState(ArticleState.PENDING);
         articleMapper.updateById(toPending);
         assertEquals(0, userController.favorites(1, 10, null, null).getData().getTotal(),
                 "撤回待审期间从收藏列表消失");
 
         Article backPublished = new Article();
         backPublished.setId(a.getId());
-        backPublished.setState(1);
+        backPublished.setState(ArticleState.PUBLISHED);
         articleMapper.updateById(backPublished);
         assertEquals(1, userController.favorites(1, 10, null, null).getData().getTotal(),
                 "重新发布后自动回来");

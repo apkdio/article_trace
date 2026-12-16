@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 审核中心的待办计数：五个类型一次取齐。
@@ -18,8 +19,6 @@ import java.util.Map;
 @Component
 public class ReviewSummary {
 
-    /** 文章状态：待审核 */
-    private static final int ARTICLE_STATE_PENDING = 2;
 
     private final ArticleService articleService;
     private final AvatarApplyService avatarApplyService;
@@ -44,7 +43,7 @@ public class ReviewSummary {
         Map<String, Integer> data = new LinkedHashMap<>();
         // 站长的待办是「全站还有多少没处理」，所以文章这一项不按当前用户过滤（userId 传 null）
         data.put("article", articleService.findAllArticlesCountInMaster(
-                null, ARTICLE_STATE_PENDING, null, null, null, null));
+                null, ArticleState.PENDING, null, null, null, null));
         data.put("avatar", avatarApplyService.pendingCount());
         data.put("authorApply", authorApplyService.pendingCount());
         data.put("report", reportService.pendingCount());

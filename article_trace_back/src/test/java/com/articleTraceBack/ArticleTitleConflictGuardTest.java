@@ -26,6 +26,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.BDDMockito.given;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 串行重名在 Controller 层就被拦截。
@@ -62,7 +63,7 @@ public class ArticleTitleConflictGuardTest {
         a.setTitle(title);
         a.setContentBase(contentBase);
         a.setContentDraftVersion(1);
-        a.setState(ArticleService.STATE_DRAFT);
+        a.setState(ArticleState.DRAFT);
         a.setCreateUser(userId);
         a.setCreateTime(LocalDateTime.now());
         a.setCoverImg("");
@@ -98,7 +99,7 @@ public class ArticleTitleConflictGuardTest {
         edit.setTitle(occupied);                 // 撞上同作者的另一篇
         edit.setContent("新的正文内容");
         edit.setCategoryId(categoryId);
-        edit.setState(ArticleService.STATE_DRAFT);
+        edit.setState(ArticleState.DRAFT);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> articleController.update(target, edit, null),

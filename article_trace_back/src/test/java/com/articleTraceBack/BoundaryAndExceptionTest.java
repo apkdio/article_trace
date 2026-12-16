@@ -26,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 边界与异常处理的回归测试。
@@ -125,7 +126,7 @@ public class BoundaryAndExceptionTest {
         Article article = new Article();
         article.setTitle("zz-test-缺分类-" + System.nanoTime());
         article.setContent("正文内容");
-        article.setState(ArticleService.STATE_DRAFT);
+        article.setState(ArticleState.DRAFT);
         article.setCategoryId(null);       // 请求里没带分类
 
         // 此前这里是 int categoryId = article.getCategoryId() → 拆箱 NPE → 500，

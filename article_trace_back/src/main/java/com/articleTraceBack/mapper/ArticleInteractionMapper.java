@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import com.articleTraceBack.constant.ArticleState;
 
 /** 文章互动（点赞 / 收藏）的全部 SQL：写入、计数、详情聚合与我的收藏分页 */
 public interface ArticleInteractionMapper {
@@ -18,7 +19,7 @@ public interface ArticleInteractionMapper {
     /** 单条条件插入：仅已发布文章可点赞；返回 0 表示文章不存在或未发布 */
     @Insert("insert into article_like (user_id, article_id, create_time) " +
             "select #{userId}, #{articleId}, #{createTime} from article " +
-            "where id = #{articleId} and state = 1")
+            "where id = #{articleId} and state = " + ArticleState.PUBLISHED)
     int insertLikeIfPublished(@Param("userId") int userId, @Param("articleId") int articleId,
                               @Param("createTime") LocalDateTime createTime);
 
@@ -33,7 +34,7 @@ public interface ArticleInteractionMapper {
     /** 单条条件插入：仅已发布文章可收藏；返回 0 表示文章不存在或未发布 */
     @Insert("insert into article_favorite (user_id, article_id, create_time) " +
             "select #{userId}, #{articleId}, #{createTime} from article " +
-            "where id = #{articleId} and state = 1")
+            "where id = #{articleId} and state = " + ArticleState.PUBLISHED)
     int insertFavoriteIfPublished(@Param("userId") int userId, @Param("articleId") int articleId,
                                   @Param("createTime") LocalDateTime createTime);
 
@@ -62,7 +63,7 @@ public interface ArticleInteractionMapper {
             "join article a on a.id = f.article_id " +
             "left join user u on u.id = a.create_user " +
             "left join category c on c.id = a.category_id " +
-            "where f.user_id = #{userId} and a.state = 1 " +
+            "where f.user_id = #{userId} and a.state = " + ArticleState.PUBLISHED + " " +
             "and (#{search} is null " +
             "or (#{searchType} = 0 and a.title like concat('%',#{search},'%')) " +
             "or (#{searchType} = 1 and u.nickname like concat('%',#{search},'%'))) " +
@@ -76,7 +77,7 @@ public interface ArticleInteractionMapper {
     @Select("select count(*) from article_favorite f " +
             "join article a on a.id = f.article_id " +
             "left join user u on u.id = a.create_user " +
-            "where f.user_id = #{userId} and a.state = 1 " +
+            "where f.user_id = #{userId} and a.state = " + ArticleState.PUBLISHED + " " +
             "and (#{search} is null " +
             "or (#{searchType} = 0 and a.title like concat('%',#{search},'%')) " +
             "or (#{searchType} = 1 and u.nickname like concat('%',#{search},'%')))")

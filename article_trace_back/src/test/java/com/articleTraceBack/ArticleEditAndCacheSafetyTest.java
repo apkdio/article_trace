@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 两处缺陷的回归测试。
@@ -85,7 +86,7 @@ public class ArticleEditAndCacheSafetyTest {
         a.setTitle(title);
         a.setContentBase(contentBase);
         a.setContentDraftVersion(1);
-        a.setState(ArticleService.STATE_DRAFT);
+        a.setState(ArticleState.DRAFT);
         a.setCreateUser(userId);
         a.setCreateTime(LocalDateTime.now());
         a.setCoverImg("");
@@ -119,7 +120,7 @@ public class ArticleEditAndCacheSafetyTest {
         edit.setCreateUser(userId);
         edit.setTitle(conflictTitle);
         edit.setContent("被编辑后的正文内容");
-        edit.setState(ArticleService.STATE_DRAFT);
+        edit.setState(ArticleState.DRAFT);
 
         assertThrows(Exception.class, () -> articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", snapshotOf(id)),
                 "标题撞唯一索引应当抛异常（由上层转友好提示）");
@@ -146,7 +147,7 @@ public class ArticleEditAndCacheSafetyTest {
         edit.setCreateUser(userId);
         edit.setTitle("zz-test-改后标题-" + System.nanoTime());
         edit.setContent("新正文");
-        edit.setState(ArticleService.STATE_DRAFT);
+        edit.setState(ArticleState.DRAFT);
 
         articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", snapshotOf(id));
 
@@ -170,7 +171,7 @@ public class ArticleEditAndCacheSafetyTest {
         edit.setCreateUser(userId);
         edit.setTitle("zz-test-草稿槽改-" + System.nanoTime());
         edit.setContent("第一稿");
-        edit.setState(ArticleService.STATE_DRAFT);
+        edit.setState(ArticleState.DRAFT);
         articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", snapshotOf(id));
 
         Article afterDraft = articleMapper.selectById(id);
@@ -185,7 +186,7 @@ public class ArticleEditAndCacheSafetyTest {
         assertEquals(1, articleMapper.selectById(id).getContentDraftVersion());
 
         // 改成发布：指针指向草稿槽，草稿清空
-        edit.setState(ArticleService.STATE_PUBLISHED);
+        edit.setState(ArticleState.PUBLISHED);
         articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", snapshotOf(id));
         Article afterPublish = articleMapper.selectById(id);
         assertEquals(1, afterPublish.getContentVersion());
@@ -243,7 +244,7 @@ public class ArticleEditAndCacheSafetyTest {
         ArticleSnapshot stale = snapshotOf(id);
         // 模拟「读取后、保存前」审核把它改成了待审(2)：审核同样会自增版本
         articleMapper.update(null, new UpdateWrapper<Article>()
-                .eq("id", id).set("state", ArticleService.STATE_PENDING)
+                .eq("id", id).set("state", ArticleState.PENDING)
                 .setSql("version = version + 1"));
 
         given(rustFsUtil.upload(any(), anyString(), anyString())).willReturn(true);
@@ -254,14 +255,14 @@ public class ArticleEditAndCacheSafetyTest {
         edit.setCreateUser(userId);
         edit.setTitle("zz-test-状态竞争改-" + System.nanoTime());
         edit.setContent("新正文");
-        edit.setState(ArticleService.STATE_PUBLISHED);
+        edit.setState(ArticleState.PUBLISHED);
 
         // 快照里的版本还是读取时的 0：库里已被审核推成 1，版本 CAS 应落空并抛「刚被改过」
         assertThrows(ArticleConcurrentEditException.class,
                 () -> articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", stale),
                 "状态在读取后被审核改过，保存必须落空而不是覆盖");
         // 状态不被保存动作改写，仍是审核落下的 2
-        assertEquals(ArticleService.STATE_PENDING, articleMapper.selectById(id).getState(),
+        assertEquals(ArticleState.PENDING, articleMapper.selectById(id).getState(),
                 "并发下状态必须停留在审核结果上");
     }
 
@@ -280,7 +281,7 @@ public class ArticleEditAndCacheSafetyTest {
         edit.setCreateUser(userId);
         edit.setTitle("zz-test-缓存键清理改-" + System.nanoTime());
         edit.setContent("新正文");
-        edit.setState(ArticleService.STATE_DRAFT);
+        edit.setState(ArticleState.DRAFT);
 
         articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", snapshotOf(id));
         // 草稿槽原地覆盖，缓存里还是上一份正文
@@ -303,7 +304,7 @@ public class ArticleEditAndCacheSafetyTest {
         edit.setCreateUser(userId);
         edit.setTitle("zz-test-写回改-" + System.nanoTime());
         edit.setContent("新正文");
-        edit.setState(ArticleService.STATE_DRAFT);
+        edit.setState(ArticleState.DRAFT);
         // 编辑抽屉回传的是打开页面时那一行：期间累加的浏览量、原始创建时间都在里面
         edit.setViews(0L);
         edit.setCreateTime(before.getCreateTime().minusDays(3));

@@ -27,6 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * Redis 浏览量增量同步的可靠性。
@@ -94,7 +95,7 @@ public class ViewSyncReliabilityTest {
         a.setTitle("zz-test-view-" + System.nanoTime());
         a.setContentBase("zz-test-content");
         a.setContentDraftVersion(1);
-        a.setState(ArticleService.STATE_DRAFT);
+        a.setState(ArticleState.DRAFT);
         a.setCreateUser(userId);
         a.setCreateTime(LocalDateTime.now());
         a.setCoverImg("");

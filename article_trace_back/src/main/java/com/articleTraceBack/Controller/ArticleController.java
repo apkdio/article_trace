@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Objects;
 import com.articleTraceBack.annotation.AllowAnonymous;
 import com.articleTraceBack.annotation.RequireRole;
+import com.articleTraceBack.constant.ArticleState;
 
 @RestController
 @RequestMapping("/article")
@@ -255,9 +256,9 @@ public class ArticleController {
     public Result<Map<String, Object>> count() {
         int userId = CurrentUser.require().id();
         int totalArticles = articleService.findAllArticlesCountInMaster(null, null, userId, null, null, null);
-        int waitAccessTotal = articleService.findAllArticlesCountInMaster(null, 2, userId, null, null, null);
-        int accessTotal = articleService.findAllArticlesCountInMaster(null, 1, userId, null, null, null);
-        int rejectTotal = articleService.findAllArticlesCountInMaster(null, 3, userId, null, null, null);
+        int waitAccessTotal = articleService.findAllArticlesCountInMaster(null, ArticleState.PENDING, userId, null, null, null);
+        int accessTotal = articleService.findAllArticlesCountInMaster(null, ArticleState.PUBLISHED, userId, null, null, null);
+        int rejectTotal = articleService.findAllArticlesCountInMaster(null, ArticleState.REJECTED, userId, null, null, null);
         Map<String, Object> count = new HashMap<>();
         count.put("totalArticles", totalArticles);
         count.put("waitAccessTotal", waitAccessTotal);
@@ -377,10 +378,10 @@ public class ArticleController {
                                         @RequestParam(required = false) Long version) {
         CurrentUser.Session me = CurrentUser.requireMaster();
         // 审核只做「通过 / 驳回」；不先拦住非法目标状态，会被 updateState 挡下后误报成「刚被修改」
-        if (state != ArticleService.STATE_PUBLISHED && state != ArticleService.STATE_REJECTED) {
+        if (state != ArticleState.PUBLISHED && state != ArticleState.REJECTED) {
             throw new BusinessException("state", "只能通过（1）或驳回（3）！");
         }
-        if (state == ArticleService.STATE_REJECTED
+        if (state == ArticleState.REJECTED
                 && (rejectReason == null || rejectReason.isBlank())) {
             throw new BusinessException("error", "驳回理由不能为空！");
         }
@@ -430,7 +431,7 @@ public class ArticleController {
             searchType = null;
         }
         return Result.success(articleService.findAllArticlesInPublic(pageNum,
-                pageSize, categoryId, 1, search, searchType, nickName));
+                pageSize, categoryId, ArticleState.PUBLISHED, search, searchType, nickName));
     }
 
     /** 公开文章详情（未发布不可见） */
@@ -441,7 +442,7 @@ public class ArticleController {
         if (article == null) {
             throw new BusinessException("文章不存在!");
         }
-        if (article.getState() != 1) {
+        if (article.getState() != ArticleState.PUBLISHED) {
             throw new BusinessException("文章未发布！");
         }
         article.setViews(article.getViews() != null ? article.getViews() : 0L);

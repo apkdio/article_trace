@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 全量对账的幽灵条目清理（P1-7 后半，依赖 agent 侧新增的 ListIds RPC）：
@@ -70,8 +71,8 @@ public class AgentGhostCleanupTest {
     @Test
     public void fullSyncDeletesIndexedIdsNoLongerPublished() {
         int userId = fixtures.ensureUser(1);
-        int publishedId = insertArticle(userId, ArticleService.STATE_PUBLISHED);
-        int draftId = insertArticle(userId, ArticleService.STATE_DRAFT);
+        int publishedId = insertArticle(userId, ArticleState.PUBLISHED);
+        int draftId = insertArticle(userId, ArticleState.DRAFT);
         long unknownId = 987654321L;
 
         given(agentClient.batchIngestArticles(any()))
@@ -98,14 +99,14 @@ public class AgentGhostCleanupTest {
     @Test
     public void fullSyncKeepsArticlePublishedDuringTheWindow() {
         int userId = fixtures.ensureUser(1);
-        int publishedId = insertArticle(userId, ArticleService.STATE_PUBLISHED);
-        int soonPublishedId = insertArticle(userId, ArticleService.STATE_DRAFT);
+        int publishedId = insertArticle(userId, ArticleState.PUBLISHED);
+        int soonPublishedId = insertArticle(userId, ArticleState.DRAFT);
         long unknownId = 123456789L;
 
         // 推送批次时把「待审稿」置为已发布——模拟管理员在窗口内审核通过
         given(agentClient.batchIngestArticles(any())).willAnswer(invocation -> {
             articleMapper.update(null, new com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper<Article>()
-                    .eq("id", soonPublishedId).set("state", ArticleService.STATE_PUBLISHED));
+                    .eq("id", soonPublishedId).set("state", ArticleState.PUBLISHED));
             return BatchIngestReply.newBuilder().setOk(true).build();
         });
         // 索引清单里它已在（此前发布过、删除意向还没处理）

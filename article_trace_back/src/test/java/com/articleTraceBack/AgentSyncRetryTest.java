@@ -31,6 +31,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 批量同步的失败粒度：只有失败那一批留在 Redis 队列里重试，
@@ -71,7 +72,7 @@ public class AgentSyncRetryTest {
         Article a = new Article();
         a.setId(id);
         a.setTitle("标题" + id);
-        a.setState(1);
+        a.setState(ArticleState.PUBLISHED);
         a.setCreateUser(1);
         a.setContentBase("zz-test-sync");
         a.setContentVersion(1);

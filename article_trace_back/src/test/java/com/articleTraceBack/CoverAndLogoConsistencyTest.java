@@ -34,6 +34,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 封面与图片校验。
@@ -68,7 +69,7 @@ public class CoverAndLogoConsistencyTest {
         a.setTitle(title);
         a.setContentBase("zz-test-content");
         a.setContentDraftVersion(1);
-        a.setState(ArticleService.STATE_DRAFT);
+        a.setState(ArticleState.DRAFT);
         a.setCreateUser(userId);
         a.setCreateTime(LocalDateTime.now());
         a.setCoverImg(coverKey);
@@ -101,7 +102,7 @@ public class CoverAndLogoConsistencyTest {
         edit.setCreateUser(userId);
         edit.setTitle("zz-test-换封面-" + System.nanoTime());
         edit.setContent("正文内容");
-        edit.setState(ArticleService.STATE_DRAFT);
+        edit.setState(ArticleState.DRAFT);
         // 即便客户端塞了一个可疑的 key，有文件时也一律以服务端生成的对象名为准
         edit.setCoverImg("attacker-supplied-key.png");
 
@@ -131,7 +132,7 @@ public class CoverAndLogoConsistencyTest {
         edit.setCreateUser(userId);
         edit.setTitle("zz-test-删封面-" + System.nanoTime());
         edit.setContent("正文内容");
-        edit.setState(ArticleService.STATE_DRAFT);
+        edit.setState(ArticleState.DRAFT);
         edit.setCoverImg("");            // 空串 = 删除封面
 
         articleService.articleAddOrUpdate(edit, 1, null, USERNAME, snapshotOf(id));
@@ -153,7 +154,7 @@ public class CoverAndLogoConsistencyTest {
         edit.setCreateUser(userId);
         edit.setTitle("zz-test-不换封面-" + System.nanoTime());
         edit.setContent("正文内容");
-        edit.setState(ArticleService.STATE_DRAFT);
+        edit.setState(ArticleState.DRAFT);
         edit.setCoverImg(null);          // 没选新封面
 
         articleService.articleAddOrUpdate(edit, 1, null, USERNAME, snapshotOf(id));
@@ -179,7 +180,7 @@ public class CoverAndLogoConsistencyTest {
         edit.setCreateUser(userId);
         edit.setTitle("zz-test-回收封面-" + System.nanoTime());
         edit.setContent("正文内容");
-        edit.setState(ArticleService.STATE_DRAFT);
+        edit.setState(ArticleState.DRAFT);
 
         assertThrows(BusinessException.class,
                 () -> articleService.articleAddOrUpdate(edit, 1, coverImage("x.png"), USERNAME, snapshotOf(id)),
@@ -227,7 +228,7 @@ public class CoverAndLogoConsistencyTest {
         edit.setCreateUser(userId);
         edit.setTitle("zz-test-非法封面-" + System.nanoTime());
         edit.setContent("正文内容");
-        edit.setState(ArticleService.STATE_DRAFT);
+        edit.setState(ArticleState.DRAFT);
 
         MockMultipartFile bad = new MockMultipartFile(
                 "cover", "evil.jsp", "image/png", "x".getBytes());
@@ -254,7 +255,7 @@ public class CoverAndLogoConsistencyTest {
         edit.setCreateUser(userId);
         edit.setTitle("zz-test-补封面-" + System.nanoTime());
         edit.setContent("正文内容");
-        edit.setState(ArticleService.STATE_DRAFT);
+        edit.setState(ArticleState.DRAFT);
 
         articleService.articleAddOrUpdate(edit, 1, coverImage("first.png"), USERNAME, snapshotOf(id));
         assertNotNull(articleMapper.selectById(id).getCoverImg());
@@ -282,7 +283,7 @@ public class CoverAndLogoConsistencyTest {
                 edit.setCreateUser(userId);
                 edit.setTitle(title);
                 edit.setContent(body);
-                edit.setState(ArticleService.STATE_DRAFT);
+                edit.setState(ArticleState.DRAFT);
                 try {
                     start.await();
                     articleService.articleAddOrUpdate(edit, 1, null, USERNAME, snapshotOf(id));
