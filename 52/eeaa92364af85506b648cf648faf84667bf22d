@@ -1,0 +1,77 @@
+article_trace_back/src/main/java/com/articleTraceBack/Service/UserServiceImpl.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 31,302
+article_trace_back/src/test/java/com/articleTraceBack/UserPublishedCountTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 14,41-45
+article_trace_back/src/test/java/com/articleTraceBack/ArticleHistoryAccessTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 16,43
+article_trace_back/src/main/java/com/articleTraceBack/Controller/ArticleController.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 37,259-261,381,384,434,445
+article_trace_back/src/test/java/com/articleTraceBack/AgentGhostCleanupTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 26,74-75,102-103,109
+article_trace_back/src/test/java/com/articleTraceBack/ObjectReconcileServiceTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 32,80
+article_trace_back/src/main/java/com/articleTraceBack/scheduledTask/AgentSyncTask.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 31,266
+article_trace_back/src/test/java/com/articleTraceBack/ArticlePublishPolicyTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 11,27-30,35-42
+article_trace_back/src/test/java/com/articleTraceBack/BoundaryAndExceptionTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 29,129
+article_trace_back/src/test/java/com/articleTraceBack/CoverAndLogoConsistencyTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 37,72,105,135,157,183,231,258,286
+article_trace_back/src/test/java/com/articleTraceBack/ReviewRemindTaskTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 33,138
+article_trace_back/src/test/java/com/articleTraceBack/ArticleEditAndCacheSafetyTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 36,89,123,150,174,189,247,258,265,284,307
+article_trace_back/src/test/java/com/articleTraceBack/AgentSyncRetryTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 34,75
+article_trace_back/src/main/java/com/articleTraceBack/mapper/ArticleMapper.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 11,59,70,72,99,115,117,130
+article_trace_back/src/test/java/com/articleTraceBack/ArticleVersionCasTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 26,105,110,113,116,125,130,133,149,154-156,159,161,174
+article_trace_back/src/test/java/com/articleTraceBack/ArticleSensitiveFlagTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 17,41,48,51
+article_trace_back/src/test/java/com/articleTraceBack/ArticleSensitivityGuardTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 15,29-31,37-38,40-41,43-44,46-47
+article_trace_back/src/main/java/com/articleTraceBack/Service/Support/ArticlePublishPolicy.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 6,27-28,31-33,37-38
+article_trace_back/src/test/java/com/articleTraceBack/ArticleListSortTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 21,50,74,76
+article_trace_back/src/test/java/com/articleTraceBack/ReportServiceTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 28,82
+article_trace_back/src/main/java/com/articleTraceBack/Service/Support/ArticleSensitivityGuard.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 10,25,30,33
+article_trace_back/src/test/java/com/articleTraceBack/ReaderInteractionMapperTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 17,64,112
+article_trace_back/src/main/java/com/articleTraceBack/constant/ArticleState.java
+  s_ab74ea15e793d1::t_15ed336784f891 1-12
+article_trace_back/src/main/java/com/articleTraceBack/Service/ArticleServiceImpl.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 51,140,150,206,258,467,660,662-664,666-668,673-675,677,689,695,703-704,715-716,734,737,743,863
+article_trace_back/src/test/java/com/articleTraceBack/ViewSyncReliabilityTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 30,98
+article_trace_back/src/main/java/com/articleTraceBack/mapper/ArticleInteractionMapper.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 12,22,37,66,80
+article_trace_back/src/test/java/com/articleTraceBack/ReaderInteractionControllerTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 43,248,294,301
+article_trace_back/src/test/java/com/articleTraceBack/ArticleTitleConflictGuardTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 29,66,102
+article_trace_back/src/test/java/com/articleTraceBack/ArticleStateMachineTest.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 22,75,82,85,90,93-94,104-105,108,111,113,123,128,138,141,154,159,171,174,176,187,190,192,202,207,210
+article_trace_back/src/main/java/com/articleTraceBack/Service/Support/ReviewSummary.java
+  s_ab74ea15e793d1::t_b2c755a2ba65e7 12,46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "52eeaa92364af85506b648cf648faf84667bf22d",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
