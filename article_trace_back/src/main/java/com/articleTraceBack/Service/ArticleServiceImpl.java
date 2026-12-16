@@ -333,6 +333,12 @@ public class ArticleServiceImpl implements ArticleService {
         if (article == null) {
             throw new BusinessException("error", "文章不存在！");
         }
+        deleteArticle(article);
+    }
+
+    @Override
+    public void deleteArticle(Article article) {
+        int id = article.getId();
         // 先删库行再删对象：反过来的话 DB 删除失败会留下指向已删对象的行，正文永久变空且不可逆。
         // 这边删对象失败只是孤儿文件，不影响可用性
         if (articleMapper.deleteById(id) != 1) {

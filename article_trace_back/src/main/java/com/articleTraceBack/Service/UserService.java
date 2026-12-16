@@ -61,6 +61,9 @@ public interface UserService {
     /** 注销账号并清理关联数据；用户不存在或删除失败抛 {@code BusinessException} */
     void deleteUser(int id);
 
+    /** 注销已读到的用户（不再回表取登录名）；删除失败抛 {@code BusinessException} */
+    void deleteUser(User user);
+
     PageBean<User> findAllAccountsWithPage(int pageNum, int pageSize);
 
     /** 变更身份；写库失败抛 {@code BusinessException} */

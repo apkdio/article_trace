@@ -200,7 +200,7 @@ public class ReaderController {
             return Result.success();
         } else if (type == 1) {
             // 文章可能已被并发删除，取不到就当「作者这一路」不成立，继续往下走评论人判定
-            Article article = articleService.findArticleByIdWithEntity(articleId);
+            Article article = articleService.findArticleMetaById(articleId);
             if (article != null && userId == article.getCreateUser()) {
                 if (!readerService.deleteComment(commentId)) {
                     throw new BusinessException("删除失败！");

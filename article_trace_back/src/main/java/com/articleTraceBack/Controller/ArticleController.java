@@ -5,7 +5,6 @@ import com.articleTraceBack.Service.CategoryService;
 import com.articleTraceBack.Service.Support.ArticlePublishPolicy;
 import com.articleTraceBack.Service.Support.ArticleReviewLock;
 import com.articleTraceBack.Service.Support.ArticleSensitivityGuard;
-import com.articleTraceBack.Service.UserService;
 import com.articleTraceBack.Utils.AhoCorasickUtil;
 import com.articleTraceBack.Utils.ArticleContentKeys;
 import com.articleTraceBack.exception.BusinessException;
@@ -18,7 +17,6 @@ import com.articleTraceBack.pojo.ArticleHistoryEntry;
 import com.articleTraceBack.pojo.ArticleSnapshot;
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.pojo.Result;
-import com.articleTraceBack.pojo.User;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -35,17 +33,15 @@ import java.util.Objects;
 public class ArticleController {
     private final CategoryService categoryService;
     private final ArticleService articleService;
-    private final UserService userService;
     private final ArticleReviewLock articleReviewLock;
     @Value("${Password.masterPass}")
     private String masterPassword;
 
 
-    public ArticleController(CategoryService categoryService, ArticleService articleService, UserService userService,
+    public ArticleController(CategoryService categoryService, ArticleService articleService,
                              ArticleReviewLock articleReviewLock) {
         this.categoryService = categoryService;
         this.articleService = articleService;
-        this.userService = userService;
         this.articleReviewLock = articleReviewLock;
     }
 
@@ -220,7 +216,7 @@ public class ArticleController {
         CurrentUser.Session me = CurrentUser.require();
         int uid = me.id();
         int type = me.type();
-        Article art = articleService.findArticleByIdWithEntity(articleId);
+        Article art = articleService.findArticleMetaById(articleId);
         if (art == null) {
             throw new BusinessException("error", "未找到文章!");
         }
@@ -232,7 +228,7 @@ public class ArticleController {
                 throw new BusinessException("error", "站长密码错误！");
             }
         }
-        articleService.deleteById(articleId);
+        articleService.deleteArticle(art);
         return Result.success();
     }
 
@@ -337,12 +333,11 @@ public class ArticleController {
         if (search == null || search.isBlank()) {
             searchType = null;
         }
-        String username = CurrentUser.require().username();
-        User master = userService.findUserByName(username);
-        if (master == null || master.getType() != 0) {
+        CurrentUser.Session me = CurrentUser.require();
+        if (me.type() != ArticleService.ROLE_MASTER) {
             throw new BusinessException("error", "权限不足！");
         }
-        Integer userId = master.getId();
+        Integer userId = me.id();
         int totalArticles = articleService.findAllArticlesCountInMaster(categoryId, state, userId, search, searchType, null);
         // 没有数据**不是错误**：返回空页让前端照常渲染空表即可。
         // 以前这里返回 code=1「无数据！」，审核中心就会为一个空列表弹红色错误框。
@@ -362,8 +357,7 @@ public class ArticleController {
                                         @RequestParam(required = false) String rejectReason,
                                         @RequestParam(required = false) Long version) {
         CurrentUser.Session me = CurrentUser.require();
-        User master = userService.findUserByName(me.username());
-        if (master == null || master.getType() != 0) {
+        if (me.type() != ArticleService.ROLE_MASTER) {
             throw new BusinessException("error", "权限不足！");
         }
         // 审核只做「通过 / 驳回」；不先拦住非法目标状态，会被 updateState 挡下后误报成「刚被修改」

@@ -206,7 +206,7 @@ public class UserController {
         int rememberMe = user.getRememberMe();
         User result = userService.findUserByName(username);
         if (result != null) {
-            if (userService.checkPass(password, username, "password")) {
+            if (BcryptUtils.checkPass(password, result.getPassword())) {
                 Map<String, Object> userInfo = new HashMap<>();
                 userInfo.put("id", result.getId());
                 userInfo.put("name", username);
@@ -459,11 +459,9 @@ public class UserController {
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "5") int pageSize) {
         CurrentUser.Session me = CurrentUser.require();
-        String username = me.username();
         pageNum = PageUtil.normalizePageNum(pageNum);
         pageSize = PageUtil.normalizePageSize(pageSize);
-        User master = userService.findUserByName(username);
-        if (master == null || master.getType() != 0) {
+        if (me.type() != 0) {
             throw new BusinessException("error", "权限不足！");
         }
         int total = userService.findAllAccounts();
@@ -484,12 +482,11 @@ public class UserController {
     @PatchMapping("/changeType")
     public Result<String> changeType(@RequestParam int userId,
                                      @RequestParam int type, String masterPass) {
-        String username = CurrentUser.require().username();
-        User master = userService.findUserByName(username);
+        CurrentUser.Session me = CurrentUser.require();
         if (type != 0 && type != 1) {
             throw new BusinessException("error", "身份错误！");
         }
-        if (master == null || master.getType() != 0) {
+        if (me.type() != 0) {
             throw new BusinessException("error", "权限不足！");
         }
         if (!Objects.equals(masterPass, masterPassword)) {
@@ -502,7 +499,7 @@ public class UserController {
         if (waitChange.getType() == type) {
             throw new BusinessException("error", "用户已处于该身份！");
         }
-        if (Objects.equals(waitChange.getId(), master.getId())) {
+        if (Objects.equals(waitChange.getId(), me.id())) {
             throw new BusinessException("error", "不能更改自己的身份！");
         }
         if (Objects.equals(waitChange.getUsername(), defaultUser)) {
@@ -516,9 +513,8 @@ public class UserController {
     /** 删除账号（站长，需站长密码） */
     @DeleteMapping("/delete")
     public Result<String> deleteUser(@RequestParam int userId, @RequestParam String masterPass) {
-        String username = CurrentUser.require().username();
-        User master = userService.findUserByName(username);
-        if (master == null || master.getType() != 0) {
+        CurrentUser.Session me = CurrentUser.require();
+        if (me.type() != 0) {
             throw new BusinessException("error", "权限不足！");
         }
         if (!Objects.equals(masterPass, masterPassword)) {
@@ -531,10 +527,10 @@ public class UserController {
         if (Objects.equals(waitDelete.getUsername(), defaultUser)) {
             throw new BusinessException("error", "无法删除默认账号！");
         }
-        if (userId == master.getId()) {
+        if (userId == me.id()) {
             throw new BusinessException("error", "无法删除自己的账号！");
         }
-        userService.deleteUser(userId);
+        userService.deleteUser(waitDelete);
         return Result.success();
     }
 }

@@ -351,16 +351,22 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public void deleteUser(int id) {
-        // 删行前先取登录名：注销后要清 Redis 令牌，否则旧 Cookie 在 JWT 有效期内仍通过双校验
         User user = userMapper.selectById(id);
         if (user == null) {
             throw new BusinessException("用户不存在！");
         }
+        deleteUser(user);
+    }
+
+    @Override
+    public void deleteUser(User user) {
+        int id = user.getId();
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("id", id);
         if (userMapper.delete(queryWrapper) != 1) {
             throw new BusinessException("删除失败！");
         }
+        // 删行前已取到登录名：注销后要清 Redis 令牌，否则旧 Cookie 在 JWT 有效期内仍通过双校验
         deleteRedisToken(user.getUsername());
         // 账号注销后，同步清理该用户在 agent 侧的会话数据与归属索引
         agentSessionService.clearAll(String.valueOf(id));
