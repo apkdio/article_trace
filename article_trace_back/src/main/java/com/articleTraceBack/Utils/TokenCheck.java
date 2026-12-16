@@ -23,6 +23,11 @@ import java.util.*;
 public class TokenCheck implements AsyncHandlerInterceptor {
     // 规则按 Ant 通配符语义匹配（配置里写 /xxx/**），字面 contains 对带通配符的规则恒不命中
     private static final AntPathMatcher MATCHER = new AntPathMatcher();
+    /** /reader 下必须登录的接口：评论与点赞 / 收藏；其余 /reader 匿名可读，登录则带上身份 */
+    private static final String[] READER_LOGIN_PATTERNS = {
+            "/reader/addComment", "/reader/deleteComment",
+            "/reader/like/**", "/reader/favorite/**", "/reader/favorites"
+    };
     @Value("${spring.tokenCheck.notAllowUrl.writer}")
     private String[] writerNotAllow;
     @Value("${spring.tokenCheck.notAllowUrl.reader}")
@@ -45,9 +50,8 @@ public class TokenCheck implements AsyncHandlerInterceptor {
         if (uri.matches("/reader/.*")) {
             // 先清除上一次遗留的user信息
             ThreadLocalUtil.remove();
-            // 针对 添加评论 、 删除评论  需要登录
-            if (!uri.equals("/reader/addComment")
-                    && !uri.equals("/reader/deleteComment")) {
+            // 针对 添加评论 、 删除评论 、 点赞 / 收藏  需要登录；其余放行并尽量还原登录身份
+            if (!matchesAny(READER_LOGIN_PATTERNS, uri)) {
                 // 避免登录用户的信息被忽略
                 try {
                     Map<String, Object> userInfo = jwtUtil.parseToken(token);

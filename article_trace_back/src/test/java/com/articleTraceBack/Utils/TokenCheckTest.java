@@ -97,6 +97,7 @@ class TokenCheckTest {
         for (String uri : new String[]{
                 "/reader/getArticles", "/reader/article/3", "/reader/article/hotArticles", "/reader/comments",
                 "/reader/writerInfo", "/reader/masterInfo", "/reader/addComment", "/reader/deleteComment",
+                "/reader/like/3", "/reader/favorite/3", "/reader/favorites",
                 "/user/userInfo", "/user/update", "/user/updatePass",
                 "/user/nowLogo", "/user/updateUserLogo", "/user/removeUserLogo",
                 "/applyAuthor", "/applyAuthor/mine", "/avatar/mine", "/report",
@@ -137,6 +138,21 @@ class TokenCheckTest {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/article/list");
         assertThrows(NotLoggedInException.class,
                 () -> check.preHandle(request, new MockHttpServletResponse(), new Object()));
+    }
+
+    /** 点赞 / 收藏 / 我的收藏未登录直接 401；公开阅读接口仍匿名放行 */
+    @Test
+    void readerInteractionRequiresLogin() {
+        TokenCheck check = new TokenCheck(null, null);
+        for (String uri : new String[]{"/reader/like/3", "/reader/favorite/3", "/reader/favorites"}) {
+            MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
+            assertThrows(NotLoggedInException.class,
+                    () -> check.preHandle(request, new MockHttpServletResponse(), new Object()),
+                    "未登录应被拦: " + uri);
+        }
+        MockHttpServletRequest publicRead = new MockHttpServletRequest("GET", "/reader/article/3");
+        assertTrue(check.preHandle(publicRead, new MockHttpServletResponse(), new Object()),
+                "公开详情仍应匿名放行");
     }
 
     /** JWT 本身过期：会话过期（401 + expired=true），不是「未登录」 */

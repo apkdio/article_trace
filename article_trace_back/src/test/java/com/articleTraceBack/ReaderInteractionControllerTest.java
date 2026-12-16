@@ -1,0 +1,377 @@
+package com.articleTraceBack;
+
+import com.articleTraceBack.Controller.ReaderController;
+import com.articleTraceBack.Service.ReaderInteractionService;
+import com.articleTraceBack.Utils.RustFsUtil;
+import com.articleTraceBack.Utils.ThreadLocalUtil;
+import com.articleTraceBack.exception.BusinessException;
+import com.articleTraceBack.exception.NotLoggedInException;
+import com.articleTraceBack.mapper.ArticleFavoriteMapper;
+import com.articleTraceBack.mapper.ArticleLikeMapper;
+import com.articleTraceBack.mapper.ArticleMapper;
+import com.articleTraceBack.mapper.CategoryMapper;
+import com.articleTraceBack.mapper.UserMapper;
+import com.articleTraceBack.pojo.Article;
+import com.articleTraceBack.pojo.ArticleFavorite;
+import com.articleTraceBack.pojo.PageBean;
+import com.articleTraceBack.pojo.Result;
+import com.articleTraceBack.pojo.User;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.BDDMockito.given;
+
+/**
+ * 点赞 / 收藏服务与接口：幂等、未发布不可操作、我的收藏过滤与搜索、详情补计数、登录校验。
+ *
+ * <pre>mvn test -Dtest=ReaderInteractionControllerTest</pre>
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+public class ReaderInteractionControllerTest {
+
+    private static final int ROLE_AUTHOR = 1;
+    private static final int ROLE_READER = 2;
+
+    @Autowired
+    private ReaderController readerController;
+
+    @Autowired
+    private ReaderInteractionService interactionService;
+
+    @Autowired
+    private ArticleLikeMapper likeMapper;
+
+    @Autowired
+    private ArticleFavoriteMapper favoriteMapper;
+
+    @Autowired
+    private ArticleMapper articleMapper;
+
+    @Autowired
+    private UserMapper userMapper;
+
+    @Autowired
+    private CategoryMapper categoryMapper;
+
+    @Autowired
+    private TestFixtures fixtures;
+
+    @MockitoBean
+    private RustFsUtil rustFsUtil;
+
+    private final List<Integer> articleIds = new ArrayList<>();
+    private final List<Integer> userIds = new ArrayList<>();
+    private Integer categoryId;
+
+    @AfterEach
+    public void tearDown() {
+        ThreadLocalUtil.remove();
+        for (Integer id : articleIds) {
+            articleMapper.deleteById(id);
+        }
+        articleIds.clear();
+        for (Integer id : userIds) {
+            userMapper.deleteById(id);
+        }
+        userIds.clear();
+        if (categoryId != null) {
+            categoryMapper.deleteById(categoryId);
+            categoryId = null;
+        }
+    }
+
+    private int newUser(int type) {
+        int id = fixtures.ensureUser(type);
+        userIds.add(id);
+        return id;
+    }
+
+    private void loginAs(int userId, int type) {
+        Map<String, Object> userInfo = new HashMap<>();
+        userInfo.put("id", userId);
+        userInfo.put("name", "zz-test-" + userId);
+        userInfo.put("type", type);
+        ThreadLocalUtil.set(userInfo);
+    }
+
+    private Article newArticle(int authorId, String title, int state) {
+        Article a = new Article();
+        a.setTitle(title);
+        a.setContentBase("zz-test-interaction");
+        if (state == 1) {
+            a.setContentVersion(1);
+        } else {
+            a.setContentDraftVersion(1);
+        }
+        a.setState(state);
+        a.setCreateUser(authorId);
+        a.setCreateTime(LocalDateTime.now());
+        a.setCoverImg("");
+        a.setCategoryId(categoryId);
+        articleMapper.insert(a);
+        articleIds.add(a.getId());
+        return a;
+    }
+
+    private String uniqueTag() {
+        String t = String.valueOf(System.nanoTime());
+        return t.substring(t.length() - 5);
+    }
+
+    @Test
+    public void likeAndUnlikeAreIdempotent() {
+        int author = newUser(ROLE_AUTHOR);
+        int reader = newUser(ROLE_READER);
+        Article a = newArticle(author, "zz赞测试", 1);
+        loginAs(reader, ROLE_READER);
+
+        Result<Map<String, Object>> first = readerController.like(a.getId());
+        assertEquals(0, first.getCode());
+        assertEquals(true, first.getData().get("liked"));
+        assertEquals(1L, first.getData().get("likeCount"));
+
+        Result<Map<String, Object>> again = readerController.like(a.getId());
+        assertEquals(true, again.getData().get("liked"));
+        assertEquals(1L, again.getData().get("likeCount"), "重复点赞不重复计数");
+
+        Result<Map<String, Object>> off = readerController.unlike(a.getId());
+        assertEquals(false, off.getData().get("liked"));
+        assertEquals(0L, off.getData().get("likeCount"));
+
+        Result<Map<String, Object>> offAgain = readerController.unlike(a.getId());
+        assertEquals(false, offAgain.getData().get("liked"), "取消未点赞不报错");
+        assertEquals(0L, offAgain.getData().get("likeCount"));
+    }
+
+    @Test
+    public void favoriteAndUnfavoriteAreIdempotent() {
+        int author = newUser(ROLE_AUTHOR);
+        int reader = newUser(ROLE_READER);
+        Article a = newArticle(author, "zz收藏测试", 1);
+        loginAs(reader, ROLE_READER);
+
+        Result<Map<String, Object>> first = readerController.favorite(a.getId());
+        assertEquals(0, first.getCode());
+        assertEquals(true, first.getData().get("favorited"));
+        assertEquals(1L, first.getData().get("favoriteCount"));
+
+        Result<Map<String, Object>> again = readerController.favorite(a.getId());
+        assertEquals(true, again.getData().get("favorited"));
+        assertEquals(1L, again.getData().get("favoriteCount"), "重复收藏不重复计数");
+
+        Result<Map<String, Object>> off = readerController.unfavorite(a.getId());
+        assertEquals(false, off.getData().get("favorited"));
+        assertEquals(0L, off.getData().get("favoriteCount"));
+
+        Result<Map<String, Object>> offAgain = readerController.unfavorite(a.getId());
+        assertEquals(false, offAgain.getData().get("favorited"), "取消未收藏不报错");
+        assertEquals(0L, offAgain.getData().get("favoriteCount"));
+    }
+
+    @Test
+    public void unpublishedOrMissingArticlesAreRejected() {
+        int author = newUser(ROLE_AUTHOR);
+        int reader = newUser(ROLE_READER);
+        List<Article> hidden = List.of(
+                newArticle(author, "zz草稿", 0),
+                newArticle(author, "zz待审", 2),
+                newArticle(author, "zz驳回", 3));
+        loginAs(reader, ROLE_READER);
+
+        for (Article a : hidden) {
+            for (Runnable op : List.<Runnable>of(
+                    () -> readerController.like(a.getId()),
+                    () -> readerController.unlike(a.getId()),
+                    () -> readerController.favorite(a.getId()),
+                    () -> readerController.unfavorite(a.getId()))) {
+                BusinessException ex = assertThrows(BusinessException.class, op::run);
+                assertEquals("文章不存在！", ex.getMessage(), "未发布文章与不存在同一句话");
+            }
+        }
+
+        BusinessException missing = assertThrows(BusinessException.class,
+                () -> readerController.like(999999999));
+        assertEquals("文章不存在！", missing.getMessage());
+    }
+
+    @Test
+    public void unauthenticatedInteractionIsRejected() {
+        int author = newUser(ROLE_AUTHOR);
+        Article a = newArticle(author, "zz匿名测试", 1);
+        ThreadLocalUtil.remove();
+
+        assertThrows(NotLoggedInException.class, () -> readerController.like(a.getId()));
+        assertThrows(NotLoggedInException.class, () -> readerController.favorite(a.getId()));
+        assertThrows(NotLoggedInException.class, () -> readerController.favorites(1, 10, null, null));
+    }
+
+    @Test
+    public void favoritesListFiltersByStateAndSearchesByTitleOrAuthor() {
+        int author = newUser(ROLE_AUTHOR);
+        int reader = newUser(ROLE_READER);
+        int otherReader = newUser(ROLE_READER);
+        categoryId = fixtures.ensureCategory(author);
+        String token = "zz藏" + uniqueTag();
+        String authorNick = userMapper.selectById(author).getNickname();
+
+        Article a1 = newArticle(author, token + "-甲", 1);
+        Article a2 = newArticle(author, token + "-乙", 1);
+        Article a3 = newArticle(author, "zz无关" + uniqueTag(), 1);
+        Article draft = newArticle(author, token + "-草稿", 0);
+
+        loginAs(reader, ROLE_READER);
+        readerController.favorite(a1.getId());
+        readerController.favorite(a3.getId());
+        readerController.favorite(a2.getId());
+        // 草稿直接落库模拟「收藏后作者撤回」：收藏记录还在，但列表不应展示
+        favoriteMapper.insert(new ArticleFavorite(reader, draft.getId(), LocalDateTime.now()));
+
+        PageBean<Article> all = readerController.favorites(1, 10, null, null).getData();
+        assertEquals(3, all.getTotal(), "草稿不进入收藏列表");
+        assertEquals(List.of(a2.getId(), a3.getId(), a1.getId()),
+                all.getItems().stream().map(Article::getId).toList(), "按收藏时间倒序");
+        Article firstItem = all.getItems().getFirst();
+        assertNotNull(firstItem.getFavoriteTime());
+        assertEquals(authorNick, firstItem.getCreateUserName());
+        assertNotNull(firstItem.getCategoryName());
+        assertEquals(0L, firstItem.getViews());
+
+        PageBean<Article> byTitle = readerController.favorites(1, 10, token, 0).getData();
+        assertEquals(2, byTitle.getTotal(), "只在自己收藏范围内按标题过滤，草稿不算");
+        assertEquals(2, byTitle.getItems().size());
+        assertTrue(byTitle.getItems().stream().allMatch(i -> i.getTitle().contains(token)));
+
+        PageBean<Article> defaultType = readerController.favorites(1, 10, token, null).getData();
+        assertEquals(2, defaultType.getTotal(), "带词不指定类型按标题处理");
+
+        PageBean<Article> byAuthor = readerController.favorites(1, 10, authorNick, 1).getData();
+        assertEquals(3, byAuthor.getTotal(), "按作者昵称命中全部已发布收藏");
+
+        PageBean<Article> noMatch = readerController.favorites(1, 10, "zz肯定搜不到" + uniqueTag(), 0).getData();
+        assertEquals(0, noMatch.getTotal());
+        assertTrue(noMatch.getItems().isEmpty());
+
+        loginAs(otherReader, ROLE_READER);
+        assertEquals(0, readerController.favorites(1, 10, null, null).getData().getTotal(), "不返回别人的收藏");
+    }
+
+    @Test
+    public void unpublishingHidesFavoriteAndRepublishingRestoresIt() {
+        int author = newUser(ROLE_AUTHOR);
+        int reader = newUser(ROLE_READER);
+        Article a = newArticle(author, "zz下架恢复", 1);
+        loginAs(reader, ROLE_READER);
+        readerController.favorite(a.getId());
+        assertEquals(1, readerController.favorites(1, 10, null, null).getData().getTotal());
+
+        Article toPending = new Article();
+        toPending.setId(a.getId());
+        toPending.setState(2);
+        articleMapper.updateById(toPending);
+        assertEquals(0, readerController.favorites(1, 10, null, null).getData().getTotal(),
+                "撤回待审期间从收藏列表消失");
+
+        Article backPublished = new Article();
+        backPublished.setId(a.getId());
+        backPublished.setState(1);
+        articleMapper.updateById(backPublished);
+        assertEquals(1, readerController.favorites(1, 10, null, null).getData().getTotal(),
+                "重新发布后自动回来");
+    }
+
+    @Test
+    public void detailExposesCountsAndViewerState() {
+        int author = newUser(ROLE_AUTHOR);
+        int reader = newUser(ROLE_READER);
+        int other = newUser(ROLE_READER);
+        Article a = newArticle(author, "zz详情互动", 1);
+        given(rustFsUtil.getContent(anyString())).willReturn("");
+
+        ThreadLocalUtil.remove();
+        Article anonymous = readerController.getArticleById(a.getId()).getData();
+        assertEquals(0L, anonymous.getLikeCount());
+        assertEquals(0L, anonymous.getFavoriteCount());
+        assertEquals(false, anonymous.getLiked());
+        assertEquals(false, anonymous.getFavorited());
+
+        loginAs(reader, ROLE_READER);
+        readerController.like(a.getId());
+        readerController.favorite(a.getId());
+        Article mine = readerController.getArticleById(a.getId()).getData();
+        assertEquals(1L, mine.getLikeCount());
+        assertEquals(1L, mine.getFavoriteCount());
+        assertEquals(true, mine.getLiked());
+        assertEquals(true, mine.getFavorited());
+
+        loginAs(other, ROLE_READER);
+        Article others = readerController.getArticleById(a.getId()).getData();
+        assertEquals(1L, others.getLikeCount());
+        assertEquals(1L, others.getFavoriteCount());
+        assertEquals(false, others.getLiked(), "别人点过不算自己点过");
+        assertEquals(false, others.getFavorited());
+    }
+
+    @Test
+    public void concurrentLikesOnlyInsertOnce() throws Exception {
+        int author = newUser(ROLE_AUTHOR);
+        int reader = newUser(ROLE_READER);
+        Article a = newArticle(author, "zz并发点赞", 1);
+
+        List<Map<String, Object>> results = runConcurrently(
+                () -> interactionService.like(a.getId(), reader),
+                () -> interactionService.like(a.getId(), reader));
+        assertTrue(results.stream().allMatch(r -> Boolean.TRUE.equals(r.get("liked"))));
+        assertEquals(1L, likeMapper.countByArticleId(a.getId()), "并发点赞只落一条");
+    }
+
+    @Test
+    public void concurrentFavoritesOnlyInsertOnce() throws Exception {
+        int author = newUser(ROLE_AUTHOR);
+        int reader = newUser(ROLE_READER);
+        Article a = newArticle(author, "zz并发收藏", 1);
+
+        List<Map<String, Object>> results = runConcurrently(
+                () -> interactionService.favorite(a.getId(), reader),
+                () -> interactionService.favorite(a.getId(), reader));
+        assertTrue(results.stream().allMatch(r -> Boolean.TRUE.equals(r.get("favorited"))));
+        assertEquals(1L, favoriteMapper.countByArticleId(a.getId()), "并发收藏只落一条");
+    }
+
+    private List<Map<String, Object>> runConcurrently(Callable<Map<String, Object>> t1,
+                                                     Callable<Map<String, Object>> t2) throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CyclicBarrier barrier = new CyclicBarrier(2);
+        try {
+            List<Callable<Map<String, Object>>> tasks = List.of(
+                    () -> { barrier.await(); return t1.call(); },
+                    () -> { barrier.await(); return t2.call(); });
+            List<Future<Map<String, Object>>> futures = pool.invokeAll(tasks);
+            List<Map<String, Object>> out = new ArrayList<>();
+            for (Future<Map<String, Object>> f : futures) {
+                out.add(f.get());
+            }
+            return out;
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+}
