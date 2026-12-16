@@ -335,7 +335,7 @@ const switchCommand = (command) => {
 }
 
 // ---- 点赞 / 收藏：先改界面再发请求，失败回滚；请求在飞时按钮置灰 ----
-const {isBusy, run: runInteraction} = useActionGuard()
+const {isBusy, run} = useActionGuard()
 
 const openLoginGuide = (action) => {
   ElMessage({
