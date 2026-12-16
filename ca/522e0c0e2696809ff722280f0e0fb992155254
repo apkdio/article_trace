@@ -1,0 +1,21 @@
+article_trace_front/src/stores/reviewSummary.js
+  s_ab74ea15e793d1::t_60444052c280fb 10
+article_trace_front/src/api/review.js
+  s_ab74ea15e793d1::t_60444052c280fb 7-8,12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "ca522e0c0e2696809ff722280f0e0fb992155254",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
