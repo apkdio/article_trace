@@ -6,15 +6,23 @@ import {ref} from 'vue'
  */
 export function useActionGuard() {
     const busyKey = ref(null)
+    let generation = 0
     const isBusy = (key) => busyKey.value === key
     const run = async (key, task) => {
         if (busyKey.value != null) return
+        const current = generation
         busyKey.value = key
         try {
             return await task()
         } finally {
-            busyKey.value = null
+            // 期间被 reset（如详情页切文章）时，不能把新一代动作的锁清掉
+            if (current === generation) busyKey.value = null
         }
     }
-    return {busyKey, isBusy, run}
+    /** 放弃在途动作的锁（调用方自行忽略旧响应） */
+    const reset = () => {
+        generation += 1
+        busyKey.value = null
+    }
+    return {busyKey, isBusy, run, reset}
 }

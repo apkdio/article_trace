@@ -52,6 +52,9 @@ const writerInfo = ref({})
 const writerLoading = ref(true)
 const isLogin = ref(false)
 const topArticles = ref()
+// 切文章/重新加载文章时递增，用来作废旧文章的在途互动响应
+let articleEpoch = 0
+const {busyKey, run, reset} = useActionGuard()
 
 // ---- 阅读辅助：目录 / 进度条 / 代码块复制 ----
 const tocItems = ref([])
@@ -205,6 +208,8 @@ onUnmounted(() => {
 
 // 同一条路由换文章（从热榜点进来）时组件会被复用，这里重跑一遍加载与阅读辅助
 watch(() => props.id, (id) => {
+  articleEpoch += 1
+  reset()
   loading.value = true
   writerLoading.value = true
   articleInfo.value = {}
@@ -335,8 +340,6 @@ const switchCommand = (command) => {
 }
 
 // ---- 点赞 / 收藏：先改界面再发请求，失败回滚；请求在飞时按钮置灰 ----
-const {isBusy, run} = useActionGuard()
-
 const openLoginGuide = (action) => {
   ElMessage({
     type: 'warning',
@@ -362,11 +365,13 @@ const rollbackInteraction = (flagKey, countKey, prev) => {
   articleInfo.value[countKey] = prev.count
 }
 
-const toggleInteraction = async (flagKey, countKey, actionText, requestFn) => {
+const toggleInteraction = async (articleId, epoch, flagKey, countKey, actionText, requestFn) => {
   const next = !articleInfo.value[flagKey]
   const prev = applyOptimistic(flagKey, countKey, next)
   try {
     const res = await requestFn(next)
+    // 同路由已切到别的文章（或又切回来触发了新一轮加载）：旧响应不能再改当前文章
+    if (props.id !== articleId || epoch !== articleEpoch) return
     if (res.code === 0) {
       articleInfo.value[flagKey] = res.data[flagKey]
       articleInfo.value[countKey] = res.data[countKey]
@@ -375,6 +380,7 @@ const toggleInteraction = async (flagKey, countKey, actionText, requestFn) => {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
   } catch (e) {
+    if (props.id !== articleId || epoch !== articleEpoch) return
     rollbackInteraction(flagKey, countKey, prev)
     // 401 / 403 由 request 拦截器统一提示，这里只处理其它失败
     if (e?.response?.status === 401) {
@@ -387,14 +393,18 @@ const toggleInteraction = async (flagKey, countKey, actionText, requestFn) => {
 
 const toggleLike = () => {
   if (!isLogin.value) return openLoginGuide('点赞')
-  run('like', () => toggleInteraction('liked', 'likeCount', '点赞',
-      (next) => (next ? likeArticleService(props.id) : unlikeArticleService(props.id))))
+  const articleId = props.id
+  const epoch = articleEpoch
+  run('like', () => toggleInteraction(articleId, epoch, 'liked', 'likeCount', '点赞',
+      (next) => (next ? likeArticleService(articleId) : unlikeArticleService(articleId))))
 }
 
 const toggleFavorite = () => {
   if (!isLogin.value) return openLoginGuide('收藏')
-  run('favorite', () => toggleInteraction('favorited', 'favoriteCount', '收藏',
-      (next) => (next ? favoriteArticleService(props.id) : unfavoriteArticleService(props.id))))
+  const articleId = props.id
+  const epoch = articleEpoch
+  run('favorite', () => toggleInteraction(articleId, epoch, 'favorited', 'favoriteCount', '收藏',
+      (next) => (next ? favoriteArticleService(articleId) : unfavoriteArticleService(articleId))))
 }
 
 
@@ -514,11 +524,11 @@ const pushSearch = (type) => {
                 <div class="header-actions">
                   <div class="interact-actions">
                     <el-button class="interact-btn like-btn" :class="{active: articleInfo.liked}" round
-                               :icon="Pointer" :disabled="isBusy('like')" @click="toggleLike">
+                               :icon="Pointer" :disabled="busyKey != null" @click="toggleLike">
                       {{ articleInfo.liked ? '已赞' : '点赞' }} {{ articleInfo.likeCount ?? 0 }}
                     </el-button>
                     <el-button class="interact-btn fav-btn" :class="{active: articleInfo.favorited}" round
-                               :icon="articleInfo.favorited ? StarFilled : Star" :disabled="isBusy('favorite')"
+                               :icon="articleInfo.favorited ? StarFilled : Star" :disabled="busyKey != null"
                                @click="toggleFavorite">
                       {{ articleInfo.favorited ? '已收藏' : '收藏' }} {{ articleInfo.favoriteCount ?? 0 }}
                     </el-button>
