@@ -1,0 +1,37 @@
+article_trace_back/src/main/java/com/articleTraceBack/constant/NotifyScene.java
+  s_ab74ea15e793d1::t_849f76163b515d 1-70
+article_trace_back/src/main/java/com/articleTraceBack/Service/EmailCodeServiceImpl.java
+  s_ab74ea15e793d1::t_d63ac23aca08fb 18,147-149
+article_trace_back/src/main/java/com/articleTraceBack/Service/NotificationServiceImpl.java
+  s_ab74ea15e793d1::t_d63ac23aca08fb 4,82,162,164-165,235,238-243,250-256
+article_trace_back/src/main/java/com/articleTraceBack/Service/ProfileApplyServiceImpl.java
+  s_ab74ea15e793d1::t_d63ac23aca08fb 22,108,110,152
+article_trace_back/src/main/java/com/articleTraceBack/Service/ReportServiceImpl.java
+  s_ab74ea15e793d1::t_d63ac23aca08fb 22,89,132,137,141
+article_trace_back/src/main/java/com/articleTraceBack/Service/Support/SessionExpiryNotifier.java
+  s_ab74ea15e793d1::t_d63ac23aca08fb 12,57,63
+article_trace_back/src/main/java/com/articleTraceBack/Service/AvatarApplyServiceImpl.java
+  s_ab74ea15e793d1::t_d63ac23aca08fb 23,93,204,214,216
+article_trace_back/src/main/java/com/articleTraceBack/Service/AuthorApplyServiceImpl.java
+  s_ab74ea15e793d1::t_d63ac23aca08fb 19,71,117,136
+article_trace_back/src/test/java/com/articleTraceBack/NotifySceneTest.java
+  s_ab74ea15e793d1::t_d3f45849d06313 1-42
+article_trace_back/src/main/java/com/articleTraceBack/scheduledTask/ReviewRemindTask.java
+  s_ab74ea15e793d1::t_d63ac23aca08fb 13,27,31,33,35,37,39,65-66,68,70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "b3221b30d655334c8bd84eb5eb672f954f4c1b65",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
