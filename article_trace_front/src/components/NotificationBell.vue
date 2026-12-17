@@ -7,6 +7,8 @@ import {ref, onMounted, onUnmounted} from 'vue'
 import {Bell} from '@element-plus/icons-vue'
 import {errorText} from '@/utils/errorText.js'
 import {notifyApiError} from '@/utils/requestError.js'
+import {startVisibilityWatch} from '@/utils/visibilityWatch.js'
+import {usePagedList} from '@/utils/useRequestSeq.js'
 import {sessionStore} from '@/stores/session.js'
 import {userInfoStore} from '@/stores/userInfo.js'
 import {
@@ -21,24 +23,31 @@ import {
 defineOptions({inheritAttrs: false})
 
 const notifyDrawer = ref(false)
-const notifyList = ref([])
-const notifyTotal = ref(0)
-const notifyPage = ref(1)
-const notifyPageSize = ref(10)
 const unread = ref(0)
-const notifyLoading = ref(false)
 // 类型筛选：all / system / audit / report
 const notifyType = ref('all')
+const {
+    items: notifyList,
+    total: notifyTotal,
+    pageNum: notifyPage,
+    pageSize: notifyPageSize,
+    loading: notifyLoading,
+    load: loadNotify,
+    onCurrentChange: onNotifyPageChange,
+} = usePagedList(
+    ({pageNum, pageSize}) => listNotifications(notifyType.value, pageNum, pageSize),
+    {onError: (e) => notifyApiError(e, '加载通知失败！')}
+)
 
 // 实时提醒：定时轮询未读数，出现新增时轻提示（首次加载不提示）
 const POLL_INTERVAL_MS = 60 * 1000
-let pollTimer = null
+let stopPoll = null
+let unreadInflight = null
 let unreadInitialized = false
 // 10 分钟内的到期提示只弹一次；剩余时长回升（重新登录）后允许再提示
 let expiryWarned = false
 
-const loadUnread = async ({notifyOnIncrease = false} = {}) => {
-    if (!userInfoStore().id) return
+const fetchUnread = async ({notifyOnIncrease = false} = {}) => {
     try {
         const res = await unreadCount()
         if (res.code !== 0) return
@@ -72,19 +81,15 @@ const loadUnread = async ({notifyOnIncrease = false} = {}) => {
     }
 }
 
-const loadNotify = async () => {
-    notifyLoading.value = true
-    try {
-        const res = await listNotifications(notifyType.value, notifyPage.value, notifyPageSize.value)
-        if (res.code === 0) {
-            notifyList.value = res.data?.items || []
-            notifyTotal.value = res.data?.total || 0
-        }
-    } catch (e) {
-        notifyApiError(e, '加载通知失败！')
-    } finally {
-        notifyLoading.value = false
-    }
+// 轮询与手动刷新共用单飞，避免慢请求重叠
+const loadUnread = (options = {}) => {
+    if (!userInfoStore().id) return Promise.resolve()
+    if (unreadInflight) return unreadInflight
+    const current = fetchUnread(options).finally(() => {
+        if (unreadInflight === current) unreadInflight = null
+    })
+    unreadInflight = current
+    return current
 }
 
 const openNotify = () => {
@@ -144,16 +149,23 @@ const readAll = async () => {
     }
 }
 
+const stopPolling = () => {
+    if (stopPoll) {
+        stopPoll()
+        stopPoll = null
+    }
+}
+
 onMounted(() => {
     loadUnread()
-    pollTimer = setInterval(() => loadUnread({notifyOnIncrease: true}), POLL_INTERVAL_MS)
+    stopPoll = startVisibilityWatch(() => loadUnread({notifyOnIncrease: true}), POLL_INTERVAL_MS)
+    window.addEventListener('auth:expired', stopPolling)
 })
 
 onUnmounted(() => {
-    if (pollTimer) {
-        clearInterval(pollTimer)
-        pollTimer = null
-    }
+    stopPolling()
+    unreadInflight = null
+    window.removeEventListener('auth:expired', stopPolling)
 })
 
 defineExpose({openNotify, unread})
@@ -205,7 +217,7 @@ defineExpose({openNotify, unread})
                 :total="notifyTotal"
                 layout="prev, pager, next"
                 small
-                @current-change="loadNotify"
+                @current-change="onNotifyPageChange"
             />
         </div>
     </el-drawer>

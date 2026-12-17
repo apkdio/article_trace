@@ -1,5 +1,5 @@
 <script setup>
-import {nextTick, onMounted, ref} from 'vue'
+import {nextTick, ref} from 'vue'
 import {ChatDotRound, Clock, Close, Delete, Plus} from '@element-plus/icons-vue'
 import {askAgentStream, deleteSession, getAgentHealth, getSessionMessages, listSessions} from "@/api/agent.js";
 import {errorText} from "@/utils/errorText.js";
@@ -23,24 +23,31 @@ const loadingHistory = ref(false)
 // enabled 是 Java 侧总开关，ok 由 agent 上报（问答依赖的 LLM 不可用时为 false）；
 // 只看 enabled 会让「搜索能用、问答没模型」的部署上问答入口亮着却一点就报错
 const agentEnabled = ref(null)
+let healthPromise = null
 
-onMounted(async () => {
-    try {
-        const res = await getAgentHealth()
-        agentEnabled.value = res?.code === 0
-            && res?.data?.enabled === true
-            && res?.data?.ok === true
-    } catch (e) {
-        // 后端不可达 / 未登录等：按未启用处理，避免弹出错误
-        agentEnabled.value = false
-    }
-})
+// 首次展开聊天窗时才探测；失败按未启用处理，不弹错误
+function ensureAgentHealth() {
+    if (agentEnabled.value !== null || healthPromise) return
+    healthPromise = getAgentHealth()
+        .then((res) => {
+            agentEnabled.value = res?.code === 0
+                && res?.data?.enabled === true
+                && res?.data?.ok === true
+        })
+        .catch(() => {
+            agentEnabled.value = false
+        })
+        .finally(() => {
+            healthPromise = null
+        })
+}
 
 function toggle() {
     open.value = !open.value
     if (open.value) {
         showHistory.value = false
         scrollToBottom()
+        ensureAgentHealth()
     }
 }
 

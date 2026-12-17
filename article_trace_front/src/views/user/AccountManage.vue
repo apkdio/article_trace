@@ -1,6 +1,7 @@
 <script setup>
 import {Delete, Timer, User, Top, Bottom} from '@element-plus/icons-vue'
-import {onMounted, ref} from 'vue'
+import {onMounted} from 'vue'
+import {usePagedList} from '@/utils/useRequestSeq.js'
 import {changeType, checkType, getAllAccountsService} from "@/api/user.js";
 import defaultAvatar from "@/assets/defaultLogo.jpg";
 import {userInfoStore} from "@/stores/userInfo.js";
@@ -12,11 +13,22 @@ import {notifyApiError} from "@/utils/requestError.js";
 import PageHeader from "@/components/PageHeader.vue";
 import StatCard from "@/components/StatCard.vue";
 
-const accountData = ref([])
-const isLoading = ref(true)
-const pageNum = ref(1)
-const total = ref(0)
-const pageSize = ref(10) // 默认 10 条更适合管理页
+const {
+  items: accountData,
+  total,
+  pageNum,
+  pageSize,
+  loading: isLoading,
+  load: getAccounts,
+  onSizeChange,
+  onCurrentChange,
+} = usePagedList(
+  ({pageNum, pageSize}) => getAllAccountsService(pageNum, pageSize),
+  {
+    onBusinessError: (res) => ElMessage.error(errorText(res.message, '数据获取失败！')),
+    onError: (error) => notifyApiError(error, "数据获取失败！"),
+  }
+)
 
 onMounted(() => {
   if (!checkType(MASTER_ROLES)) {
@@ -26,36 +38,10 @@ onMounted(() => {
   getAccounts()
 })
 
-const getAccounts = async () => {
-  isLoading.value = true
-  try {
-    const data = await getAllAccountsService(pageNum.value, pageSize.value)
-    if (data.code === 0) {
-      accountData.value = data.data.items
-      total.value = data.data.total
-    } else {
-      ElMessage.error(errorText(data.message, '数据获取失败！'))
-    }
-  } catch (error) {
-    notifyApiError(error, "数据获取失败！")
-  } finally {
-    isLoading.value = false
-  }
-}
-
 const deleteAccount = async (id, username) => {
   if (await confirmDeleteAccount(id, username)) {
     await getAccounts()
   }
-}
-
-const onSizeChange = (size) => {
-  pageSize.value = size
-  getAccounts()
-}
-const onCurrentChange = (num) => {
-  pageNum.value = num
-  getAccounts()
 }
 
 const changeUserType = (id, type) => {

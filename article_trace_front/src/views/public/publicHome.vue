@@ -5,11 +5,8 @@ import {userInfoStore} from "@/stores/userInfo.js";
 import {themeStore} from "@/stores/theme.js";
 import avatar from "@/assets/defaultLogo.jpg";
 import cover from "@/assets/defaultCover.jpg"
-import {
-  getMasterInfoService,
-  getPublicArticlesService,
-  getTopArticlesService
-} from "@/api/article.js";
+import {getPublicArticlesService} from "@/api/article.js";
+import {publicDataStore} from "@/stores/publicData.js";
 import router from "@/router/index.js";
 import {goPersonalCenter, logout as doLogout} from "@/utils/auth.js";
 import {searchConditions} from "@/stores/searchConditions.js";
@@ -21,6 +18,7 @@ import AuthorCard from "@/components/AuthorCard.vue";
 import {getSiteFeatures} from "@/api/site.js";
 import {ROLE_LABELS, ROLE_TAG_TYPES} from "@/constants/role.js";
 import {notifyApiError} from "@/utils/requestError.js";
+import {useRequestSeq} from "@/utils/useRequestSeq.js";
 
 const loading = ref(true)
 const topArticleLoading = ref(true)
@@ -29,7 +27,7 @@ const isLogin = computed(() => Boolean(userInfoStore().id))
 const pageSize = ref(10)
 const pageNum = ref(1)
 const total = ref()
-const masterInfo = ref({})
+const masterInfo = computed(() => publicData.masterInfo)
 const masterLoading = ref(true)
 
 const searchCondition = ref({
@@ -43,7 +41,8 @@ const searchCondition = ref({
 // 模拟数据
 const articleList = ref([])
 
-const topArticles = ref()
+const publicData = publicDataStore()
+const topArticles = computed(() => publicData.hotArticles)
 
 // 站名与 logo 由后端开关决定：线上做个人备案时页头不露 logo、站名换成备案名，
 // 避免与备案信息看起来不一致。本地不配就是原样（文迹 + 显 logo）
@@ -72,24 +71,18 @@ onMounted(() => {
 
 const getMasterInfo = async () => {
   try {
-    const masterData = await getMasterInfoService()
-    if (masterData.code === 0) {
-      masterInfo.value = masterData.data
-    } else {
-      ElMessage.error("获取站长信息失败！")
-    }
+    await publicData.loadMasterInfo()
   } catch (err) {
-    notifyApiError(err, "服务器响应失败！")
+    notifyApiError(err, "获取站长信息失败！")
   } finally {
     masterLoading.value = false
   }
-
 }
 /** 竞态守卫：只有「最后一次」请求的响应允许落地，迟到的旧响应直接丢弃 */
-let listRequestSeq = 0
+const {next: nextListSeq, isLatest: isLatestList} = useRequestSeq()
 
 const getArticles = async () => {
-  const seq = ++listRequestSeq
+  const seq = nextListSeq()
   loading.value = true
   searchCondition.value.pageNum = pageNum.value
   searchCondition.value.pageSize = pageSize.value
@@ -102,7 +95,7 @@ const getArticles = async () => {
   searchConditions().clear()
   try {
     const data = await getPublicArticlesService(searchCondition.value)
-    if (seq !== listRequestSeq) return
+    if (!isLatestList(seq)) return
     if (data.code === 0) {
       articleList.value = data.data.items
       total.value = data.data.total
@@ -111,12 +104,12 @@ const getArticles = async () => {
       total.value = 0
     }
   } catch (e) {
-    if (seq !== listRequestSeq) return
+    if (!isLatestList(seq)) return
     articleList.value = []
     total.value = 0
     notifyApiError(e, "服务器响应失败！")
   } finally {
-    if (seq === listRequestSeq) loading.value = false
+    if (isLatestList(seq)) loading.value = false
   }
 }
 
@@ -128,14 +121,9 @@ const searchArticles = () => {
 
 const getTopArticles = async () => {
   try {
-    const data = await getTopArticlesService()
-    if (data.code === 0) {
-      topArticles.value = data.data
-    } else {
-      ElMessage.error("获取热门文章失败！")
-    }
+    await publicData.loadHotArticles()
   } catch (e) {
-    notifyApiError(e, "服务器响应失败！")
+    notifyApiError(e, "获取热门文章失败！")
   } finally {
     topArticleLoading.value = false
   }

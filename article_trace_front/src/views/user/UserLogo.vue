@@ -7,6 +7,7 @@ import {removeUserLogoService, submitUserLogoService} from "@/api/user.js";
 import {getMyAvatarApply} from "@/api/avatar.js";
 import {errorText} from "@/utils/errorText.js";
 import {notifyApiError} from "@/utils/requestError.js";
+import {useRequestSeq} from "@/utils/useRequestSeq.js";
 import {checkImageFile, CROP_PRESETS, isAllowedImageType} from "@/utils/upload.js";
 import {AVATAR_MAX_SIZE, AVATAR_MAX_SIZE_TEXT, SOURCE_IMAGE_MAX_SIZE, SOURCE_IMAGE_MAX_SIZE_TEXT} from "@/constants/limits.js";
 import PageHeader from "@/components/PageHeader.vue";
@@ -50,7 +51,6 @@ onMounted(() => {
   window.addEventListener('auth:user-refreshed', refreshAfterUserRefresh)
 })
 onBeforeUnmount(() => {
-  myApplySeq += 1
   if (previewUrl) {
     URL.revokeObjectURL(previewUrl)
     previewUrl = ''
@@ -70,15 +70,15 @@ const loadValue = async (maxAge = 0) => {
   imgKey.value = userInfoStore().userPic
 }
 
-let myApplySeq = 0
+const {next: nextApplySeq, isLatest: isLatestApply} = useRequestSeq()
 const loadMyApply = async () => {
-  const seq = ++myApplySeq
+  const seq = nextApplySeq()
   try {
     const res = await getMyAvatarApply()
-    if (seq !== myApplySeq) return
+    if (!isLatestApply(seq)) return
     myApply.value = (res.code === 0) ? (res.data || null) : null
   } catch (err) {
-    if (seq !== myApplySeq) return
+    if (!isLatestApply(seq)) return
     // 拿不到状态不该阻断页面，按「无提交记录」处理
     myApply.value = null
   }

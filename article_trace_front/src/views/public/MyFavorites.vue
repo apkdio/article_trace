@@ -9,6 +9,7 @@ import {formatDate} from "@/utils/date.js"
 import {errorText} from "@/utils/errorText.js"
 import {notifyApiError} from "@/utils/requestError.js"
 import {useActionGuard} from "@/utils/actionGuard.js"
+import {useRequestSeq} from "@/utils/useRequestSeq.js"
 
 const loading = ref(true)
 const favorites = ref([])
@@ -23,10 +24,10 @@ const submittedKeyword = ref('')
 const {busyKey, run} = useActionGuard()
 
 // 竞态守卫：只有最后一次请求的响应允许落地
-let requestSeq = 0
+const {next: nextRequestSeq, isLatest: isLatestRequest} = useRequestSeq()
 
 const load = async () => {
-  const seq = ++requestSeq
+  const seq = nextRequestSeq()
   loading.value = true
   const keyword = search.value.trim()
   try {
@@ -36,7 +37,7 @@ const load = async () => {
       search: keyword || undefined,
       searchType: keyword ? searchType.value : undefined
     })
-    if (seq !== requestSeq) return
+    if (!isLatestRequest(seq)) return
     submittedKeyword.value = keyword
     if (res.code === 0) {
       favorites.value = res.data.items || []
@@ -47,13 +48,13 @@ const load = async () => {
       ElMessage.error(errorText(res.message, '加载收藏失败！'))
     }
   } catch (e) {
-    if (seq !== requestSeq) return
+    if (!isLatestRequest(seq)) return
     submittedKeyword.value = keyword
     favorites.value = []
     total.value = 0
     notifyApiError(e, '服务器响应失败！')
   } finally {
-    if (seq === requestSeq) loading.value = false
+    if (isLatestRequest(seq)) loading.value = false
   }
 }
 

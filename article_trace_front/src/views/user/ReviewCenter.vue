@@ -29,21 +29,22 @@ const totalPending = computed(() => reviewSummary.total())
 
 const countOf = (key) => reviewSummary.counts[key] || 0
 
-/** 拉一次计数。面板处置完也调它，所以菜单角标与左侧列表同时更新 */
-const loadSummary = async () => {
+/** 拉一次计数。面板处置完强制刷新，菜单角标与左侧列表同时更新 */
+const loadSummary = async ({force = false, maxAge = 0} = {}) => {
   loading.value = true
   try {
-    await reviewSummary.refresh()
+    await reviewSummary.refresh({force, maxAge})
   } finally {
     loading.value = false
   }
 }
+const refreshSummary = () => loadSummary({force: true})
 
-onMounted(loadSummary)
+onMounted(() => loadSummary({maxAge: 30_000}))
 
-// 切换类型时重新取一次计数：上一步刚处置掉的东西不该还挂在角标上
+// 切换类型且缓存过期才重拉，避免每次切 tab 都发一次相同计数请求
 watch(activeType, () => {
-  loadSummary()
+  loadSummary({maxAge: 30_000})
 })
 </script>
 
@@ -65,17 +66,17 @@ watch(activeType, () => {
           <span v-if="countOf(type.key) > 0" class="type-badge">{{ countOf(type.key) > 99 ? '99+' : countOf(type.key) }}</span>
         </div>
         <div class="type-total">合计待办 {{ totalPending }}</div>
-        <el-button class="type-refresh" size="small" :icon="Refresh" @click="loadSummary">刷新计数</el-button>
+        <el-button class="type-refresh" size="small" :icon="Refresh" @click="refreshSummary">刷新计数</el-button>
       </aside>
 
       <section class="panel-area">
         <!-- 四个面板的过渡交给 .panel-area > * 的 CSS 入场动画（见下）：
              用 <transition mode="out-in"> 包 v-if 链时，leave 会卡住、新旧面板同时留在 DOM 里 -->
-        <ArticleReviewPanel v-if="activeType === 'article'" @handled="loadSummary"/>
-        <AvatarReview v-else-if="activeType === 'avatar'" :embedded="true" @handled="loadSummary"/>
-        <AuthorApplyPanel v-else-if="activeType === 'authorApply'" @handled="loadSummary"/>
-        <ProfileReviewPanel v-else-if="activeType === 'profile'" @handled="loadSummary"/>
-        <ReportManage v-else :embedded="true" @handled="loadSummary"/>
+        <ArticleReviewPanel v-if="activeType === 'article'" @handled="refreshSummary"/>
+        <AvatarReview v-else-if="activeType === 'avatar'" :embedded="true" @handled="refreshSummary"/>
+        <AuthorApplyPanel v-else-if="activeType === 'authorApply'" @handled="refreshSummary"/>
+        <ProfileReviewPanel v-else-if="activeType === 'profile'" @handled="refreshSummary"/>
+        <ReportManage v-else :embedded="true" @handled="refreshSummary"/>
       </section>
     </div>
   </div>

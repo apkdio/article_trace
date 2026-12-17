@@ -1,8 +1,8 @@
 import {defineStore} from "pinia";
 import {ref} from "vue";
 import request from "@/utils/request.js";
-import {getAllCategories} from "@/api/category.js";
 import {getUserNowPicSrc} from "@/api/user.js";
+import {categoryStore} from "@/stores/category.js";
 import {sessionStore} from "@/stores/session.js";
 import {clearLogoutPending, isLogoutPending, resetAuthHandled} from "@/utils/session.js";
 
@@ -192,8 +192,8 @@ export const userInfoStore
         }
 
         function fetchCategories() {
-            return getAllCategories().then(result => {
-                categories.value = result.data.length
+            return categoryStore().load().then(list => {
+                categories.value = list.length
             })
         }
         function fetchArticlesCount() {

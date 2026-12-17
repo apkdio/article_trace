@@ -4,6 +4,7 @@ import {getMyApply, submitAuthorApply} from "@/api/apply.js";
 import PageHeader from "@/components/PageHeader.vue";
 import {errorText} from "@/utils/errorText.js";
 import {notifyApiError} from "@/utils/requestError.js";
+import {useRequestSeq} from "@/utils/useRequestSeq.js";
 import {EditPen} from '@element-plus/icons-vue'
 
 const loading = ref(true)
@@ -11,23 +12,23 @@ const submitting = ref(false)
 const apply = ref(null)
 const reason = ref('')
 
-let loadSeq = 0
+const {next: nextLoadSeq, isLatest: isLatestLoad} = useRequestSeq()
 const load = async ({silent = false} = {}) => {
-    const seq = ++loadSeq
+    const seq = nextLoadSeq()
     if (!silent) loading.value = true
     try {
         const res = await getMyApply()
-        if (seq !== loadSeq) return
+        if (!isLatestLoad(seq)) return
         if (res.code === 0) {
             apply.value = res.data
         } else if (!silent) {
             ElMessage.error(errorText(res.message, '加载申请状态失败'))
         }
     } catch (e) {
-        if (seq !== loadSeq) return
+        if (!isLatestLoad(seq)) return
         if (!silent) notifyApiError(e, '加载申请状态失败')
     } finally {
-        if (seq === loadSeq) loading.value = false
+        if (isLatestLoad(seq)) loading.value = false
     }
 }
 
@@ -59,7 +60,6 @@ onMounted(() => {
     window.addEventListener('auth:user-refreshed', reloadAfterUserRefresh)
 })
 onBeforeUnmount(() => {
-    loadSeq += 1
     window.removeEventListener('auth:user-refreshed', reloadAfterUserRefresh)
 })
 </script>

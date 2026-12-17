@@ -1,7 +1,8 @@
 <script setup>
 import {Delete, Edit, Collection, UserFilled, Timer, Plus, Refresh} from '@element-plus/icons-vue'
-import {addCategory, deleteCategory, getAllCategories, updateCategory} from "@/api/category.js"
+import {addCategory, deleteCategory, updateCategory} from "@/api/category.js"
 import {onMounted, ref, computed} from 'vue'
+import {categoryStore} from "@/stores/category.js";
 import {userInfoStore} from "@/stores/userInfo.js";
 import {checkPersonInfo} from "@/api/checkPersonInfo.js";
 import router from "@/router/index.js";
@@ -14,7 +15,8 @@ import {checkType} from "@/api/user.js";
 import {ROLE, STAFF_ROLES} from "@/constants/role.js";
 import {CATEGORY_ALIAS_MAX_LENGTH, CATEGORY_NAME_MAX_LENGTH} from "@/constants/limits.js";
 
-const categories = ref([])
+const categoriesStore = categoryStore()
+const categories = computed(() => categoriesStore.list)
 const categoryRef = ref()
 const isLoading = ref(true)
 const showAddCategory = ref(false)
@@ -47,16 +49,17 @@ onMounted(() => {
   }
 })
 
-const getCategories = async () => {
+const loadCategories = async (force = false) => {
   try {
-    const data = await getAllCategories()
-    categories.value = data.data
+    await categoriesStore.load({force})
   } catch (error) {
     notifyApiError(error, "数据获取失败！")
   } finally {
     isLoading.value = false
   }
 }
+const getCategories = () => loadCategories()
+const refreshCategories = () => loadCategories(true)
 
 function addOrUpdate() {
   categoryRef.value.validate((valid) => {
@@ -67,7 +70,7 @@ function addOrUpdate() {
           ElMessage.success("操作成功！")
           showAddCategory.value = false
           clearInfo()
-          getCategories()
+          refreshCategories()
         } else {
           if (typeof result.message === 'string') {
             ElMessage.error(result.message)
@@ -102,7 +105,7 @@ function deleteObject(id) {
       const res = await deleteCategory(id)
       if (res.code === 0) {
         ElMessage.success("删除成功")
-        getCategories()
+        refreshCategories()
       } else {
         ElMessage.error(errorText(res.message, "删除失败！"))
       }
@@ -130,7 +133,7 @@ const handleClose = (done) => {
   <div class="category-manage-main">
     <PageHeader title="文章分类管理">
       <template #actions>
-        <el-button :icon="Refresh" circle @click="getCategories" title="刷新数据"/>
+        <el-button :icon="Refresh" circle @click="refreshCategories" title="刷新数据"/>
         <el-button type="primary" :icon="Plus" size="large" @click="showAddCategory=true;state=1">新增分类</el-button>
       </template>
     </PageHeader>

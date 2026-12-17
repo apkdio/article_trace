@@ -14,6 +14,7 @@ import {
 } from '@/api/article.js'
 import {startVersionWatch} from '@/utils/versionWatch.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
+import {usePagedList} from '@/utils/useRequestSeq.js'
 import SessionExpiryChip from '@/components/SessionExpiryChip.vue'
 import {ARTICLE_STATE} from '@/constants/articleState.js'
 
@@ -21,13 +22,8 @@ import {ARTICLE_STATE} from '@/constants/articleState.js'
  * 审核中心 · 待审文章面板。
  */
 
-const loading = ref(false)
 // 处置完通知外层刷新待办数（否则角标要等下一次拉取才掉）
 const emit = defineEmits(['handled'])
-const items = ref([])
-const total = ref(0)
-const pageNum = ref(1)
-const pageSize = ref(10)
 const previewVisible = ref(false)
 const previewRow = ref({})
 const previewContentRef = ref()
@@ -38,6 +34,31 @@ const {busyKey, isBusy, run} = useActionGuard()
 // 列表加载后作者又改过稿：轮询发现版本变化就标出来并禁用这一行的审核，避免白审
 const stale = ref({})
 let stopVersionWatch = null
+const {
+  items,
+  total,
+  pageNum,
+  pageSize,
+  loading,
+  load,
+  onSizeChange,
+  onCurrentChange,
+} = usePagedList(
+  ({pageNum, pageSize}) => getArticleWithConditionsMaster({
+    pageNum,
+    pageSize,
+    state: ARTICLE_STATE.PENDING,
+    searchType: 0,
+  }),
+  {
+    clearOnBusinessError: true,
+    onSuccess: () => {
+      stale.value = {}
+    },
+    onBusinessError: (res) => ElMessage.error(errorText(res.message, '待审列表加载失败！')),
+    onError: (err) => notifyApiError(err, '待审列表加载失败！'),
+  }
+)
 
 // 当前占着哪篇文章的审核（后端 TTL 10 分钟）：同一时间只让一个站长审同一篇
 const lockedId = ref(null)
@@ -72,33 +93,6 @@ watch(previewVisible, (visible) => {
   if (!visible) releaseLock()
 })
 
-const load = async () => {
-  loading.value = true
-  try {
-    const res = await getArticleWithConditionsMaster({
-      pageNum: pageNum.value,
-      pageSize: pageSize.value,
-      state: ARTICLE_STATE.PENDING,
-      searchType: 0
-    })
-    if (res.code === 0) {
-      items.value = res.data?.items || []
-      total.value = res.data?.total || 0
-      stale.value = {}
-    } else {
-      items.value = []
-      total.value = 0
-      // 后端出错时 message 可能是对象（GlobalExceptionHandler 包成 {error:…}）；
-      // 以前这里静默清空，页面看上去只是“没有待审”，排查时无从下手
-      ElMessage.error(errorText(res.message, '待审列表加载失败！'))
-    }
-  } catch (err) {
-    notifyApiError(err, '待审列表加载失败！')
-  } finally {
-    loading.value = false
-  }
-}
-
 const checkVersions = async () => {
   const rows = items.value.filter(row => row.id != null)
   if (!rows.length) return
@@ -107,17 +101,19 @@ const checkVersions = async () => {
   const latest = new Map(res.data.map(item => [item.id, item]))
   const next = {...stale.value}
   let changed = false
+  let newlyStale = false
   rows.forEach(row => {
     const current = latest.get(row.id)
     if (current && row.version != null && current.version !== row.version) {
       // 存下最新状态：state 变了是多审核（被别的站长处理），没变是作者又改了稿
+      if (next[row.id] !== current.state) newlyStale = true
       next[row.id] = current.state
       changed = true
     }
   })
   if (changed) {
     stale.value = next
-    ElMessage.warning('有待审文章在你查看后被修改或处理，请刷新列表')
+    if (newlyStale) ElMessage.warning('有待审文章在你查看后被修改或处理，请刷新列表')
   }
 }
 
@@ -129,16 +125,6 @@ onBeforeUnmount(() => {
   if (stopVersionWatch) stopVersionWatch()
   releaseLock()
 })
-
-const onCurrentChange = (num) => {
-  pageNum.value = num
-  load()
-}
-const onSizeChange = (size) => {
-  pageSize.value = size
-  pageNum.value = 1
-  load()
-}
 
 const openPreview = async (row) => {
   // 已失效的行只看不占（审核按钮本来也禁用了）
@@ -171,8 +157,8 @@ const approve = (row) => run(`approve:${row.id}`, async () => {
     const res = await assessArticleService(row.id, ARTICLE_STATE.PUBLISHED, undefined, row.version)
     if (res.code === 0) {
       ElMessage.success('已通过！')
-      await load()
       emit('handled')
+      await load()
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
@@ -213,8 +199,8 @@ const reject = (row) => run(`reject:${row.id}`, async () => {
     const res = await assessArticleService(row.id, ARTICLE_STATE.REJECTED, value.trim(), row.version)
     if (res.code === 0) {
       ElMessage.success('已驳回！')
-      await load()
       emit('handled')
+      await load()
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }

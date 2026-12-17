@@ -9,6 +9,7 @@ import {errorText} from '@/utils/errorText.js'
 import {handleActionError, notifyApiError} from '@/utils/requestError.js'
 import router from '@/router/index.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
+import {usePagedList} from '@/utils/useRequestSeq.js'
 import {FILTER_TO_STATUS} from '@/constants/applyStatus.js'
 import {ARTICLE_STATE} from '@/constants/articleState.js'
 
@@ -18,47 +19,33 @@ const {busyKey, isBusy, run} = useActionGuard()
 /** 举报对象类型的中文名 */
 const TARGET_LABEL = {article: '文章', comment: '评论', user: '用户'}
 
-const loading = ref(false)
 // 处置完通知外层刷新待办数（菜单角标与左侧列表共用一份计数）
 const emit = defineEmits(['handled'])
 // 嵌在审核中心子面板里时不要自己的标题（否则子面板被压得没空间）
 defineProps({embedded: {type: Boolean, default: false}})
-const items = ref([])
-const total = ref(0)
-const pageNum = ref(1)
-const pageSize = ref(10)
 const filter = ref('pending')
-
-const load = async () => {
-  loading.value = true
-  try {
-    const res = await listReports(FILTER_TO_STATUS[filter.value], pageNum.value, pageSize.value)
-    if (res.code === 0) {
-      items.value = res.data?.items || []
-      total.value = res.data?.total || 0
-    } else {
-      ElMessage.error(errorText(res.message, '获取失败！'))
-    }
-  } catch (err) {
-    notifyApiError(err, '数据获取失败！')
-  } finally {
-    loading.value = false
+const {
+  items,
+  total,
+  pageNum,
+  pageSize,
+  loading,
+  load,
+  onSizeChange,
+  onCurrentChange,
+  resetPage,
+} = usePagedList(
+  ({pageNum, pageSize}) => listReports(FILTER_TO_STATUS[filter.value], pageNum, pageSize),
+  {
+    onBusinessError: (res) => ElMessage.error(errorText(res.message, '获取失败！')),
+    onError: (err) => notifyApiError(err, '数据获取失败！'),
   }
-}
+)
 
 onMounted(load)
 
-const onSizeChange = (size) => {
-  pageSize.value = size
-  pageNum.value = 1
-  load()
-}
-const onCurrentChange = (num) => {
-  pageNum.value = num
-  load()
-}
 const onFilterChange = () => {
-  pageNum.value = 1
+  resetPage()
   load()
 }
 
@@ -83,8 +70,8 @@ const removeComment = (row) => run(`comment:${row.id}`, () => ElMessageBox.confi
     const res = await deleteCommentService(row.targetId, row.targetParentId)
     if (res.code === 0) {
       ElMessage.success('评论已删除！')
-      await load()
       emit('handled')
+      await load()
     } else {
       ElMessage.error(errorText(res.message, '删除失败！'))
     }
@@ -105,8 +92,8 @@ const takeDownArticle = (row) => run(`takeDown:${row.id}`, () => ElMessageBox.pr
     const res = await assessArticleService(row.targetId, ARTICLE_STATE.REJECTED, value.trim())
     if (res.code === 0) {
       ElMessage.success('文章已下架！')
-      await load()
       emit('handled')
+      await load()
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
@@ -120,8 +107,8 @@ const dispose = (row) => run(`dispose:${row.id}`, () => ElMessageBox.confirm(
     const res = await handleReport(row.id, true)
     if (res.code === 0) {
       ElMessage.success('已处置！')
-      await load()
       emit('handled')
+      await load()
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
@@ -135,8 +122,8 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.confirm(
     const res = await handleReport(row.id, false)
     if (res.code === 0) {
       ElMessage.success('已驳回！')
-      await load()
       emit('handled')
+      await load()
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }

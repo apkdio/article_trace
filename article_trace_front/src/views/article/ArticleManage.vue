@@ -9,7 +9,8 @@ import {nextTick, onBeforeUnmount, onMounted, computed, ref, watch} from 'vue'
 import TipTapEditor from '@/components/editor/TipTapEditor.vue'
 import {clearDraft, loadDraft, saveDraft} from '@/utils/articleDraft.js'
 import SessionExpiryChip from '@/components/SessionExpiryChip.vue'
-import {addCategory, getAllCategories} from "@/api/category.js";
+import {addCategory} from "@/api/category.js";
+import {categoryStore} from "@/stores/category.js";
 import {
   addArticleService, deleteArticleService,
   getArticleHistoryService, getArticleHistoryVersionService,
@@ -39,13 +40,15 @@ import {
 import {confirmCompleteProfile, promptMasterPassword} from "@/utils/confirm.js";
 import {errorText} from "@/utils/errorText.js";
 import {notifyApiError} from "@/utils/requestError.js";
+import {useRequestSeq} from "@/utils/useRequestSeq.js";
 import {startVersionWatch} from "@/utils/versionWatch.js";
 import {renderMathIn, renderTex} from "@/utils/mathRender.js";
 import PageHeader from "@/components/PageHeader.vue";
 import ImageCropper from "@/components/ImageCropper.vue";
 
 
-const categories = ref([])
+const categoriesStore = categoryStore()
+const categories = computed(() => categoriesStore.list)
 const articles = ref([])
 const isLoading = ref(true)
 const conditionRef = ref({})
@@ -276,10 +279,9 @@ onMounted(() => {
   }
 })
 
-const getCategories = async () => {
+const getCategories = async (force = false) => {
   try {
-    const data = await getAllCategories()
-    categories.value = data.data
+    await categoriesStore.load({force})
   } catch (error) {
     notifyApiError(error, "数据获取失败！")
   }
@@ -310,7 +312,7 @@ const quickAddCategory = () => {
         return
       }
       // 新增接口不回传 id，刷新列表后按名字找回它并选中
-      await getCategories()
+      await getCategories(true)
       const created = categories.value.find((c) => c.categoryName === categoryName)
       if (created) {
         articleModel.value.categoryId = created.id
@@ -337,10 +339,10 @@ const onCurrentChange = (num) => {
 }
 
 /** 竞态守卫：只有「最后一次」请求的响应允许落地，迟到的旧响应直接丢弃 */
-let listRequestSeq = 0
+const {next: nextListSeq, isLatest: isLatestList} = useRequestSeq()
 
 const getArticles = async () => {
-  const seq = ++listRequestSeq
+  const seq = nextListSeq()
   isLoading.value = true
   conditions.value.pageNum = pageNum.value
   conditions.value.pageSize = pageSize.value
@@ -349,7 +351,7 @@ const getArticles = async () => {
     let data;
     if (userType === 0) data = await getArticleWithConditionsMaster(conditions.value)
     else data = await getArticleWithConditions(conditions.value)
-    if (seq !== listRequestSeq) return
+    if (!isLatestList(seq)) return
     if (data.code === 0) {
       articles.value = data.data.items
       total.value = data.data.total
@@ -358,10 +360,10 @@ const getArticles = async () => {
       total.value = 0
     }
   } catch (error) {
-    if (seq !== listRequestSeq) return
+    if (!isLatestList(seq)) return
     notifyApiError(error, "数据获取失败！")
   } finally {
-    if (seq === listRequestSeq) isLoading.value = false
+    if (isLatestList(seq)) isLoading.value = false
   }
 }
 

@@ -13,9 +13,9 @@ import {
   addViewService, deleteCommentService,
   getArticleDetail,
   getCommentsService,
-  getTopArticlesService,
   getWriterInfoService
 } from "@/api/article.js";
+import {publicDataStore} from "@/stores/publicData.js";
 import router from "@/router/index.js";
 import {formatDate} from "@/utils/date.js";
 import TopArticlesList from "@/components/TopArticlesList.vue";
@@ -28,6 +28,7 @@ import {getSiteFeatures} from "@/api/site.js";
 import {renderMathIn} from "@/utils/mathRender.js";
 import {errorText} from "@/utils/errorText.js";
 import {notifyApiError} from "@/utils/requestError.js";
+import {useRequestSeq} from "@/utils/useRequestSeq.js";
 import {
   favoriteArticleService,
   likeArticleService,
@@ -43,6 +44,7 @@ const loading = ref(true)
 const topArticleLoading = ref(true)
 const commentTotal = ref(0)
 const comments = ref([])
+const commentsLoading = ref(false)
 const commentConditions = ref({
   articleId: props.id,
   pageNum: 1,
@@ -55,11 +57,12 @@ const writerInfo = ref({})
 const writerLoading = ref(true)
 // 登录态跟随统一 store，401/登出清理后自动收起用户区
 const isLogin = computed(() => Boolean(userInfoStore().id))
-const topArticles = ref()
+const publicData = publicDataStore()
+const topArticles = computed(() => publicData.hotArticles)
 // 切文章/重新加载文章时递增，用来作废旧文章的在途请求（互动/正文/作者/评论）
 let articleEpoch = 0
 // 同一篇文章内评论分页/增删也会重发，用序号保证只落下最后一次评论响应
-let commentRequestSeq = 0
+const {next: nextCommentSeq, isLatest: isLatestComment} = useRequestSeq()
 const {busyKey, run, reset} = useActionGuard()
 
 // ---- 阅读辅助：目录 / 进度条 / 代码块复制 ----
@@ -207,7 +210,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   articleEpoch += 1
-  commentRequestSeq += 1
   window.removeEventListener('scroll', updateReadingProgress)
   window.removeEventListener('resize', updateReadingProgress)
   tocObserver?.disconnect()
@@ -238,19 +240,27 @@ watch(() => props.id, (id) => {
 const getData = async () => {
   const articleId = props.id
   const epoch = articleEpoch
-  let writerName = null
+  let writerRequested = false
   try {
     const data = await getArticleDetail(articleId)
     if (epoch !== articleEpoch || props.id !== articleId) return
     if (data.code === 0) {
       articleInfo.value = data.data
       document.title = data.data.title ? data.data.title : "无标题"
-      // 公式在客户端渲染：存在对象里的是 LaTeX 原文，渲染结果不进存储、也不过后端白名单
+      // 正文到手先撤主区遮罩，公式/目录延后一帧装饰，不阻塞首屏
+      loading.value = false
+      const writerName = data.data.createUserName
+      if (writerName) {
+        writerRequested = true
+        loadWriter(writerName, epoch)
+      }
       await nextTick()
       if (epoch !== articleEpoch || props.id !== articleId) return
-      renderMathIn(contentRef.value)
-      setupReadingAids()
-      writerName = data.data.createUserName
+      requestAnimationFrame(() => {
+        if (epoch !== articleEpoch || props.id !== articleId) return
+        renderMathIn(contentRef.value)
+        setupReadingAids()
+      })
     } else {
       ElMessage.error(errorText(data.message, '获取文章失败！'))
     }
@@ -258,10 +268,11 @@ const getData = async () => {
     if (epoch !== articleEpoch || props.id !== articleId) return
     notifyApiError(e, "服务器响应失败！")
   } finally {
-    // 正文到手就撤主区遮罩：作者卡有自己的 writerLoading，不该拖着正文一起等
-    if (epoch === articleEpoch && props.id === articleId) loading.value = false
+    if (epoch === articleEpoch && props.id === articleId) {
+      loading.value = false
+      if (!writerRequested) writerLoading.value = false
+    }
   }
-  if (epoch === articleEpoch && props.id === articleId) loadWriter(writerName, epoch)
 }
 
 const loadWriter = async (username, epoch = articleEpoch) => {
@@ -285,11 +296,12 @@ const loadWriter = async (username, epoch = articleEpoch) => {
 
 const getComments = async () => {
   const epoch = articleEpoch
-  const seq = ++commentRequestSeq
+  const seq = nextCommentSeq()
   const conditions = {...commentConditions.value}
+  commentsLoading.value = true
   try {
     const data = await getCommentsService(conditions)
-    if (epoch !== articleEpoch || seq !== commentRequestSeq) return
+    if (epoch !== articleEpoch || !isLatestComment(seq)) return
     if (data.code === 0) {
       comments.value = data.data.items
       commentTotal.value = data.data.total
@@ -298,8 +310,10 @@ const getComments = async () => {
       commentTotal.value = 0
     }
   } catch (e) {
-    if (epoch !== articleEpoch || seq !== commentRequestSeq) return
+    if (epoch !== articleEpoch || !isLatestComment(seq)) return
     notifyApiError(e, "服务器响应失败！")
+  } finally {
+    if (epoch === articleEpoch && isLatestComment(seq)) commentsLoading.value = false
   }
 }
 
@@ -366,8 +380,7 @@ const onCurrentChange = (num) => {
 
 const getTopArticles = async () => {
   try {
-    const data = await getTopArticlesService()
-    if (data.code === 0) topArticles.value = data.data
+    await publicData.loadHotArticles()
   } catch (e) {
     console.error(e)
   } finally {
@@ -666,32 +679,35 @@ const pushSearch = (type) => {
 
               <div class="comment-pagination" v-if="commentTotal > 0">
                 <el-pagination small background layout="prev, pager, next" :total="commentTotal"
+                               :current-page="commentConditions.pageNum"
                                :page-size="commentConditions.pageSize" @current-change="onCurrentChange"/>
               </div>
 
-              <div class="comment-list" v-if="comments.length > 0">
-                <div v-for="item in comments" :key="item.id" class="comment-item">
-                  <el-avatar :size="40" :src="item.userPicThumbSrc || avatar"/>
-                  <div class="comment-main">
-                    <div class="comment-user-info">
-                      <span class="comment-nickname">{{ item.nickName }}</span>
-                      <span class="comment-time">{{ item.createTime }}</span>
-                      <span class="comment-email">< {{ item.email }} ></span>
+              <div class="comment-list" v-loading="commentsLoading">
+                <template v-if="comments.length > 0">
+                  <div v-for="item in comments" :key="item.id" class="comment-item">
+                    <el-avatar :size="40" :src="item.userPicThumbSrc || avatar"/>
+                    <div class="comment-main">
+                      <div class="comment-user-info">
+                        <span class="comment-nickname">{{ item.nickName }}</span>
+                        <span class="comment-time">{{ item.createTime }}</span>
+                        <span class="comment-email">< {{ item.email }} ></span>
+                      </div>
+                      <div class="comment-content">{{ item.content }}</div>
                     </div>
-                    <div class="comment-content">{{ item.content }}</div>
+                    <div class="comment-action">
+                      <ReportButton target-type="comment" :target-id="item.id" :owner-id="item.userId"/>
+                      <el-button
+                          v-if="isLogin && (userInfoStore().id === item.userId || userInfoStore().type === ROLE.MASTER || userInfoStore().id === articleInfo.createUser)"
+                          :icon="Delete" type="danger" link
+                          :disabled="busyKey != null" :loading="busyKey === `comment:${item.id}`"
+                          @click="DeleteComment(item.id)">删除
+                      </el-button>
+                    </div>
                   </div>
-                  <div class="comment-action">
-                    <ReportButton target-type="comment" :target-id="item.id" :owner-id="item.userId"/>
-                    <el-button
-                        v-if="isLogin && (userInfoStore().id === item.userId || userInfoStore().type === ROLE.MASTER || userInfoStore().id === articleInfo.createUser)"
-                        :icon="Delete" type="danger" link
-                        :disabled="busyKey != null" :loading="busyKey === `comment:${item.id}`"
-                        @click="DeleteComment(item.id)">删除
-                    </el-button>
-                  </div>
-                </div>
+                </template>
+                <el-empty v-else-if="!commentsLoading" description="暂无评论，快来抢沙发吧~" :image-size="80"/>
               </div>
-              <el-empty v-else description="暂无评论，快来抢沙发吧~" :image-size="80"/>
             </div>
           </div>
         </el-main>
@@ -1222,6 +1238,11 @@ const pushSearch = (type) => {
   // 评论区样式优化
   .comment-section {
     margin-top: 60px;
+
+    .comment-list {
+      position: relative;
+      min-height: 80px;
+    }
 
     .comment-divider {
       font-size: 18px;

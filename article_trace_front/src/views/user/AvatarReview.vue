@@ -7,52 +7,39 @@ import PageHeader from '@/components/PageHeader.vue'
 import {errorText} from '@/utils/errorText.js'
 import {handleActionError, notifyApiError} from '@/utils/requestError.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
+import {usePagedList} from '@/utils/useRequestSeq.js'
 import {FILTER_TO_STATUS} from '@/constants/applyStatus.js'
 
 // 提交锁：慢网下连点不再发第二次审核
 const {busyKey, isBusy, run} = useActionGuard()
 
-const loading = ref(false)
 // 处置完通知外层刷新待办数（菜单角标与左侧列表共用一份计数）
 const emit = defineEmits(['handled'])
 // 嵌在审核中心子面板里时不要自己的标题（否则子面板被压得没空间）
 defineProps({embedded: {type: Boolean, default: false}})
-const items = ref([])
-const total = ref(0)
-const pageNum = ref(1)
-const pageSize = ref(10)
 const filter = ref('pending')
-
-const load = async () => {
-  loading.value = true
-  try {
-    const res = await listAvatarApplies(FILTER_TO_STATUS[filter.value], pageNum.value, pageSize.value)
-    if (res.code === 0) {
-      items.value = res.data?.items || []
-      total.value = res.data?.total || 0
-    } else {
-      ElMessage.error(errorText(res.message, '获取失败！'))
-    }
-  } catch (err) {
-    notifyApiError(err, '数据获取失败！')
-  } finally {
-    loading.value = false
+const {
+  items,
+  total,
+  pageNum,
+  pageSize,
+  loading,
+  load,
+  onSizeChange,
+  onCurrentChange,
+  resetPage,
+} = usePagedList(
+  ({pageNum, pageSize}) => listAvatarApplies(FILTER_TO_STATUS[filter.value], pageNum, pageSize),
+  {
+    onBusinessError: (res) => ElMessage.error(errorText(res.message, '获取失败！')),
+    onError: (err) => notifyApiError(err, '数据获取失败！'),
   }
-}
+)
 
 onMounted(load)
 
-const onSizeChange = (size) => {
-  pageSize.value = size
-  pageNum.value = 1
-  load()
-}
-const onCurrentChange = (num) => {
-  pageNum.value = num
-  load()
-}
 const onFilterChange = () => {
-  pageNum.value = 1
+  resetPage()
   load()
 }
 
@@ -66,8 +53,8 @@ const approve = (row) => run(`approve:${row.id}`, () => ElMessageBox.confirm(
     const res = await reviewAvatarApply(row.id, true, null)
     if (res.code === 0) {
       ElMessage.success('已通过！')
-      await load()
       emit('handled')
+      await load()
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
@@ -88,8 +75,8 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
     const res = await reviewAvatarApply(row.id, false, value.trim())
     if (res.code === 0) {
       ElMessage.success('已拒绝！')
-      await load()
       emit('handled')
+      await load()
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }

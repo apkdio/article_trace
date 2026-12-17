@@ -1,11 +1,12 @@
 <script setup>
-import {onMounted, ref} from 'vue'
+import {onMounted} from 'vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import {CloseBold, Select} from '@element-plus/icons-vue'
 import {listApplies, reviewApply} from '@/api/apply.js'
 import {errorText} from '@/utils/errorText.js'
 import {handleActionError, notifyApiError} from '@/utils/requestError.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
+import {usePagedList} from '@/utils/useRequestSeq.js'
 import {APPLY_STATUS} from '@/constants/applyStatus.js'
 
 /**
@@ -14,43 +15,26 @@ import {APPLY_STATUS} from '@/constants/applyStatus.js'
  * 这段原先藏在「账号管理」页里——站长要审申请得先想到去那儿翻。
  * 接口不变：`/applyAuthor/manage/list` 与 `PATCH /applyAuthor/manage/review/{id}`。
  */
-const loading = ref(false)
 // 处置完通知外层刷新待办数
 const emit = defineEmits(['handled'])
-const items = ref([])
-const total = ref(0)
-const pageNum = ref(1)
-const pageSize = ref(10)
-
-const load = async () => {
-  loading.value = true
-  try {
-    const res = await listApplies(APPLY_STATUS.PENDING, pageNum.value, pageSize.value)
-    if (res.code === 0) {
-      items.value = res.data?.items || []
-      total.value = res.data?.total || 0
-    } else {
-      items.value = []
-      total.value = 0
-    }
-  } catch (err) {
-    notifyApiError(err, '数据获取失败！')
-  } finally {
-    loading.value = false
+const {
+  items,
+  total,
+  pageNum,
+  pageSize,
+  loading,
+  load,
+  onSizeChange,
+  onCurrentChange,
+} = usePagedList(
+  ({pageNum, pageSize}) => listApplies(APPLY_STATUS.PENDING, pageNum, pageSize),
+  {
+    clearOnBusinessError: true,
+    onError: (err) => notifyApiError(err, '数据获取失败！'),
   }
-}
+)
 
 onMounted(load)
-
-const onCurrentChange = (num) => {
-  pageNum.value = num
-  load()
-}
-const onSizeChange = (size) => {
-  pageSize.value = size
-  pageNum.value = 1
-  load()
-}
 
 const who = (row) => row.nickname || row.username || ('用户#' + row.userId)
 
@@ -65,8 +49,8 @@ const approve = (row) => run(`approve:${row.id}`, () => ElMessageBox.confirm(
     const res = await reviewApply(row.id, true, null)
     if (res.code === 0) {
       ElMessage.success('已通过！')
-      await load()
       emit('handled')
+      await load()
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
@@ -83,8 +67,8 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt('拒�
     const res = await reviewApply(row.id, false, value.trim())
     if (res.code === 0) {
       ElMessage.success('已拒绝！')
-      await load()
       emit('handled')
+      await load()
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
