@@ -1,0 +1,25 @@
+article_trace_back/src/main/java/com/articleTraceBack/mapper/ArticleInteractionMapper.java
+  s_ab74ea15e793d1::t_097f013ecfa711 59,61-63
+article_trace_back/src/test/java/com/articleTraceBack/ReaderInteractionControllerTest.java
+  s_ab74ea15e793d1::t_4cd282192fa48a 265-272
+  s_ab74ea15e793d1::t_43a638eef980c1 39
+article_trace_back/README.md
+  s_ab74ea15e793d1::t_dfc9a8375dc651 812
+  s_ab74ea15e793d1::t_e8a2aaedeb15e9 597
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "4a6f10df2ad8101373fc6c59578e6f0ae06c3a1e",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
