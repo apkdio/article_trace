@@ -56,9 +56,11 @@ public interface ArticleInteractionMapper {
 
     // ---- 我的收藏 ----
 
-    /** 我的收藏分页：只返回仍处于已发布状态的文章，按收藏时间倒序；search/searchType 口径同公开列表 */
+    /** 我的收藏分页：只返回仍处于已发布状态的文章，按收藏时间倒序；search/searchType 口径同公开列表；自带全站计数，不填当前用户状态 */
     @Select("select a.id, a.title, a.cover_img, a.category_id, a.views, a.create_time, " +
-            "IFNULL(c.category_name,'未分类') as categoryName, u.nickname as createUserName, f.create_time as favoriteTime " +
+            "IFNULL(c.category_name,'未分类') as categoryName, u.nickname as createUserName, f.create_time as favoriteTime, " +
+            "(select count(*) from article_like l where l.article_id = a.id) as likeCount, " +
+            "(select count(*) from article_favorite af where af.article_id = a.id) as favoriteCount " +
             "from article_favorite f " +
             "join article a on a.id = f.article_id " +
             "left join user u on u.id = a.create_user " +

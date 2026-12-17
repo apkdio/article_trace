@@ -594,7 +594,7 @@ notification:
 ### 13. 读者互动（点赞 / 收藏）
 
 - **写直接落 MySQL**：方法并在 `ArticleServiceImpl`（不另开服务，复用文章常量与关键词归一化）里，点赞 / 收藏用单条条件插入（`insert ... select ... from article where id=? and state=1`）：未发布与不存在同一句「文章不存在！」，不泄露未发布内容；与并发删文擦肩而过的外键失败也按「文章不存在！」处理；重复操作撞唯一索引 `DuplicateKeyException` 视为幂等成功；取消仍先校验已发布，再按 `(user_id, article_id)` 幂等删。
-- **计数实时 `COUNT`**：不引 Redis 缓冲（需要精确读回「我点过没有」且允许取消，量级也远小于浏览量）；详情接口把 `likeCount / favoriteCount / liked / favorited` 填进 `Article` 的瞬态字段，未登录固定 `false`。
+- **计数实时 `COUNT`**：不引 Redis 缓冲（需要精确读回「我点过没有」且允许取消，量级也远小于浏览量）；详情接口把 `likeCount / favoriteCount / liked / favorited` 填进 `Article` 的瞬态字段，未登录固定 `false`；我的收藏列表在 `findMyFavorites` 的列表 SQL 里直接带出全站 `likeCount / favoriteCount`，不填 `liked / favorited`，避免返回详情页专属状态及逐条回表查统计。
 - **我的收藏**：`GET /user/favorites`（挂在用户域，所有角色共用，默认需要登录）；`ArticleInteractionMapper.findMyFavorites / countMyFavorites` 联表 `article / user / category`，只返回 `a.state = 1` 且按收藏时间倒序；`search / searchType` 口径同公开列表（0 标题 / 1 作者，空串不过滤）；`total` 与列表同条件。
 - **鉴权**：`/user/favorites` 与点赞 / 收藏 / 评论等写接口默认需要登录，由 `TokenCheck` 做完整三层校验（JWT + Redis + 库身份），未登录或会话失效直接 401；公开阅读接口标 `@AllowAnonymous`。
 - **存量库升级**：新库由 `article_trace.sql` 初始化即包含两张表；存量库先执行 `scripts/migrate_article_interactions.sql`（`CREATE TABLE IF NOT EXISTS`，可重复执行）再发布后端，详见「部署」一节。
@@ -809,7 +809,7 @@ notification:
 | GET | `/user/writerInfo` | 作者信息（公开）；按昵称查头像、签名、发文数等 |
 | GET | `/user/masterInfo` | 站长信息（公开） |
 | GET | `/user/userInfo` | 获取个人信息 |
-| GET | `/user/favorites` | 我的收藏分页（需登录，所有角色共用）；按收藏时间倒序，`search / searchType`（0 标题 / 1 作者）可选，只返回已发布文章，每条带 `favoriteTime` |
+| GET | `/user/favorites` | 我的收藏分页（需登录，所有角色共用）；按收藏时间倒序，`search / searchType`（0 标题 / 1 作者）可选，只返回已发布文章，每条带 `favoriteTime / likeCount / favoriteCount`（不返回 `liked / favorited`） |
 | GET | `/user/nowLogo` | **只**取当前生效头像三个字段（`userPic` / `userPicSrc` / `userPicThumbSrc`），比 `userInfo` 轻；头像页提交/重置后、以及前端应用启动时回写 store 用它 |
 | PATCH | `/user/update` | 更新信息 |
 | PATCH | `/user/updateUserLogo` | 提交待审头像（进 avatar 桶并建待审记录，**不**直接改 `user_pic`；站长审批通过后才生效）|

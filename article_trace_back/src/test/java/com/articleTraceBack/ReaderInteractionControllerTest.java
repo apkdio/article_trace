@@ -36,6 +36,7 @@ import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -250,6 +251,7 @@ public class ReaderInteractionControllerTest {
         articleController.favorite(a1.getId());
         articleController.favorite(a3.getId());
         articleController.favorite(a2.getId());
+        articleController.like(a1.getId());
 
         PageBean<Article> all = userController.favorites(1, 10, null, null).getData();
         assertEquals(3, all.getTotal(), "草稿不进入收藏列表");
@@ -260,6 +262,14 @@ public class ReaderInteractionControllerTest {
         assertEquals(authorNick, firstItem.getCreateUserName());
         assertNotNull(firstItem.getCategoryName());
         assertEquals(0L, firstItem.getViews());
+        assertEquals(0L, firstItem.getLikeCount());
+        assertEquals(1L, firstItem.getFavoriteCount());
+        assertNull(firstItem.getLiked(), "收藏列表不返回详情页才需要的当前用户点赞状态");
+        assertNull(firstItem.getFavorited(), "收藏列表不返回详情页才需要的当前用户收藏状态");
+        Article likedFavorite = all.getItems().get(2);
+        assertEquals(a1.getId(), likedFavorite.getId());
+        assertEquals(1L, likedFavorite.getLikeCount());
+        assertEquals(1L, likedFavorite.getFavoriteCount());
 
         PageBean<Article> byTitle = userController.favorites(1, 10, token, 0).getData();
         assertEquals(2, byTitle.getTotal(), "只在自己收藏范围内按标题过滤，草稿不算");
