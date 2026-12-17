@@ -1,0 +1,43 @@
+README.md
+  s_ab74ea15e793d1::t_6c7bab6943a080 33
+article_trace_front/README.md
+  s_ab74ea15e793d1::t_60fd17dce09bdd 60
+  s_ab74ea15e793d1::t_95c634125c57fd 218,220-223,226
+article_trace_front/src/components/editor/TipTapEditor.vue
+  s_ab74ea15e793d1::t_ae72f695a61201 522
+  s_ab74ea15e793d1::t_b4ec82c83ebc17 13,19,22,24
+  s_ab74ea15e793d1::t_830edf8541177a 165-178,180-194,200-215,217,228
+  s_ab74ea15e793d1::t_7ee6d54c38932a 229-232
+article_trace_front/src/utils/bodyImages.js
+  s_ab74ea15e793d1::t_d747562da6c2a9 7
+  s_ab74ea15e793d1::t_847e2d49509ed2 67-85,94-95
+article_trace_front/src/components/ImageCropper.vue
+  s_ab74ea15e793d1::t_414006bca4dfd5 6-8,10,23-26,29-32,34-35,39-40,42-49,60-61,67-69,73,206-214,218-221,223-331,333,351-395,397,403,413,428-429,435-489,491-500,531-623,642-645,650-654
+  s_ab74ea15e793d1::t_6fcdd4a1431323 332
+  s_ab74ea15e793d1::t_8743ff77a1391d 62
+  s_ab74ea15e793d1::t_0a5098863234a9 404-405,411-412,414-415
+  s_ab74ea15e793d1::t_682eb0c48ea921 63-64,72
+  s_ab74ea15e793d1::t_d8d092d0760d3e 222
+  s_ab74ea15e793d1::t_899919860feb0d 65
+  s_ab74ea15e793d1::t_6b27213327eaa9 216-217
+  s_ab74ea15e793d1::t_3d1ff79106779b 334-350
+  s_ab74ea15e793d1::t_6d64ce12496eb8 406-410,416-421
+  s_ab74ea15e793d1::t_5ba928cc1c3b46 215
+  s_ab74ea15e793d1::t_bf3f872d754897 432
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "1432c74487d249dd9cb6497271cc1d00522810c1",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
