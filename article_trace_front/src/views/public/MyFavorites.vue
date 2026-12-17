@@ -1,6 +1,6 @@
 <script setup>
 import {ref, onMounted} from 'vue'
-import {Search, Refresh, User, View, Calendar, Star} from '@element-plus/icons-vue'
+import {Search, Refresh, User, View, Calendar, Star, Reading, Delete} from '@element-plus/icons-vue'
 import router from "@/router/index.js"
 import cover from "@/assets/defaultCover.jpg"
 import PageHeader from "@/components/PageHeader.vue"
@@ -77,6 +77,11 @@ const onCurrentChange = (num) => {
   load()
 }
 
+const openArticle = (id) => {
+  const href = router.resolve({name: 'ArticleInfo', params: {id}}).href
+  window.open(href, '_blank')
+}
+
 const cancelFavorite = (item) => {
   run(`cancel:${item.id}`, async () => {
     try {
@@ -105,19 +110,22 @@ onMounted(load)
 
 <template>
   <div class="my-favorites">
-    <PageHeader title="我的收藏" />
+    <PageHeader title="我的收藏" subtitle="沉淀喜欢的文字，随时回来重温" />
 
     <div class="favorites-toolbar">
-      <div class="search-input-composite">
-        <div class="search-type-segmented">
-          <span :class="{active: String(searchType) !== '1'}" @click="searchType = 0">标题</span>
-          <span :class="{active: String(searchType) === '1'}" @click="searchType = 1">作者</span>
+      <div class="toolbar-left">
+        <div class="search-input-composite">
+          <div class="search-type-segmented">
+            <span :class="{active: String(searchType) !== '1'}" @click="searchType = 0">标题</span>
+            <span :class="{active: String(searchType) === '1'}" @click="searchType = 1">作者</span>
+          </div>
+          <el-input v-model="search" placeholder="搜索我收藏的文章..." :prefix-icon="Search"
+                    class="custom-search" clearable @keyup.enter="handleSearch" @clear="handleSearch"/>
         </div>
-        <el-input v-model="search" placeholder="搜索我收藏的文章..." :prefix-icon="Search"
-                  class="custom-search" clearable @keyup.enter="handleSearch" @clear="handleSearch"/>
+        <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
+        <el-button :icon="Refresh" @click="resetSearch">重置</el-button>
       </div>
-      <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
-      <el-button :icon="Refresh" @click="resetSearch">重置</el-button>
+      <span v-if="!loading && total > 0" class="favorites-total">共 <b>{{ total }}</b> 篇收藏</span>
     </div>
 
     <div class="favorites-body" v-loading="loading">
@@ -130,33 +138,45 @@ onMounted(load)
         </el-empty>
 
         <template v-else>
-          <div v-for="item in favorites" :key="item.id" class="favorite-card">
-          <div class="favorite-cover">
-            <router-link :to="{name: 'ArticleInfo', params: {id: item.id}}" target="_blank">
-              <el-image :src="item.coverThumbSrc || cover" fit="cover"/>
-            </router-link>
-          </div>
-          <div class="favorite-info">
-            <router-link class="title-link" :to="{name: 'ArticleInfo', params: {id: item.id}}" target="_blank">
-              <h3 class="title">{{ item.title }}</h3>
-            </router-link>
-            <div class="meta">
-              <span class="category-chip">{{ item.categoryName || '未分类' }}</span>
-              <span><el-icon><User/></el-icon> {{ item.createUserName }}</span>
-              <span><el-icon><View/></el-icon> {{ item.views || 0 }}</span>
-              <span><el-icon><Calendar/></el-icon> {{ formatDate(item.createTime) }}</span>
-            </div>
-            <div class="favorite-foot">
-              <span class="favorite-time"><el-icon><Star/></el-icon> 收藏于 {{ item.favoriteTime }}</span>
-              <div class="actions">
-                <el-button link type="primary" @click="router.push({name: 'ArticleInfo', params: {id: item.id}})">查看</el-button>
-                <el-button link type="danger" :disabled="busyKey != null"
-                           :loading="busyKey === `cancel:${item.id}`" @click="cancelFavorite(item)">取消收藏
-                </el-button>
+          <div class="favorites-grid">
+            <div v-for="item in favorites" :key="item.id" class="favorite-card">
+              <div class="favorite-cover">
+                <router-link :to="{name: 'ArticleInfo', params: {id: item.id}}" target="_blank">
+                  <el-image :src="item.coverThumbSrc || cover" fit="cover"/>
+                </router-link>
+              </div>
+              <div class="favorite-info">
+                <div class="card-top">
+                  <span class="category-chip" :class="{'is-uncategorized': !item.categoryName}">
+                    {{ item.categoryName || '未分类' }}
+                  </span>
+                  <span class="views-stat"><el-icon><View/></el-icon> {{ item.views || 0 }}</span>
+                </div>
+
+                <router-link class="title-link" :to="{name: 'ArticleInfo', params: {id: item.id}}" target="_blank">
+                  <h3 class="title" :title="item.title">{{ item.title }}</h3>
+                </router-link>
+
+                <div class="meta">
+                  <span><el-icon><User/></el-icon> {{ item.createUserName }}</span>
+                  <span><el-icon><Calendar/></el-icon> {{ formatDate(item.createTime) }}</span>
+                </div>
+
+                <div class="favorite-foot">
+                  <span class="favorite-time" :title="item.favoriteTime">
+                    <el-icon><Star/></el-icon> {{ formatDate(item.favoriteTime) }} 收藏
+                  </span>
+                  <div class="actions">
+                    <el-button size="small" round class="fav-action-btn read-btn" :icon="Reading"
+                               @click="openArticle(item.id)">阅读</el-button>
+                    <el-button size="small" round class="fav-action-btn remove-btn" :icon="Delete"
+                               :disabled="busyKey != null" :loading="busyKey === `cancel:${item.id}`"
+                               @click="cancelFavorite(item)">取消</el-button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
           <div class="pagination-box">
             <el-pagination background v-model:current-page="pageNum" :page-size="pageSize"
@@ -177,23 +197,49 @@ onMounted(load)
   .favorites-toolbar {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 18px;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    background: var(--at-bg-stat);
+    border: 1px solid var(--at-divider-warm);
+    border-radius: 10px;
     flex-wrap: wrap;
+
+    .toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .favorites-total {
+      font-size: 13px;
+      color: var(--at-text-secondary);
+      white-space: nowrap;
+
+      b {
+        color: var(--at-celadon);
+        font-weight: 600;
+      }
+    }
 
     .search-input-composite {
       display: flex;
       align-items: center;
-      background: var(--at-bg-tint);
+      background: var(--at-bg-card);
       border: 1px solid var(--at-border-warm);
       border-radius: 20px;
       padding: 3px 10px 3px 4px;
       height: 36px;
-      width: 340px;
+      flex: 1;
+      min-width: 220px;
+      max-width: 360px;
       transition: all 0.2s;
 
       &:focus-within {
-        background: var(--at-bg-card);
         border-color: var(--at-celadon);
         box-shadow: var(--at-focus-ring);
       }
@@ -228,6 +274,7 @@ onMounted(load)
 
     .custom-search {
       flex: 1;
+      min-width: 0;
 
       :deep(.el-input__wrapper) {
         border-radius: 20px;
@@ -243,25 +290,59 @@ onMounted(load)
     min-height: 240px;
   }
 
+  /* 双列精致横卡：pageSize=10 刚好 5 行满格，消除单列大片留白与局部拥挤 */
+  .favorites-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
   .favorite-card {
     display: flex;
-    padding: 18px 0;
-    border-bottom: 1px solid var(--at-divider-warm);
+    padding: 16px;
+    border: 1px solid var(--at-border-warm);
+    border-radius: 10px;
+    background: var(--at-bg-card);
+    transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+
+    &:hover {
+      border-color: var(--at-celadon);
+      box-shadow: var(--at-shadow-card);
+      transform: translateY(-1px);
+
+      .favorite-cover :deep(img) {
+        transform: scale(1.04);
+        filter: none;
+      }
+    }
 
     .favorite-cover {
-      width: 160px;
-      height: 106px;
+      width: 168px;
+      height: 112px;
       flex-shrink: 0;
-      margin-right: 18px;
+      margin-right: 16px;
       padding: 3px;
       border: 1px solid var(--at-border-warm);
       border-radius: 8px;
       background: var(--at-bg-card);
+      overflow: hidden;
 
-      .el-image {
-        border-radius: 6px;
+      a {
+        display: block;
         width: 100%;
         height: 100%;
+        overflow: hidden;
+        border-radius: 6px;
+      }
+
+      .el-image {
+        width: 100%;
+        height: 100%;
+
+        :deep(img) {
+          filter: var(--at-img-filter);
+          transition: transform 0.3s ease, filter 0.25s ease;
+        }
       }
     }
 
@@ -271,16 +352,54 @@ onMounted(load)
       display: flex;
       flex-direction: column;
 
+      .card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+
+        .category-chip {
+          cursor: default;
+
+          &:hover {
+            background-color: var(--at-celadon-tag-bg);
+            border-color: var(--at-celadon-tag-border);
+            color: var(--at-celadon-dark);
+          }
+
+          &.is-uncategorized:hover {
+            background-color: #fcf4e4;
+            border-color: #f0dfc0;
+            color: #b7791f;
+          }
+        }
+
+        .views-stat {
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          font-size: 12.5px;
+          color: var(--at-text-secondary);
+          flex-shrink: 0;
+        }
+      }
+
       .title-link {
         text-decoration: none;
       }
 
       .title {
-        margin: 0 0 10px;
-        font-size: 18px;
+        margin: 10px 0 8px;
+        font-size: 16px;
+        font-weight: 600;
+        line-height: 1.45;
         color: var(--at-text-main);
         cursor: pointer;
         transition: color 0.2s;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
 
         &:hover {
           color: var(--at-celadon);
@@ -293,7 +412,7 @@ onMounted(load)
         flex-wrap: wrap;
         gap: 14px;
         color: var(--at-text-secondary);
-        font-size: 13px;
+        font-size: 12.5px;
 
         span {
           display: inline-flex;
@@ -305,23 +424,53 @@ onMounted(load)
       .favorite-foot {
         margin-top: auto;
         padding-top: 10px;
+        border-top: 1px dashed var(--at-divider-warm);
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 10px;
 
         .favorite-time {
           display: inline-flex;
           align-items: center;
           gap: 4px;
           color: var(--at-text-secondary);
-          font-size: 12.5px;
+          font-size: 12px;
+          white-space: nowrap;
         }
 
         .actions {
           display: flex;
           align-items: center;
-          gap: 8px;
+          gap: 6px;
+          flex-shrink: 0;
+
+          .fav-action-btn {
+            height: 26px;
+            padding: 0 10px;
+            font-size: 12px;
+            background: var(--at-bg-stat);
+            border-color: var(--at-border-warm);
+            color: var(--at-text-regular);
+            transition: all 0.18s;
+
+            & + .fav-action-btn {
+              margin-left: 0;
+            }
+          }
+
+          .read-btn:hover:not(.is-disabled) {
+            color: var(--at-celadon);
+            border-color: var(--at-celadon);
+            background: var(--at-celadon-tag-bg);
+          }
+
+          /* 取消收藏平时保持淡雅次要灰，悬停才转警示红，避免整页全是红字 */
+          .remove-btn:hover:not(.is-disabled) {
+            color: var(--el-color-danger);
+            border-color: var(--el-color-danger-light-5);
+            background: var(--el-color-danger-light-9);
+          }
         }
       }
     }
@@ -334,23 +483,35 @@ onMounted(load)
   }
 }
 
+@media (max-width: 1120px) {
+  .my-favorites .favorites-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 768px) {
   .my-favorites {
-    .favorites-toolbar .search-input-composite {
-      width: 100%;
+    .favorites-toolbar {
+      padding: 10px 12px;
+
+      .search-input-composite {
+        width: 100%;
+        max-width: none;
+      }
     }
 
     .favorite-card {
+      padding: 12px;
+
       .favorite-cover {
-        width: 110px;
+        width: 112px;
         height: 76px;
         margin-right: 12px;
       }
 
       .favorite-info .favorite-foot {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 6px;
+        flex-wrap: wrap;
+        gap: 8px;
       }
     }
   }
