@@ -741,7 +741,7 @@ const beforeCloseDrawer = () => {
   })
 }
 
-const deleteArticle = (id, createUser) => {
+const deleteArticle = (id, createUserId) => {
   ElMessageBox.confirm("确认删除该文章吗？", "警告", {
     confirmButtonText: "确认",
     cancelButtonText: "取消",
@@ -750,7 +750,7 @@ const deleteArticle = (id, createUser) => {
   }).then(async () => {
     try {
       // 删别人的文章要站长密码；这条分支自己收尾，不能放任执行继续往下再删一次
-      if (createUser !== userInfoStore().nickname) {
+      if (createUserId !== userInfoStore().id) {
         let pass
         try {
           pass = (await promptMasterPassword()).value
@@ -892,8 +892,8 @@ const refreshAfterDelete = async () => {
 
           <el-table-column v-if="userInfoStore().type === ROLE.MASTER" label="作者" width="220">
             <template #default="{row}">
-              <div class="creator-tag" :class="{ 'is-me': row.createUserName === userInfoStore().nickname }">
-                <el-icon v-if="row.createUserName === userInfoStore().nickname">
+              <div class="creator-tag" :class="{ 'is-me': row.createUser === userInfoStore().id }">
+                <el-icon v-if="row.createUser === userInfoStore().id">
                   <UserFilled/>
                 </el-icon>
                 <span>{{ row.createUserName }}</span>
@@ -922,16 +922,16 @@ const refreshAfterDelete = async () => {
             <template #default="{ row }">
               <div class="action-cell">
                 <el-tooltip content="编辑文章" placement="top" :enterable="false">
-                  <el-button :icon="Edit" v-if="userInfoStore().nickname === row.createUserName" circle plain
+                  <el-button :icon="Edit" v-if="userInfoStore().id === row.createUser" circle plain
                              type="primary" @click="openEditDrawer(row)"></el-button>
                 </el-tooltip>
                 <el-tooltip content="历史版本" placement="top" :enterable="false">
-                  <el-button :icon="Clock" v-if="userInfoStore().nickname === row.createUserName && row.contentVersion > 0"
+                  <el-button :icon="Clock" v-if="userInfoStore().id === row.createUser && row.contentVersion > 0"
                              circle plain @click="openHistory(row)"></el-button>
                 </el-tooltip>
                 <el-tooltip content="删除该文章" placement="top" :enterable="false">
                   <el-button :icon="Delete" circle plain type="danger"
-                             @click="deleteArticle(row.id,row.createUserName)"></el-button>
+                             @click="deleteArticle(row.id,row.createUser)"></el-button>
                 </el-tooltip>
               </div>
             </template>

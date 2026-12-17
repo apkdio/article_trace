@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -31,7 +32,8 @@ public class Category {
             message = "分类别名长度不能超过 " + ContentLimits.CATEGORY_ALIAS_MAX + " 个字符！")
     private String categoryAlias;//分类别名
 
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    /** 创建人 ID：响应给前端做归属判断，避免依赖会变化的 nickname */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     @TableField(updateStrategy = FieldStrategy.NEVER)
     private Integer createUser;//创建人ID
 

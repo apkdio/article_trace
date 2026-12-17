@@ -32,7 +32,7 @@ const rules = {
 }
 
 const myCategoriesCount = computed(() => {
-  return categories.value.filter(c => c.createUserName === userInfoStore().nickname).length
+  return categories.value.filter(c => c.createUser === userInfoStore().id).length
 })
 
 onMounted(() => {
@@ -164,8 +164,8 @@ const handleClose = (done) => {
 
             <el-table-column label="创建者" width="240">
               <template #default="{ row }">
-                <div class="creator-tag" :class="{ 'is-me': row.createUserName === userInfoStore().nickname }">
-                  <el-icon v-if="row.createUserName === userInfoStore().nickname">
+                <div class="creator-tag" :class="{ 'is-me': row.createUser === userInfoStore().id }">
+                  <el-icon v-if="row.createUser === userInfoStore().id">
                     <UserFilled/>
                   </el-icon>
                   <span>{{ row.createUserName }}</span>
@@ -196,7 +196,7 @@ const handleClose = (done) => {
                   <el-tooltip content="修改分类信息" placement="top" :enterable="false">
                     <el-button :icon="Edit" circle plain type="primary" @click="editCategory(row)"></el-button>
                   </el-tooltip>
-                  <el-tooltip v-if="row.createUserName === userInfoStore().nickname || userInfoStore().type === ROLE.MASTER"
+                  <el-tooltip v-if="row.createUser === userInfoStore().id || userInfoStore().type === ROLE.MASTER"
                               content="永久删除" placement="top" :enterable="false">
                     <el-button :icon="Delete" circle plain type="danger" @click="deleteObject(row.id)"></el-button>
                   </el-tooltip>

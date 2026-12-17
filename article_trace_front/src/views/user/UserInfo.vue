@@ -10,6 +10,8 @@ import {NICKNAME_MAX_LENGTH, NICKNAME_MIN_LENGTH, SIGNATURE_MAX_LENGTH} from "@/
 
 const userInfoRef = ref()
 const errorList = ref({})
+// 资料待审时保留用户输入，不用服务端尚未生效的旧值回填
+const pendingNotice = ref('')
 const userInfo = ref({
   id: null,
   username: '',
@@ -48,6 +50,11 @@ onMounted(() => {
   setDefaultValue()
 })
 
+const resetForm = () => {
+  pendingNotice.value = ''
+  setDefaultValue()
+}
+
 const setDefaultValue = () => {
   // 建议只解构需要的属性，避免把 store 的方法也带入
   const store = userInfoStore();
@@ -75,12 +82,14 @@ const updateUserInfo = () => {
         const result = await updateUserInfoService(userInfo.value)
         if (result.code === 0) {
           if (result.data?.status === 'PENDING') {
-            // 待审不是失败：提示语由后端给，用 info 而不是报错红字
-            ElMessage.info(result.data.message)
+            // 待审不是失败：提示语由后端给，用 info 而不是报错红字；表单保留用户刚填的内容
+            pendingNotice.value = result.data.message || '修改已提交，等待站长审核'
+            ElMessage.info(pendingNotice.value)
           } else {
+            pendingNotice.value = ''
             ElMessage.success("修改成功！")
+            await freshUserInfo()
           }
-          await freshUserInfo()
         }
         else if (result.code === 1 && result.message && typeof result.message === 'object'
             && ('nickname' in result.message || 'signature' in result.message)) {
@@ -99,6 +108,8 @@ const updateUserInfo = () => {
 
 <template>
   <InfoFormShell title="基本资料">
+    <el-alert v-if="pendingNotice" class="pending-notice" type="info" :closable="false" show-icon
+              :title="pendingNotice"/>
     <el-row>
         <el-col :xs="24" :sm="20" :md="16" :lg="12">
           <el-form
@@ -148,7 +159,7 @@ const updateUserInfo = () => {
 
             <el-form-item class="action-item">
               <el-button type="primary" class="submit-btn" @click="updateUserInfo">提交修改</el-button>
-              <el-button @click="setDefaultValue">重置表单</el-button>
+              <el-button @click="resetForm">重置表单</el-button>
             </el-form-item>
           </el-form>
         </el-col>
@@ -157,6 +168,9 @@ const updateUserInfo = () => {
 </template>
 
 <style lang="scss" scoped>
+.pending-notice {
+  margin-bottom: 16px;
+}
 
 .custom-form {
   /* 调整 Form Item 之间的间距 */

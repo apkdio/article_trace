@@ -55,7 +55,8 @@ public class Article {
     @NotNull(message = "不能为空！")
     private Integer categoryId;//文章分类id
 
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    /** 创建人 ID：响应给前端做归属判断，避免依赖会变化的 nickname */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     @TableField(updateStrategy = FieldStrategy.NEVER)
     private Integer createUser;//创建人ID
 

@@ -7,6 +7,7 @@ import {ref, onMounted, onUnmounted} from 'vue'
 import {Bell} from '@element-plus/icons-vue'
 import {errorText} from '@/utils/errorText.js'
 import {sessionStore} from '@/stores/session.js'
+import {userInfoStore} from '@/stores/userInfo.js'
 import {
     deleteNotification,
     listNotifications,
@@ -51,6 +52,8 @@ const loadUnread = async ({notifyOnIncrease = false} = {}) => {
             expiryWarned = false
         }
         if (notifyOnIncrease && unreadInitialized && next > unread.value) {
+            // 新通知可能来自审核结果：顺带刷新用户信息（昵称/头像/角色）并通知待审状态页更新
+            userInfoStore().refreshUserInfo({maxAge: 5_000}).catch(() => {})
             ElMessage({
                 message: `你有 ${next - unread.value} 条新的站内通知`,
                 type: 'info',

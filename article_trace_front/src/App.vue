@@ -1,10 +1,12 @@
 <script setup>
-import {computed, onMounted} from 'vue'
-import {useRoute} from 'vue-router'
+import {computed, onBeforeUnmount, onMounted} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import {userInfoStore} from "@/stores/userInfo.js";
 
 const route = useRoute()
+const router = useRouter()
+const store = userInfoStore()
 const transitionName = computed(() => {
   return route.meta.noTransition ? '' : 'page-slide-right'
 })
@@ -13,10 +15,35 @@ const viewKey = computed(() => {
   return route.matched.length > 0 ? (route.matched[0].path || route.path) : route.path
 })
 
+// 回到前台按最小间隔刷新用户信息（角色/昵称/头像可能被审核或后台修改）
+const refreshOnActive = () => {
+  if (document.visibilityState === 'hidden' || !store.id) return
+  store.bootstrapSession({maxAge: 60_000})
+}
+
+// 其他标签页登录/登出/改资料后，通过 storage 同步本页登录态
+const syncOtherTabs = (event) => {
+  if (event.key !== 'userInfo') return
+  const loggedIn = store.syncFromStorage(event.newValue)
+  const current = router.currentRoute.value
+  if (current.meta?.roles && (!loggedIn || !current.meta.roles.includes(store.type))) {
+    router.replace({name: 'PublicHome'})
+  }
+}
+
 // 启动时统一引导一次会话：凭 Cookie 恢复/刷新整份用户信息（localStorage 被清但 Cookie 有效也能恢复），
 // 与路由守卫、门户页共用单飞请求。未登录 401 静默清理，网络异常保留本地缓存。
 onMounted(() => {
-  userInfoStore().bootstrapSession()
+  store.bootstrapSession()
+  window.addEventListener('storage', syncOtherTabs)
+  window.addEventListener('focus', refreshOnActive)
+  document.addEventListener('visibilitychange', refreshOnActive)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('storage', syncOtherTabs)
+  window.removeEventListener('focus', refreshOnActive)
+  document.removeEventListener('visibilitychange', refreshOnActive)
 })
 </script>
 <template>

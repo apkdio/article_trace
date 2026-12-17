@@ -10,21 +10,22 @@ export function goPersonalCenter() {
 }
 
 /**
- * 统一登出：调用服务端登出 → 清理本地状态 → 跳转公共首页。
- * 服务端不可用时降级为本地登出。
+ * 统一登出：先清本地状态（不等服务端），再尽力通知服务端清 Cookie/Redis。
+ * 服务端 3 秒未响应也直接跳公共首页，避免退出按钮长时间卡住。
  */
 export async function logout() {
+    userInfoStore().clearSessionState();
     try {
-        await logoutService();
+        await Promise.race([
+            logoutService(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('logout timeout')), 3000))
+        ]);
         ElMessage.success('用户已登出！');
     } catch (e) {
         ElMessage.warning('服务端未响应！执行本地登出！');
-    } finally {
-        await userInfoStore().clearSessionState();
-        const url = window.location.href
-        if (url.includes("publicHome")){
-            window.location.reload()
-        }
-        else router.push({name: 'PublicHome'});
     }
+    const url = window.location.href
+    if (url.includes("publicHome")) {
+        window.location.reload()
+    } else router.push({name: 'PublicHome'});
 }

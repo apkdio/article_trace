@@ -1,6 +1,6 @@
 <script setup>
 import {Upload, Camera, InfoFilled, WarningFilled, Delete} from '@element-plus/icons-vue'
-import {computed, onMounted, ref} from 'vue'
+import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
 import logo from '@/assets/defaultLogo.jpg'
 import {userInfoStore} from "@/stores/userInfo.js";
 import {removeUserLogoService, submitUserLogoService} from "@/api/user.js";
@@ -37,9 +37,19 @@ const rejectedDescription = computed(() =>
     '原因：' + (myApply.value?.rejectReason || '未说明原因')
 )
 
+const refreshAfterUserRefresh = () => {
+  // 全局刚刷新过用户信息，这里复用 store 头像并同步待审/驳回状态
+  loadValue(1000)
+  loadMyApply()
+}
+
 onMounted(() => {
   loadValue(1000)
   loadMyApply()
+  window.addEventListener('auth:user-refreshed', refreshAfterUserRefresh)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('auth:user-refreshed', refreshAfterUserRefresh)
 })
 const loadValue = async (maxAge = 0) => {
   // 先按后端的最新值回写 store，再取值——store 是持久化的，

@@ -675,7 +675,7 @@ const pushSearch = (type) => {
                   <div class="comment-action">
                     <ReportButton target-type="comment" :target-id="item.id" :owner-id="item.userId"/>
                     <el-button
-                        v-if="isLogin && (userInfoStore().id === item.userId || userInfoStore().type === ROLE.MASTER || userInfoStore().nickname === articleInfo.createUserName)"
+                        v-if="isLogin && (userInfoStore().id === item.userId || userInfoStore().type === ROLE.MASTER || userInfoStore().id === articleInfo.createUser)"
                         :icon="Delete" type="danger" link
                         :disabled="busyKey != null" :loading="busyKey === `comment:${item.id}`"
                         @click="DeleteComment(item.id)">删除

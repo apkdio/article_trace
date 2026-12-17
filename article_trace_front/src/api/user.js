@@ -18,7 +18,7 @@ export const forgetPassService = (forgetPassData) => {
     return request.post('/user/forgetPass', forgetPassData)
 }
 export const logoutService = () => {
-    return request.post('/user/logout')
+    return request.post('/user/logout', null, {skipAuthHandler: true})
 }
 export const updateUserPassService = (updateData) => {
     return request.patch('/user/updatePass', updateData)

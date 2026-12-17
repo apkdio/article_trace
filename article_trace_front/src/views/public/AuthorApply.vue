@@ -1,5 +1,5 @@
 <script setup>
-import {onMounted, ref} from 'vue'
+import {onBeforeUnmount, onMounted, ref} from 'vue'
 import {getMyApply, submitAuthorApply} from "@/api/apply.js";
 import PageHeader from "@/components/PageHeader.vue";
 import {errorText} from "@/utils/errorText.js";
@@ -45,7 +45,17 @@ const submit = async () => {
     }
 }
 
-onMounted(load)
+const reloadAfterUserRefresh = () => {
+    load()
+}
+
+onMounted(() => {
+    load()
+    window.addEventListener('auth:user-refreshed', reloadAfterUserRefresh)
+})
+onBeforeUnmount(() => {
+    window.removeEventListener('auth:user-refreshed', reloadAfterUserRefresh)
+})
 </script>
 
 <template>
@@ -69,7 +79,7 @@ onMounted(load)
             :closable="false"
             show-icon
             title="恭喜，你的作者申请已通过"
-            description="现在可以发布文章了，重新登录后身份即可生效。"
+            description="现在可以发布文章了，页面身份会自动更新。"
         />
 
         <!-- 未通过：展示原因，允许重新申请 -->

@@ -17,6 +17,7 @@ import com.articleTraceBack.pojo.Article;
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.pojo.Result;
 import com.articleTraceBack.pojo.User;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,6 +78,9 @@ public class ReaderInteractionControllerTest {
 
     @Autowired
     private TestFixtures fixtures;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @MockitoBean
     private RustFsUtil rustFsUtil;
@@ -337,6 +341,8 @@ public class ReaderInteractionControllerTest {
         assertEquals(1L, mine.getFavoriteCount());
         assertEquals(true, mine.getLiked());
         assertEquals(true, mine.getFavorited());
+        assertEquals(author, objectMapper.valueToTree(mine).get("createUser").asInt(),
+                "详情响应带创建人 id 供前端归属判断");
 
         loginAs(other, ROLE_READER);
         Article others = articleController.getArticleById(a.getId()).getData();

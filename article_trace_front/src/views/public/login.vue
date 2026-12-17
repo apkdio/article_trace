@@ -283,7 +283,11 @@ function login() {
           loginNeedCaptcha.value = false
           ElMessage.success("登录成功！")
           resetAuthHandled()
-          await userInfoStore().fetchUserInfo()
+          try {
+            await userInfoStore().fetchUserInfo()
+          } catch {
+            // 登录已成功，资料拉取失败不反判登录失败；后续引导/页面会再刷新
+          }
           userInfoStore().setLastLogin(result.data.lastLogin)
           setTimeout(() => {
             FormRef.value.resetFields()

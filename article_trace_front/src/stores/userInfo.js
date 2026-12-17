@@ -34,7 +34,7 @@ export const userInfoStore
         let sessionChecked = false
         let lastSessionCheckAt = 0
 
-        function applyUserInfo(data) {
+        function applyUserInfo(data, {includeStats = false} = {}) {
             id.value = data.id
             username.value = data.username
             nickname.value = data.nickname
@@ -47,6 +47,20 @@ export const userInfoStore
             articlesTotal.value = data.articlesTotal
             type.value = data.type
             signature.value = data.signature ?? ""
+            if (includeStats) {
+                lastLogin.value = data.lastLogin ?? ""
+                categories.value = data.categories ?? 0
+                allArticles.value = data.allArticles ?? 0
+                waitTotal.value = data.waitTotal ?? 0
+                accessTotal.value = data.accessTotal ?? 0
+                rejectTotal.value = data.rejectTotal ?? 0
+            }
+        }
+
+        const notifyUserRefreshed = () => {
+            if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("auth:user-refreshed"))
+            }
         }
 
         /**
@@ -66,6 +80,7 @@ export const userInfoStore
                 lastLogoAt = lastFetchedAt
                 sessionChecked = true
                 lastSessionCheckAt = lastFetchedAt
+                notifyUserRefreshed()
                 return result
             }).catch((err) => {
                 if (seq !== fetchSeq) return null
@@ -161,6 +176,33 @@ export const userInfoStore
             accessTotal.value = 0
         }
 
+        /** 其他标签页登录/登出/改资料后，通过 storage 事件同步本页 store */
+        function syncFromStorage(raw) {
+            if (raw == null) {
+                if (id.value || username.value) clearSessionState()
+                return false
+            }
+            let data
+            try {
+                data = JSON.parse(raw)
+            } catch {
+                return Boolean(id.value)
+            }
+            if (!data || data.id == null || !data.username) {
+                if (id.value || username.value) clearSessionState()
+                return false
+            }
+            applyUserInfo(data, {includeStats: true})
+            const now = Date.now()
+            lastFetchedAt = now
+            lastLogoAt = now
+            sessionChecked = true
+            lastSessionCheckAt = now
+            resetAuthHandled()
+            notifyUserRefreshed()
+            return true
+        }
+
         /** 统一清会话：userInfo + 会话时长 + 401 去重标记，并作废在途请求 */
         function clearSessionState({resetHandled = true} = {}) {
             fetchSeq += 1
@@ -176,7 +218,7 @@ export const userInfoStore
 
         return {
             fetchUserInfo, refreshUserInfo, bootstrapSession, clearSessionState,
-            refreshUserLogo,
+            syncFromStorage, refreshUserLogo,
             username, userPic, userPicSrc, userPicThumbSrc, email, nickname, lastLogin, id,
             updateTime, createTime, categories, articlesTotal, setLastLogin,
             type, signature, allArticles, fetchArticlesCount, waitTotal, accessTotal,
