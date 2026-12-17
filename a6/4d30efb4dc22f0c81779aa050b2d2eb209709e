@@ -1,0 +1,122 @@
+article_trace_front/src/views/public/articleInfo.vue
+  s_ab74ea15e793d1::t_0dfb43ac31d001 65
+  s_ab74ea15e793d1::t_97cb851c8ec748 31
+  s_ab74ea15e793d1::t_40435a29f61756 243,250-256,259-263,271-274
+  s_ab74ea15e793d1::t_71a1eaf5fb402c 682,686-705,708-709
+  s_ab74ea15e793d1::t_022860226b4002 1242-1246
+  s_ab74ea15e793d1::t_76f9aaf91be7d3 299,301,304,313,315-316
+  s_ab74ea15e793d1::t_1ceff49e83de92 60-61
+  s_ab74ea15e793d1::t_a0fc11c68a8fba 47
+  s_ab74ea15e793d1::t_7b186165cebd0d 383
+  s_ab74ea15e793d1::t_cf9da0c019708d 18
+article_trace_front/src/views/user/AccountManage.vue
+  s_ab74ea15e793d1::t_37041dead53cba 16-31
+  s_ab74ea15e793d1::t_13d9ec400fd510 3-4
+article_trace_front/src/components/AgentChat.vue
+  s_ab74ea15e793d1::t_8f6f6f1f06cd0f 2
+  s_ab74ea15e793d1::t_8b73c3112b909a 26,28-43,50
+article_trace_front/src/views/user/mainPage.vue
+  s_ab74ea15e793d1::t_945a0f0db78d82 29-30
+article_trace_front/src/components/review/ArticleReviewPanel.vue
+  s_ab74ea15e793d1::t_c2c7f8e3939a70 37-61
+  s_ab74ea15e793d1::t_3ec3f60717f95a 161,203
+  s_ab74ea15e793d1::t_b7fe202d8bfade 104,109,116
+  s_ab74ea15e793d1::t_b06bde4b03b69c 17
+article_trace_front/src/views/public/publicHome.vue
+  s_ab74ea15e793d1::t_305fcbd9a56470 82,85
+  s_ab74ea15e793d1::t_114ad7896459db 74,76
+  s_ab74ea15e793d1::t_091e8df868c561 21
+  s_ab74ea15e793d1::t_92382fbeeddf9c 98,107,112
+  s_ab74ea15e793d1::t_d3eb914d557cc4 8-9
+  s_ab74ea15e793d1::t_174ceb011c6300 30
+  s_ab74ea15e793d1::t_c0487155babec7 44-45
+  s_ab74ea15e793d1::t_1d9f20a5a7ace2 124,126
+article_trace_front/src/views/article/ArticleCategory.vue
+  s_ab74ea15e793d1::t_afa3ab59077439 3,5
+  s_ab74ea15e793d1::t_8338915896e687 73
+  s_ab74ea15e793d1::t_6c65ad92c8516b 52,54,61-62
+  s_ab74ea15e793d1::t_d4d55d361dfd52 108
+  s_ab74ea15e793d1::t_1565b837e4707f 136
+  s_ab74ea15e793d1::t_9524c5f0f8e23a 18-19
+article_trace_front/src/components/NotificationBell.vue
+  s_ab74ea15e793d1::t_f8694175db036f 29-40,44-45,50
+  s_ab74ea15e793d1::t_8410761d2aacb1 152-158,161-162,166-168
+  s_ab74ea15e793d1::t_3bcb1f35ca6b38 220
+  s_ab74ea15e793d1::t_c1a31c40f710cf 84-92
+  s_ab74ea15e793d1::t_107c0da37142a9 10-11
+article_trace_front/src/stores/publicData.js
+  s_ab74ea15e793d1::t_b5356b24fe1048 1-48
+article_trace_front/src/views/user/ReportManage.vue
+  s_ab74ea15e793d1::t_2ac09223734a84 74,96,111,126
+  s_ab74ea15e793d1::t_d8c1524ef7a93c 27-41,43,48
+  s_ab74ea15e793d1::t_f5d84f604eb9c8 12
+article_trace_front/src/components/review/ProfileReviewPanel.vue
+  s_ab74ea15e793d1::t_a3a891f35863df 18-32,34,39
+  s_ab74ea15e793d1::t_d0d1d763c73bab 9
+  s_ab74ea15e793d1::t_9b7e81d5234fd2 59,81
+article_trace_front/src/views/user/UserLogo.vue
+  s_ab74ea15e793d1::t_c02b06fd1c5ece 10
+  s_ab74ea15e793d1::t_5ec4c603f32c1a 73,75,78,81
+article_trace_front/src/stores/reviewSummary.js
+  s_ab74ea15e793d1::t_906ac1c004af6f 5-6,9,12-15,18-25,27-28,30-35
+article_trace_front/src/views/user/ReviewCenter.vue
+  s_ab74ea15e793d1::t_0f8fc8b2fd9e16 75-79
+  s_ab74ea15e793d1::t_1a986c924c048e 32-33,36,41,43,45,47
+article_trace_front/src/components/review/AuthorApplyPanel.vue
+  s_ab74ea15e793d1::t_910d5a6219b1e0 53,71
+  s_ab74ea15e793d1::t_3645b889b91a82 2,9
+  s_ab74ea15e793d1::t_2305a29d4306d6 20-33,35
+article_trace_front/src/views/public/MyFavorites.vue
+  s_ab74ea15e793d1::t_ad60a81c9f59ee 40,51,57
+  s_ab74ea15e793d1::t_74e3cc3b655f85 27,30
+  s_ab74ea15e793d1::t_ca71b054fc9238 12
+article_trace_front/src/stores/userInfo.js
+  s_ab74ea15e793d1::t_f99c675cc840c2 5
+  s_ab74ea15e793d1::t_71a275a9dc6279 195-196
+article_trace_front/src/utils/visibilityWatch.js
+  s_ab74ea15e793d1::t_005d6cb570e9e5 1-27
+article_trace_front/src/views/public/AuthorApply.vue
+  s_ab74ea15e793d1::t_50b55cbaad5d2c 7
+  s_ab74ea15e793d1::t_c9057da501acc3 15,17,21,28,31
+article_trace_front/src/utils/useRequestSeq.js
+  s_ab74ea15e793d1::t_f9ad6b574b3153 1-73
+article_trace_front/src/api/site.js
+  s_ab74ea15e793d1::t_1b00280d57688b 5-6,8-9,20-22,24,30-33,38-45,47-52
+article_trace_front/src/stores/category.js
+  s_ab74ea15e793d1::t_aec74cdf5c024f 1-42
+article_trace_front/src/views/article/ArticleManage.vue
+  s_ab74ea15e793d1::t_07cc75af3eb1a0 43
+  s_ab74ea15e793d1::t_c8d17cec251ee6 12-13
+  s_ab74ea15e793d1::t_171011a277b005 50-51
+  s_ab74ea15e793d1::t_171d46fdd919a9 282,284
+  s_ab74ea15e793d1::t_46bb5ae8a431a6 315
+article_trace_front/README.md
+  s_ab74ea15e793d1::t_9b41865a7a8e8e 186,243
+  s_ab74ea15e793d1::t_4272e53b0e6e64 179
+  s_ab74ea15e793d1::t_ff9529b33683d0 70-72
+  s_ab74ea15e793d1::t_e75e09e8f168c1 79-80
+article_trace_front/src/utils/versionWatch.js
+  s_ab74ea15e793d1::t_e7b72465134771 1-2,10
+article_trace_front/src/views/user/AvatarReview.vue
+  s_ab74ea15e793d1::t_708d5030b7a7a6 21-35,37,42
+  s_ab74ea15e793d1::t_33b598627e73b0 57,79
+  s_ab74ea15e793d1::t_9f288b2d6b6207 10
+article_trace_front/src/api/agent.js
+  s_ab74ea15e793d1::t_6aaefb28442c17 78-80,85,88-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "a64d30efb4dc22f0c81779aa050b2d2eb209709e",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
