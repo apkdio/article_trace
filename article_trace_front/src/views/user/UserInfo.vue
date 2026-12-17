@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { userInfoStore } from "@/stores/userInfo.js";
 import { updateUserInfoService } from "@/api/user.js";
 import { errorText } from "@/utils/errorText.js";
+import { notifyApiError } from "@/utils/requestError.js";
 import { User, Postcard, Message } from '@element-plus/icons-vue'
 import InfoFormShell from "@/components/InfoFormShell.vue";
 import {ROLE} from "@/constants/role.js";
@@ -99,7 +100,7 @@ const updateUserInfo = () => {
           ElMessage.error(errorText(result.message, "修改失败！"))
         }
       } catch (err) {
-        ElMessage.error("服务器响应失败！")
+        notifyApiError(err, "服务器响应失败！")
       }
     })
   }

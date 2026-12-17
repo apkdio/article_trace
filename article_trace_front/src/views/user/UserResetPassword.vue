@@ -7,6 +7,7 @@ import router from "@/router/index.js";
 import {confirmPasswordValid} from "@/utils/validators.js";
 import InfoFormShell from "@/components/InfoFormShell.vue";
 import {PASSWORD_MAX_LENGTH} from "@/constants/limits.js";
+import {notifyApiError} from "@/utils/requestError.js";
 
 const userPassRef = ref()
 const errorList = ref({})
@@ -54,7 +55,7 @@ const updateUserPass = () => {
               ElMessage.error(result.message?.error || "修改失败！")
             }
           } catch (err) {
-            ElMessage.error("服务器响应失败！")
+            notifyApiError(err, "服务器响应失败！")
           }
         }
     )

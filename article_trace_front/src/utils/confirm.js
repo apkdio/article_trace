@@ -1,6 +1,7 @@
 import {ElMessage, ElMessageBox} from 'element-plus';
 import {deleteAccountService} from '@/api/user.js';
 import {errorText} from '@/utils/errorText.js';
+import {notifyApiError} from '@/utils/requestError.js';
 
 /**
  * 弹窗输入站长密码。
@@ -56,10 +57,7 @@ export async function confirmDeleteAccount(id, username) {
         ElMessage.error(errorText(result.message, '删除失败'));
         return false;
     } catch (err) {
-        const status = err?.response?.status;
-        if (status !== 401 && status !== 403) {
-            ElMessage.error('服务端响应失败！');
-        }
+        notifyApiError(err, '服务端响应失败！');
         return false;
     }
 }

@@ -7,6 +7,7 @@ import PageHeader from "@/components/PageHeader.vue"
 import {getMyFavoritesService, unfavoriteArticleService} from "@/api/interaction.js"
 import {formatDate} from "@/utils/date.js"
 import {errorText} from "@/utils/errorText.js"
+import {notifyApiError} from "@/utils/requestError.js"
 import {useActionGuard} from "@/utils/actionGuard.js"
 
 const loading = ref(true)
@@ -50,11 +51,7 @@ const load = async () => {
     submittedKeyword.value = keyword
     favorites.value = []
     total.value = 0
-    // 401 / 403 由 request 拦截器统一提示，别连弹两条
-    const status = e?.response?.status
-    if (status !== 401 && status !== 403) {
-      ElMessage.error('服务器响应失败！')
-    }
+    notifyApiError(e, '服务器响应失败！')
   } finally {
     if (seq === requestSeq) loading.value = false
   }
@@ -97,10 +94,7 @@ const cancelFavorite = (item) => {
       }
       await load()
     } catch (e) {
-      // 401 / 403 由 request 拦截器统一提示
-      if (e?.response?.status !== 401 && e?.response?.status !== 403) {
-        ElMessage.error('取消收藏失败，请稍后重试')
-      }
+      notifyApiError(e, '取消收藏失败，请稍后重试')
     }
   })
 }

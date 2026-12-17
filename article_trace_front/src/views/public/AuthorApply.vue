@@ -3,6 +3,7 @@ import {onBeforeUnmount, onMounted, ref} from 'vue'
 import {getMyApply, submitAuthorApply} from "@/api/apply.js";
 import PageHeader from "@/components/PageHeader.vue";
 import {errorText} from "@/utils/errorText.js";
+import {notifyApiError} from "@/utils/requestError.js";
 import {EditPen} from '@element-plus/icons-vue'
 
 const loading = ref(true)
@@ -20,7 +21,7 @@ const load = async () => {
             ElMessage.error(errorText(res.message, '加载申请状态失败'))
         }
     } catch (e) {
-        ElMessage.error('加载申请状态失败')
+        notifyApiError(e, '加载申请状态失败')
     } finally {
         loading.value = false
     }
@@ -39,7 +40,7 @@ const submit = async () => {
             ElMessage.error(errorText(res.message, '提交失败'))
         }
     } catch (e) {
-        ElMessage.error('提交失败')
+        notifyApiError(e, '提交失败')
     } finally {
         submitting.value = false
     }

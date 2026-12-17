@@ -6,6 +6,7 @@ import {userInfoStore} from "@/stores/userInfo.js";
 import router from "@/router/index.js";
 import {checkType} from "@/api/user.js";
 import {ROLE, STAFF_ROLES} from "@/constants/role.js";
+import {notifyApiError} from "@/utils/requestError.js";
 
 const userLoading = ref(true);
 const statsLoading = ref(true);
@@ -32,7 +33,7 @@ const loadStats = async () => {
   try {
     await userInfoStore().fetchArticlesCount()
   } catch (error) {
-    ElMessage.error("获取文章统计失败！")
+    notifyApiError(error, "获取文章统计失败！")
   } finally {
     statsLoading.value = false
   }
@@ -43,7 +44,7 @@ const loadUserInfo = async () => {
     // 「我的发布」随发稿/删稿变化，进首页刷新一次；路由引导刚拉过时复用，避免同次进入重复请求
     await userInfoStore().refreshUserInfo({maxAge: 500})
   } catch (error) {
-    ElMessage.error("获取用户信息失败！")
+    notifyApiError(error, "获取用户信息失败！")
   } finally {
     userLoading.value = false
     // 统计接口只给站长；等用户信息确认角色后再拉，首页其余区域不跟着等
@@ -56,7 +57,7 @@ const loadCategories = async () => {
   try {
     await userInfoStore().fetchCategories()
   } catch (error) {
-    ElMessage.error("获取分类信息失败！")
+    notifyApiError(error, "获取分类信息失败！")
   } finally {
     categoriesLoading.value = false
   }

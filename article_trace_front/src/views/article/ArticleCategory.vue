@@ -7,6 +7,7 @@ import {checkPersonInfo} from "@/api/checkPersonInfo.js";
 import router from "@/router/index.js";
 import {confirmCompleteProfile} from "@/utils/confirm.js";
 import {errorText} from "@/utils/errorText.js";
+import {notifyApiError} from "@/utils/requestError.js";
 import PageHeader from "@/components/PageHeader.vue";
 import StatCard from "@/components/StatCard.vue";
 import {checkType} from "@/api/user.js";
@@ -51,7 +52,7 @@ const getCategories = async () => {
     const data = await getAllCategories()
     categories.value = data.data
   } catch (error) {
-    ElMessage.error("数据获取失败！")
+    notifyApiError(error, "数据获取失败！")
   } finally {
     isLoading.value = false
   }
@@ -75,7 +76,7 @@ function addOrUpdate() {
             ElMessage.error("操作失败！")
           }
         }
-      }).catch(() => ElMessage.error("系统响应异常"))
+      }).catch((error) => notifyApiError(error, "系统响应异常"))
     }
   })
 }
@@ -106,7 +107,7 @@ function deleteObject(id) {
         ElMessage.error(errorText(res.message, "删除失败！"))
       }
     } catch (err) {
-      ElMessage.error(errorText(err?.message, "删除失败！"))
+      notifyApiError(err, "删除失败！")
     }
   }).catch(() => {
     ElMessage.info("取消删除！")

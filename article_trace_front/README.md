@@ -70,7 +70,8 @@ article_trace_front/
     │   ├── theme.js                #   明暗主题状态（亮色/暗黑持久化）
     │   └── searchConditions.js     #   搜索条件
     ├── utils/                      # 工具函数
-    │   ├── request.js              #   Axios 实例 + 拦截器（401 统一清会话）
+    │   ├── request.js              #   Axios 实例 + 拦截器（15s 超时、401/403/413 统一处理）
+    │   ├── requestError.js         #   请求错误打标与统一提示（已处理错误不重复弹、超时文案）
     │   ├── session.js              #   401 去重标记（模块级，刷新即重置）
     │   ├── loginCheck.js           #   登录页已登录跳转
     │   ├── timeCheck.js            #   时间格式化
@@ -129,9 +130,10 @@ article_trace_front/
 
 ### 请求封装（utils/request.js）
 
-- Axios 实例 `baseURL = /api`（`withCredentials: true`），开发环境由 Vite 代理转发到后端 `localhost:8080`。
+- Axios 实例 `baseURL = /api`（`withCredentials: true`），统一 `timeout: 15000`，开发环境由 Vite 代理转发到后端 `localhost:8080`。
 - **没有请求拦截器**：令牌放在 HttpOnly Cookie 里，由浏览器自动携带，前端拿不到也不该拿。以前往 `Authorization` 头里塞 Token，等于把凭证暴露给同源 JS，XSS 一打就丢。
-- 响应拦截器统一处理：**401**（未登录或会话过期）调用 `userInfoStore.clearSessionState()` 统一清用户信息与会话时长，文案按响应里的 `message.expired` 选「请先登录」或「登录已过期，请重新登录」。**只有需要登录的页面**（`meta.roles` 非空）才跳 `Login?redirect=<当前路径>`，登录成功后按 `redirect` 回跳；门户首页、文章详情这类公开页只提示、留在原地——半夜过期后早上打开首页，不该被拽去登录页。**403**（身份有效但角色不允许）只弹提示，不登出、不清草稿。401 跳转前会派发 `auth:expired` 事件，文章管理页收到后立刻把编辑中的内容落本地草稿。去重标记在 `utils/session.js`——并发请求会同时拿到 401，不拦一下会弹一串提示、跳转多次；它刻意用模块级变量而非 pinia persist，因为必须随页面刷新重置。会话引导探测传 `skipAuthHandler`，401 由 `bootstrapSession()` 静默处理，不弹提示也不跳转。
+- 响应拦截器统一处理：**401**（未登录或会话过期）调用 `userInfoStore.clearSessionState()` 统一清用户信息与会话时长，文案按响应里的 `message.expired` 选「请先登录」或「登录已过期，请重新登录」。**只有需要登录的页面**（`meta.roles` 非空）才跳 `Login?redirect=<当前路径>`，登录成功后按 `redirect` 回跳；门户首页、文章详情这类公开页只提示、留在原地——半夜过期后早上打开首页，不该被拽去登录页。**403**（身份有效但角色不允许）只弹提示，不登出、不清草稿，相同消息 3 秒内合并为一条。401 跳转前会派发 `auth:expired` 事件，文章管理页收到后立刻把编辑中的内容落本地草稿。去重标记在 `utils/session.js`——并发请求会同时拿到 401，不拦一下会弹一串提示、跳转多次；它刻意用模块级变量而非 pinia persist，因为必须随页面刷新重置。会话引导探测传 `skipAuthHandler`，401 由 `bootstrapSession()` 静默处理，不弹提示也不跳转。
+- **调用方错误提示**：拦截器处理过的 401/403/413 会在错误上打 `handled` 标记；各页面 catch 统一用 `utils/requestError.js` 的 `notifyApiError`（已处理跳过、超时提示「请求超时，请稍后重试」、其余显示后端消息或 fallback）；确认弹窗链用 `handleActionError` 统一区分取消与接口异常。业务码 `code !== 0` 仍由调用方按 `errorText` 展示。
 - **登录到期提醒**：铃铛轮询 `/notification/unreadCount` 的响应带 `expiresIn`；后端在剩余 6h / 1h 时各发一条「【登录提醒】」站内信（每 token 每档一次），前端在剩余 10 分钟内再弹一次一次性警告。这样即使没看铃铛，也不会在毫无准备的情况下被登出。
 - **编辑器里的剩余时间**：`NotificationBell` 把 `expiresIn` 写进 `stores/session.js`（不额外轮询），`SessionExpiryChip` 在剩余 ≤10 分钟时显示「登录剩余 N 分钟」，≤3 分钟变警示色。它挂在**文章编辑抽屉底部**与**站长审核预览弹窗的 meta 行**——写长文、审长稿时不会错过那个 8 秒就消失的浮层提示；剩余时间到期后仍走「本地草稿 + 登录回跳」的兜底。
 

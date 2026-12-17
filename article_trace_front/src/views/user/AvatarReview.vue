@@ -5,6 +5,7 @@ import {CloseBold, Picture, Refresh, Select} from '@element-plus/icons-vue'
 import {listAvatarApplies, reviewAvatarApply} from '@/api/avatar.js'
 import PageHeader from '@/components/PageHeader.vue'
 import {errorText} from '@/utils/errorText.js'
+import {handleActionError, notifyApiError} from '@/utils/requestError.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
 import {FILTER_TO_STATUS} from '@/constants/applyStatus.js'
 
@@ -33,7 +34,7 @@ const load = async () => {
       ElMessage.error(errorText(res.message, '获取失败！'))
     }
   } catch (err) {
-    ElMessage.error('数据获取失败！')
+    notifyApiError(err, '数据获取失败！')
   } finally {
     loading.value = false
   }
@@ -70,9 +71,7 @@ const approve = (row) => run(`approve:${row.id}`, () => ElMessageBox.confirm(
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
-  }).catch((action) => {
-    if (action === 'cancel') ElMessage.info('已取消！')
-  }))
+  }).catch((action) => handleActionError(action)))
 
 const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
       '理由会通过站内信和邮件发给用户，请写清楚。',
@@ -94,10 +93,7 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
-  }).catch((action) => {
-    // 校验不通过时 action 是 'cancel' 以外的值，别误报「已取消」
-    if (action === 'cancel') ElMessage.info('已取消！')
-  }))
+  }).catch((action) => handleActionError(action)))
 </script>
 
 <template>

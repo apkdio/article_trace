@@ -8,6 +8,7 @@ import {MASTER_ROLES, ROLE, ROLE_LABELS} from "@/constants/role.js";
 import router from "@/router/index.js";
 import {confirmDeleteAccount, promptMasterPassword} from "@/utils/confirm.js";
 import {errorText} from "@/utils/errorText.js";
+import {notifyApiError} from "@/utils/requestError.js";
 import PageHeader from "@/components/PageHeader.vue";
 import StatCard from "@/components/StatCard.vue";
 
@@ -36,7 +37,7 @@ const getAccounts = async () => {
       ElMessage.error(errorText(data.message, '数据获取失败！'))
     }
   } catch (error) {
-    ElMessage.error("数据获取失败！")
+    notifyApiError(error, "数据获取失败！")
   } finally {
     isLoading.value = false
   }
@@ -70,20 +71,16 @@ const changeUserType = (id, type) => {
     closeOnPressEscape: false,
     center: true,
   }).then(() => {
-        try {
-          promptMasterPassword().then(async ({value}) => {
-            const result = await changeType(id, type, `${value}`)
-            if (result.code === 0) {
-              ElMessage.success("操作成功！")
-              await getAccounts()
-            } else ElMessage.error(errorText(result.message, "操作失败！"))
-          })
-              .catch(() => {
-                ElMessage.info("取消操作！")
-              })
-        } catch (error) {
-          ElMessage.error("服务器响应失败！")
-        }
+        promptMasterPassword().then(async ({value}) => {
+          const result = await changeType(id, type, `${value}`)
+          if (result.code === 0) {
+            ElMessage.success("操作成功！")
+            await getAccounts()
+          } else ElMessage.error(errorText(result.message, "操作失败！"))
+        }).catch((err) => {
+          if (typeof err === 'string') ElMessage.info("取消操作！")
+          else notifyApiError(err, "服务器响应失败！")
+        })
       }
   ).catch(() => {
     ElMessage.info("取消操作！")

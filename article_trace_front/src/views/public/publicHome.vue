@@ -20,6 +20,7 @@ import TopArticlesList from "@/components/TopArticlesList.vue";
 import AuthorCard from "@/components/AuthorCard.vue";
 import {getSiteFeatures} from "@/api/site.js";
 import {ROLE_LABELS, ROLE_TAG_TYPES} from "@/constants/role.js";
+import {notifyApiError} from "@/utils/requestError.js";
 
 const loading = ref(true)
 const topArticleLoading = ref(true)
@@ -78,7 +79,7 @@ const getMasterInfo = async () => {
       ElMessage.error("获取站长信息失败！")
     }
   } catch (err) {
-    ElMessage.error("服务器响应失败！")
+    notifyApiError(err, "服务器响应失败！")
   } finally {
     masterLoading.value = false
   }
@@ -113,7 +114,7 @@ const getArticles = async () => {
     if (seq !== listRequestSeq) return
     articleList.value = []
     total.value = 0
-    ElMessage.error("服务器响应失败！")
+    notifyApiError(e, "服务器响应失败！")
   } finally {
     if (seq === listRequestSeq) loading.value = false
   }
@@ -134,7 +135,7 @@ const getTopArticles = async () => {
       ElMessage.error("获取热门文章失败！")
     }
   } catch (e) {
-    ElMessage.error("服务器响应失败！")
+    notifyApiError(e, "服务器响应失败！")
   } finally {
     topArticleLoading.value = false
   }

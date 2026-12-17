@@ -16,6 +16,7 @@ import {resetAuthHandled} from "@/utils/session.js";
 import {confirmPasswordValid} from "@/utils/validators.js";
 import {getSiteFeatures} from "@/api/site.js";
 import {errorText} from "@/utils/errorText.js";
+import {notifyApiError} from "@/utils/requestError.js";
 import {ElMessage} from "element-plus";
 import {PASSWORD_MAX_LENGTH, USERNAME_MAX_LENGTH} from "@/constants/limits.js";
 
@@ -75,8 +76,8 @@ async function loadCaptcha() {
     else{
       ElMessage.warning(errorText(result.message, "验证码获取失败！"));
     }
-  } catch {
-    ElMessage.error("获取验证码失败！请重试！");
+  } catch (error) {
+    notifyApiError(error, "获取验证码失败！请重试！");
   }
 }
 
@@ -239,8 +240,8 @@ function confirmSendCode() {
       refreshCaptcha()
     }
   })
-      .catch(() => {
-        ElMessage.warning('服务器响应失败！')
+      .catch((error) => {
+        notifyApiError(error, '服务器响应失败！')
         refreshCaptcha()
       })
       .finally(() => {
@@ -261,7 +262,7 @@ function register() {
           applyFieldErrors(result.message)
         }
       })
-          .catch(() => ElMessage.warning("服务器响应失败！"))
+          .catch((error) => notifyApiError(error, "服务器响应失败！"))
     }
   })
 }
@@ -327,8 +328,8 @@ function login() {
           }
         }
       })
-          .catch(() => {
-            ElMessage.error("服务器响应失败！")
+          .catch((error) => {
+            notifyApiError(error, "服务器响应失败！")
             isLoading.value = false
           })
     }
@@ -348,7 +349,7 @@ function resetPassword() {
           applyFieldErrors(result.message)
         }
       })
-          .catch(() => ElMessage.error("服务器响应失败！"))
+          .catch((error) => notifyApiError(error, "服务器响应失败！"))
     }
   })
 }

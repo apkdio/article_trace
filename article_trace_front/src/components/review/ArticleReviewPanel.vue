@@ -3,6 +3,7 @@ import {onBeforeUnmount, onMounted, ref, nextTick, watch} from 'vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import {CloseBold, Select} from '@element-plus/icons-vue'
 import {errorText} from '@/utils/errorText.js'
+import {notifyApiError} from '@/utils/requestError.js'
 import {renderMathIn} from '@/utils/mathRender.js'
 import {
   acquireArticleReviewLockService,
@@ -51,8 +52,8 @@ const lockReview = async (id) => {
     }
     ElMessage.error(errorText(res.message, '当前文章审核工作已有其他审核介入'))
     return false
-  } catch {
-    ElMessage.error('无法进入审核，请稍后重试')
+  } catch (err) {
+    notifyApiError(err, '无法进入审核，请稍后重试')
     return false
   }
 }
@@ -92,7 +93,7 @@ const load = async () => {
       ElMessage.error(errorText(res.message, '待审列表加载失败！'))
     }
   } catch (err) {
-    ElMessage.error('待审列表加载失败！')
+    notifyApiError(err, '待审列表加载失败！')
   } finally {
     loading.value = false
   }
@@ -175,6 +176,8 @@ const approve = (row) => run(`approve:${row.id}`, async () => {
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
+  } catch (err) {
+    notifyApiError(err, '操作失败！')
   } finally {
     await releaseLock()
   }
@@ -215,6 +218,8 @@ const reject = (row) => run(`reject:${row.id}`, async () => {
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
+  } catch (err) {
+    notifyApiError(err, '操作失败！')
   } finally {
     await releaseLock()
   }

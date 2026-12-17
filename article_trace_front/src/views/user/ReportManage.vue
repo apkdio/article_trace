@@ -6,6 +6,7 @@ import {handleReport, listReports} from '@/api/report.js'
 import {assessArticleService, deleteCommentService} from '@/api/article.js'
 import PageHeader from '@/components/PageHeader.vue'
 import {errorText} from '@/utils/errorText.js'
+import {handleActionError, notifyApiError} from '@/utils/requestError.js'
 import router from '@/router/index.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
 import {FILTER_TO_STATUS} from '@/constants/applyStatus.js'
@@ -38,7 +39,7 @@ const load = async () => {
       ElMessage.error(errorText(res.message, '获取失败！'))
     }
   } catch (err) {
-    ElMessage.error('数据获取失败！')
+    notifyApiError(err, '数据获取失败！')
   } finally {
     loading.value = false
   }
@@ -86,9 +87,7 @@ const removeComment = (row) => run(`comment:${row.id}`, () => ElMessageBox.confi
     } else {
       ElMessage.error(errorText(res.message, '删除失败！'))
     }
-  }).catch((action) => {
-    if (action === 'cancel') ElMessage.info('已取消！')
-  }))
+  }).catch((action) => handleActionError(action)))
 
 /** 下架被举报的文章——复用文章审核接口，置为「已驳回」，前台不再可见 */
 const takeDownArticle = (row) => run(`takeDown:${row.id}`, () => ElMessageBox.confirm(
@@ -104,9 +103,7 @@ const takeDownArticle = (row) => run(`takeDown:${row.id}`, () => ElMessageBox.co
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
-  }).catch((action) => {
-    if (action === 'cancel') ElMessage.info('已取消！')
-  }))
+  }).catch((action) => handleActionError(action)))
 
 const dispose = (row) => run(`dispose:${row.id}`, () => ElMessageBox.confirm(
       '认定这条举报成立并标记已处置？\n注意：本操作只改举报记录，违规内容请先用左侧的按钮处理。',
@@ -121,9 +118,7 @@ const dispose = (row) => run(`dispose:${row.id}`, () => ElMessageBox.confirm(
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
-  }).catch((action) => {
-    if (action === 'cancel') ElMessage.info('已取消！')
-  }))
+  }).catch((action) => handleActionError(action)))
 
 const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.confirm(
       '驳回这条举报（未认定违规）？举报人会收到「举报未成立」的通知。',
@@ -138,9 +133,7 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.confirm(
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
-  }).catch((action) => {
-    if (action === 'cancel') ElMessage.info('已取消！')
-  }))
+  }).catch((action) => handleActionError(action)))
 </script>
 
 <template>

@@ -6,6 +6,7 @@
 import {ref, onMounted, onUnmounted} from 'vue'
 import {Bell} from '@element-plus/icons-vue'
 import {errorText} from '@/utils/errorText.js'
+import {notifyApiError} from '@/utils/requestError.js'
 import {sessionStore} from '@/stores/session.js'
 import {userInfoStore} from '@/stores/userInfo.js'
 import {
@@ -76,7 +77,7 @@ const loadNotify = async () => {
             notifyTotal.value = res.data?.total || 0
         }
     } catch (e) {
-        ElMessage.error('加载通知失败！')
+        notifyApiError(e, '加载通知失败！')
     } finally {
         notifyLoading.value = false
     }
@@ -109,7 +110,7 @@ const removeNotify = async (item) => {
         }
         await loadNotify()
     } catch (e) {
-        ElMessage.error('删除失败！')
+        notifyApiError(e, '删除失败！')
     }
 }
 
@@ -135,7 +136,7 @@ const readAll = async () => {
             ElMessage.success('已全部标记为已读')
         }
     } catch (e) {
-        ElMessage.error('操作失败！')
+        notifyApiError(e, '操作失败！')
     }
 }
 

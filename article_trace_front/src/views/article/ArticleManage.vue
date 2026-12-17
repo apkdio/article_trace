@@ -38,6 +38,7 @@ import {
 } from "@/utils/bodyImages.js";
 import {confirmCompleteProfile, promptMasterPassword} from "@/utils/confirm.js";
 import {errorText} from "@/utils/errorText.js";
+import {notifyApiError} from "@/utils/requestError.js";
 import {startVersionWatch} from "@/utils/versionWatch.js";
 import {renderMathIn, renderTex} from "@/utils/mathRender.js";
 import PageHeader from "@/components/PageHeader.vue";
@@ -168,7 +169,7 @@ const showHistoryVersion = async (version) => {
     await nextTick()
     renderMathIn(previewContentRef.value)
   } catch (e) {
-    ElMessage.error('该版本读取失败！')
+    notifyApiError(e, '该版本读取失败！')
   } finally {
     historyLoading.value = false
   }
@@ -194,7 +195,7 @@ const openHistory = async (row) => {
     }
     await showHistoryVersion(currentHistoryVersion.value)
   } catch (e) {
-    ElMessage.error('历史版本加载失败！')
+    notifyApiError(e, '历史版本加载失败！')
   } finally {
     historyLoading.value = false
   }
@@ -280,7 +281,7 @@ const getCategories = async () => {
     const data = await getAllCategories()
     categories.value = data.data
   } catch (error) {
-    ElMessage.error("数据获取失败！")
+    notifyApiError(error, "数据获取失败！")
   }
 }
 
@@ -318,7 +319,7 @@ const quickAddCategory = () => {
       }
       ElMessage.success("分类已创建并选中")
     } catch (error) {
-      ElMessage.error("新建失败！")
+      notifyApiError(error, "新建失败！")
     }
   }).catch((action) => {
     // 校验不通过时 action 不是 'cancel'，别误报「已取消」
@@ -358,7 +359,7 @@ const getArticles = async () => {
     }
   } catch (error) {
     if (seq !== listRequestSeq) return
-    ElMessage.error("数据获取失败！")
+    notifyApiError(error, "数据获取失败！")
   } finally {
     if (seq === listRequestSeq) isLoading.value = false
   }
@@ -636,7 +637,7 @@ const addOrUpdateArticle = async (state) => {
           handleSubmitError(resultData.message)
         }
       } catch (error) {
-        ElMessage.error("添加失败！服务端响应失败！")
+        notifyApiError(error, "添加失败！服务端响应失败！")
       }
     } else if (drawerTitle.value === '修改文章') {
       try {
@@ -652,7 +653,7 @@ const addOrUpdateArticle = async (state) => {
           await checkVersionConflict(true)
         }
       } catch (error) {
-        ElMessage.error("修改失败！服务端响应失败！")
+        notifyApiError(error, "修改失败！服务端响应失败！")
         await checkVersionConflict(true)
       }
     } else {
@@ -773,7 +774,7 @@ const deleteArticle = (id, createUserId) => {
         await refreshAfterDelete()
       } else ElMessage.error(errorText(result.message, "删除失败！"))
     } catch (error) {
-      ElMessage.error("服务端响应失败！")
+      notifyApiError(error, "服务端响应失败！")
     }
   }).catch(() => {
     ElMessage.info("取消删除！")

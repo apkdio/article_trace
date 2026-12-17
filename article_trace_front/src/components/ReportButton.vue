@@ -5,6 +5,7 @@ import {Warning} from '@element-plus/icons-vue'
 import {submitReport} from "@/api/report.js"
 import {userInfoStore} from "@/stores/userInfo.js";
 import {errorText} from "@/utils/errorText.js";
+import {notifyApiError} from "@/utils/requestError.js";
 import router from "@/router/index.js";
 import {REASON_MAX_LENGTH} from "@/constants/limits.js";
 
@@ -65,7 +66,7 @@ const submit = async () => {
         }
     } catch (e) {
         // 断网/5xx 也要给出提示并复位按钮，否则弹窗开着、用户只会反复点
-        ElMessage.error('服务器响应失败！')
+        notifyApiError(e, '服务器响应失败！')
     } finally {
         submitting.value = false
     }

@@ -27,6 +27,7 @@ import {searchConditions} from "@/stores/searchConditions.js";
 import {getSiteFeatures} from "@/api/site.js";
 import {renderMathIn} from "@/utils/mathRender.js";
 import {errorText} from "@/utils/errorText.js";
+import {notifyApiError} from "@/utils/requestError.js";
 import {
   favoriteArticleService,
   likeArticleService,
@@ -254,7 +255,7 @@ const getData = async () => {
     }
   } catch (e) {
     if (epoch !== articleEpoch || props.id !== articleId) return
-    ElMessage.error("服务器响应失败！")
+    notifyApiError(e, "服务器响应失败！")
   } finally {
     // 正文到手就撤主区遮罩：作者卡有自己的 writerLoading，不该拖着正文一起等
     if (epoch === articleEpoch && props.id === articleId) loading.value = false
@@ -297,7 +298,7 @@ const getComments = async () => {
     }
   } catch (e) {
     if (epoch !== articleEpoch || seq !== commentRequestSeq) return
-    ElMessage.error("服务器响应失败！")
+    notifyApiError(e, "服务器响应失败！")
   }
 }
 
@@ -315,7 +316,7 @@ const AddComment = async () => {
       ElMessage.error(`发表失败！${errorText(res.message, '请稍后重试')}`)
     }
   } catch (e) {
-    ElMessage.error("服务器响应失败！")
+    notifyApiError(e, "服务器响应失败！")
   }
 }
 
@@ -340,10 +341,7 @@ const DeleteComment = (commentId) => {
         ElMessage.error(errorText(res.message, "删除失败!"))
       }
     } catch (e) {
-      const status = e?.response?.status
-      if (status !== 401 && status !== 403) {
-        ElMessage.error("删除失败，请稍后重试")
-      }
+      notifyApiError(e, "删除失败，请稍后重试")
     }
   })
 }
@@ -424,10 +422,7 @@ const toggleInteraction = async (articleId, epoch, flagKey, countKey, actionText
   } catch (e) {
     if (props.id !== articleId || epoch !== articleEpoch) return
     rollbackInteraction(flagKey, countKey, prev)
-    // 401 / 403 由 request 拦截器统一提示，这里只处理其它失败
-    if (e?.response?.status !== 401 && e?.response?.status !== 403) {
-      ElMessage.error(`${actionText}失败，请稍后重试`)
-    }
+    notifyApiError(e, `${actionText}失败，请稍后重试`)
   }
 }
 

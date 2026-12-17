@@ -4,6 +4,7 @@ import {ElMessage, ElMessageBox} from 'element-plus'
 import {CloseBold, Select} from '@element-plus/icons-vue'
 import {listApplies, reviewApply} from '@/api/apply.js'
 import {errorText} from '@/utils/errorText.js'
+import {handleActionError, notifyApiError} from '@/utils/requestError.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
 import {APPLY_STATUS} from '@/constants/applyStatus.js'
 
@@ -33,7 +34,7 @@ const load = async () => {
       total.value = 0
     }
   } catch (err) {
-    ElMessage.error('数据获取失败！')
+    notifyApiError(err, '数据获取失败！')
   } finally {
     loading.value = false
   }
@@ -69,9 +70,7 @@ const approve = (row) => run(`approve:${row.id}`, () => ElMessageBox.confirm(
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
-  }).catch((action) => {
-    if (action === 'cancel') ElMessage.info('已取消！')
-  }))
+  }).catch((action) => handleActionError(action)))
 
 const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt('拒绝理由会随站内信发给申请人，请写清楚。', `拒绝「${who(row)}」的申请`, {
     confirmButtonText: '提交拒绝',
@@ -89,10 +88,7 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt('拒�
     } else {
       ElMessage.error(errorText(res.message, '操作失败！'))
     }
-  }).catch((action) => {
-    // 校验不通过时 action 不是 'cancel'，别误报「已取消」
-    if (action === 'cancel') ElMessage.info('已取消！')
-  }))
+  }).catch((action) => handleActionError(action)))
 
 defineExpose({load})
 </script>

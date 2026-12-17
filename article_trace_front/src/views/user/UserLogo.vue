@@ -6,6 +6,7 @@ import {userInfoStore} from "@/stores/userInfo.js";
 import {removeUserLogoService, submitUserLogoService} from "@/api/user.js";
 import {getMyAvatarApply} from "@/api/avatar.js";
 import {errorText} from "@/utils/errorText.js";
+import {notifyApiError} from "@/utils/requestError.js";
 import {checkImageFile, CROP_PRESETS, isAllowedImageType} from "@/utils/upload.js";
 import {AVATAR_MAX_SIZE, AVATAR_MAX_SIZE_TEXT, SOURCE_IMAGE_MAX_SIZE, SOURCE_IMAGE_MAX_SIZE_TEXT} from "@/constants/limits.js";
 import PageHeader from "@/components/PageHeader.vue";
@@ -92,7 +93,7 @@ const removeUserLogo = () => {
           ElMessage.error("重置失败！")
         }
       }).catch((err) => {
-        ElMessage.error("服务器响应失败！")
+        notifyApiError(err, "服务器响应失败！")
       })
     }).catch(() => {
       ElMessage.info("已取消重置！")
@@ -163,7 +164,7 @@ const uploadSubmit = async () => {
       ElMessage.error(errorText(res.message, "提交失败！"))
     }
   } catch (err) {
-    ElMessage.error("服务器响应失败！")
+    notifyApiError(err, "服务器响应失败！")
   } finally {
     submitting.value = false
     croppedFile.value = null
