@@ -110,7 +110,7 @@ onMounted(load)
 
 <template>
   <div class="my-favorites">
-    <PageHeader title="我的收藏" subtitle="沉淀喜欢的文字，随时回来重温" />
+    <PageHeader title="我的收藏"/>
 
     <div class="favorites-toolbar">
       <div class="toolbar-left">
@@ -150,7 +150,19 @@ onMounted(load)
                   <span class="category-chip" :class="{'is-uncategorized': !item.categoryName}">
                     {{ item.categoryName || '未分类' }}
                   </span>
-                  <span class="views-stat"><el-icon><View/></el-icon> {{ item.views || 0 }}</span>
+                  <div class="card-stats">
+                    <span class="stat-item" title="阅读"><el-icon><View/></el-icon>{{ item.views || 0 }}</span>
+                    <span class="stat-item" title="点赞">
+                      <el-icon>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M7 10v12H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1h3z"/>
+                          <path d="M7 10l4.2-6.6a1.6 1.6 0 0 1 2.9.9V9h4.6a2 2 0 0 1 2 2.4l-1.3 7.6A2 2 0 0 1 17.4 21H7"/>
+                        </svg>
+                      </el-icon>{{ item.likeCount ?? 0 }}
+                    </span>
+                    <span class="stat-item" title="收藏"><el-icon><Star/></el-icon>{{ item.favoriteCount ?? 0 }}</span>
+                  </div>
                 </div>
 
                 <router-link class="title-link" :to="{name: 'ArticleInfo', params: {id: item.id}}" target="_blank">
@@ -374,13 +386,20 @@ onMounted(load)
           }
         }
 
-        .views-stat {
+        .card-stats {
           display: inline-flex;
           align-items: center;
-          gap: 4px;
-          font-size: 12.5px;
-          color: var(--at-text-secondary);
+          gap: 8px;
           flex-shrink: 0;
+
+          .stat-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 3px;
+            font-size: 12.5px;
+            color: var(--at-text-secondary);
+            white-space: nowrap;
+          }
         }
       }
 
