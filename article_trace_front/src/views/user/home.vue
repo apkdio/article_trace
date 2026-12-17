@@ -7,7 +7,9 @@ import router from "@/router/index.js";
 import {checkType} from "@/api/user.js";
 import {ROLE, STAFF_ROLES} from "@/constants/role.js";
 
-const pageLoading = ref(true);
+const userLoading = ref(true);
+const statsLoading = ref(true);
+const categoriesLoading = ref(true);
 
 const hitokoto = ref({
   hitokoto: "",
@@ -26,35 +28,53 @@ const getHitokoto = async () => {
     };
   }
 }
-const getUserInfo = async () => {
-  if (!checkType(STAFF_ROLES)) router.push({name: "ReaderHome"})
+const loadStats = async () => {
+  try {
+    await userInfoStore().fetchArticlesCount()
+  } catch (error) {
+    ElMessage.error("获取文章统计失败！")
+  } finally {
+    statsLoading.value = false
+  }
+}
+
+const loadUserInfo = async () => {
   try {
     // 「我的发布」随发稿/删稿变化，store 里的值是登录时取的，进首页必须重新拉一次
     await userInfoStore().fetchUserInfo()
-    if (userInfoStore().type === ROLE.MASTER) {
-      await userInfoStore().fetchArticlesCount()
-    }
-    await userInfoStore().fetchCategories()
   } catch (error) {
     ElMessage.error("获取用户信息失败！")
   } finally {
-    // 只等页面自己的统计与分类；每日一句独立加载，到了再显示
-    pageLoading.value = false
+    userLoading.value = false
+    // 统计接口只给站长；等用户信息确认角色后再拉，首页其余区域不跟着等
+    if (userInfoStore().type === ROLE.MASTER) loadStats()
+    else statsLoading.value = false
   }
 }
+
+const loadCategories = async () => {
+  try {
+    await userInfoStore().fetchCategories()
+  } catch (error) {
+    ElMessage.error("获取分类信息失败！")
+  } finally {
+    categoriesLoading.value = false
+  }
+}
+
 onMounted(() => {
-  getUserInfo()
+  if (!checkType(STAFF_ROLES)) {
+    router.push({name: "ReaderHome"})
+    return
+  }
+  loadUserInfo()
+  loadCategories()
   getHitokoto()
 })
 </script>
 
 <template>
-  <div
-      class="dashboard-container"
-      v-loading="pageLoading"
-      element-loading-text="文迹数据加载中..."
-  >
-    <template v-if="!pageLoading">
+  <div class="dashboard-container">
       <!-- 保持原有结构，动画是通过 CSS animation 实现的 -->
       <div class="top-section">
         <h2 class="welcome-title">欢迎回来，追寻文字之迹！</h2>
@@ -69,7 +89,8 @@ onMounted(() => {
       <div class="bottom-section">
         <el-row :gutter="20">
           <el-col :xs="24" :sm="8">
-            <div class="grid-content card admin-stat-card" v-if="userInfoStore().type === ROLE.MASTER">
+            <div class="grid-content card admin-stat-card" v-if="userInfoStore().type === ROLE.MASTER"
+                 v-loading="statsLoading">
               <div class="card-header">
                 <div class="header-left">
                   <el-icon>
@@ -105,7 +126,7 @@ onMounted(() => {
                 </div>
               </div>
             </div>
-            <div class="grid-content card" v-else>
+            <div class="grid-content card" v-else v-loading="userLoading">
               <div class="card-header">
                 <el-icon>
                   <Document/>
@@ -120,7 +141,7 @@ onMounted(() => {
           </el-col>
 
           <el-col :xs="24" :sm="8">
-            <div class="grid-content card">
+            <div class="grid-content card" v-loading="categoriesLoading">
               <div class="card-header">
                 <el-icon>
                   <CollectionTag/>
@@ -135,7 +156,7 @@ onMounted(() => {
           </el-col>
 
           <el-col :xs="24" :sm="8">
-            <div class="grid-content card author-card">
+            <div class="grid-content card author-card" v-loading="userLoading">
               <div class="card-header">
                 <el-icon>
                   <User/>
@@ -180,7 +201,6 @@ onMounted(() => {
           </el-col>
         </el-row>
       </div>
-    </template>
   </div>
 </template>
 

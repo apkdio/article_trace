@@ -2,6 +2,12 @@ import {ElMessage} from 'element-plus';
 import router from '@/router/index.js';
 import {userInfoStore} from '@/stores/userInfo.js';
 import {logoutService} from '@/api/user.js';
+import {STAFF_ROLES} from '@/constants/role.js';
+
+/** 按当前角色进入对应的个人中心 */
+export function goPersonalCenter() {
+    router.push({name: STAFF_ROLES.includes(userInfoStore().type) ? 'MainPage' : 'ReaderHome'});
+}
 
 /**
  * 统一登出：调用服务端登出 → 清理本地状态 → 跳转公共首页。

@@ -1,15 +1,12 @@
 <script setup>
-/* 逻辑部分保持不变，仅增加统计数据的 computed */
 import {Delete, Timer, User, Top, Bottom} from '@element-plus/icons-vue'
-import {onMounted, ref, computed} from 'vue'
+import {onMounted, ref} from 'vue'
 import {changeType, checkType, getAllAccountsService} from "@/api/user.js";
-import {listApplies, reviewApply} from "@/api/apply.js";
-import {confirmDeleteAccount} from "@/api/confirmDeleteAccount.js";
 import defaultAvatar from "@/assets/defaultLogo.jpg";
 import {userInfoStore} from "@/stores/userInfo.js";
 import {MASTER_ROLES, ROLE, ROLE_LABELS} from "@/constants/role.js";
 import router from "@/router/index.js";
-import {promptMasterPassword} from "@/utils/confirm.js";
+import {confirmDeleteAccount, promptMasterPassword} from "@/utils/confirm.js";
 import {errorText} from "@/utils/errorText.js";
 import PageHeader from "@/components/PageHeader.vue";
 import StatCard from "@/components/StatCard.vue";
@@ -20,69 +17,13 @@ const pageNum = ref(1)
 const total = ref(0)
 const pageSize = ref(10) // 默认 10 条更适合管理页
 
-// 作者申请（待审）
-const pendingApplies = ref([])
-
 onMounted(() => {
-  if (!checkType(MASTER_ROLES)) router.push({name: "ErrorPage"})
-  // 账号列表与待审申请互不依赖：各自加载，账号页遮罩只跟账号列表
-  getAccounts()
-  getPendingApplies()
-})
-
-const getPendingApplies = async () => {
-  try {
-    const res = await listApplies(0, 1, 20) // status=0 待审
-    if (res.code === 0) {
-      pendingApplies.value = res.data?.items || []
-    }
-  } catch (e) {
-    // 申请列表获取失败不影响账号管理主功能
-  }
-}
-
-const approveApply = async (item) => {
-  try {
-    await ElMessageBox.confirm(
-        `确定通过「${item.nickname || item.username}」的作者申请？通过后该用户将升级为作者。`,
-        "提示",
-        {confirmButtonText: "通过", cancelButtonText: "取消", type: "warning", center: true}
-    )
-  } catch (e) {
+  if (!checkType(MASTER_ROLES)) {
+    router.push({name: "ErrorPage"})
     return
   }
-  try {
-    const res = await reviewApply(item.id, true, '')
-    if (res.code === 0) {
-      ElMessage.success('已通过该申请')
-      await getPendingApplies()
-      await getAccounts()
-    } else {
-      ElMessage.error(errorText(res.message, '操作失败！'))
-    }
-  } catch (e) {
-    ElMessage.error('服务器响应失败！')
-  }
-}
-
-const rejectApply = async (item) => {
-  try {
-    const {value} = await ElMessageBox.prompt("请填写拒绝原因（可留空）", "拒绝申请", {
-      confirmButtonText: "确定",
-      cancelButtonText: "取消",
-      inputPlaceholder: "如：暂不符合要求"
-    })
-    const res = await reviewApply(item.id, false, value || '')
-    if (res.code === 0) {
-      ElMessage.success('已拒绝该申请')
-      await getPendingApplies()
-    } else {
-      ElMessage.error(errorText(res.message, '操作失败！'))
-    }
-  } catch (e) {
-    // 用户取消
-  }
-}
+  getAccounts()
+})
 
 const getAccounts = async () => {
   isLoading.value = true
@@ -97,13 +38,14 @@ const getAccounts = async () => {
   } catch (error) {
     ElMessage.error("数据获取失败！")
   } finally {
-    setTimeout(() => isLoading.value = false, 100)
+    isLoading.value = false
   }
 }
 
 const deleteAccount = async (id, username) => {
-  await confirmDeleteAccount(id, username)
-  getAccounts()
+  if (await confirmDeleteAccount(id, username)) {
+    await getAccounts()
+  }
 }
 
 const onSizeChange = (size) => {
@@ -150,10 +92,10 @@ const changeUserType = (id, type) => {
 </script>
 <template>
 
-  <div class="account-manage-container" v-loading="isLoading" element-loading-text="加载账号数据...">
+  <div class="account-manage-container">
     <PageHeader title="站内账号管理"/>
 
-    <template v-if="!isLoading">
+    <div class="account-body" v-loading="isLoading" element-loading-text="加载账号数据...">
       <el-row :gutter="20" class="stat-section" style="margin-bottom: 16px">
         <el-col :span="6">
           <StatCard label="总注册用户" :value="total" color="purple">
@@ -161,30 +103,6 @@ const changeUserType = (id, type) => {
           </StatCard>
         </el-col>
       </el-row>
-
-      <!-- 作者申请待审 -->
-      <el-card v-if="pendingApplies.length > 0" class="apply-card" shadow="never">
-        <template #header>
-          <div class="apply-header">
-            <span class="apply-title">作者申请待审</span>
-            <el-tag type="warning" size="small" disable-transitions>{{ pendingApplies.length }}</el-tag>
-          </div>
-        </template>
-        <div v-for="a in pendingApplies" :key="a.id" class="apply-item">
-          <div class="apply-main">
-            <div class="apply-user">
-              {{ a.nickname || '未设置昵称' }}
-              <span class="apply-username">@{{ a.username }}</span>
-            </div>
-            <div class="apply-reason">{{ a.reason || '（未填写理由）' }}</div>
-            <div class="apply-time">{{ a.createTime }}</div>
-          </div>
-          <div class="apply-actions">
-            <el-button type="success" size="small" @click="approveApply(a)">通过</el-button>
-            <el-button type="danger" size="small" @click="rejectApply(a)">拒绝</el-button>
-          </div>
-        </div>
-      </el-card>
 
       <div class="table-container">
         <el-table :data="accountData" style="width: 100%" class="modern-table" row-key="id">
@@ -283,83 +201,21 @@ const changeUserType = (id, type) => {
           />
         </div>
       </div>
-    </template>
+    </div>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .account-manage-container {
-  position: relative;   /* v-loading 遮罩的定位参照 */
   display: flex;
   flex-direction: column;
   animation: fadeIn 0.5s ease-out;
   height: auto;
-}
 
-/* 作者申请待审卡片 */
-.apply-card {
-  margin-bottom: 20px;
-
-  .apply-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .apply-title {
-    font-weight: 600;
-    color: var(--at-text-main);
-  }
-
-  .apply-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--at-divider-warm);
-
-    &:last-child {
-      border-bottom: none;
-    }
-  }
-
-  .apply-main {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .apply-user {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--at-text-main);
-
-    .apply-username {
-      margin-left: 4px;
-      font-size: 12px;
-      font-weight: 400;
-      color: var(--at-text-secondary);
-    }
-  }
-
-  .apply-reason {
-    margin-top: 4px;
-    font-size: 13px;
-    color: var(--at-text-regular);
-    word-break: break-word;
-  }
-
-  .apply-time {
-    margin-top: 4px;
-    font-size: 12px;
-    color: var(--at-text-secondary);
-  }
-
-  .apply-actions {
-    flex-shrink: 0;
+  .account-body {
+    position: relative;
   }
 }
-
 
 /* 用户信息展示列 */
 .user-profile {

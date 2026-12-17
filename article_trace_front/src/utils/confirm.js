@@ -1,4 +1,6 @@
-import {ElMessageBox} from 'element-plus';
+import {ElMessage, ElMessageBox} from 'element-plus';
+import {deleteAccountService} from '@/api/user.js';
+import {errorText} from '@/utils/errorText.js';
 
 /**
  * 弹窗输入站长密码。
@@ -12,6 +14,54 @@ export function promptMasterPassword() {
         buttonSize: 'default',
         inputType: 'password'
     });
+}
+
+/**
+ * 注销账号：二次确认并校验站长密码；成功返回 true，取消或失败返回 false。
+ */
+export async function confirmDeleteAccount(id, username) {
+    try {
+        await ElMessageBox.confirm(
+            `将会永久删除该账号：\n${username} 此操作不可恢复！`,
+            '删除该账号？',
+            {
+                confirmButtonText: '确认删除',
+                cancelButtonText: '取消',
+                type: 'warning',
+                showCancelButton: true,
+                closeOnClickModal: false,
+                closeOnPressEscape: false,
+                showClose: false,
+                center: true,
+                customStyle: {textAlign: 'center'}
+            }
+        )
+    } catch {
+        ElMessage.info('取消删除！');
+        return false;
+    }
+    let password;
+    try {
+        ({value: password} = await promptMasterPassword());
+    } catch {
+        ElMessage.info('取消删除！');
+        return false;
+    }
+    try {
+        const result = await deleteAccountService(id, `${password}`);
+        if (result.code === 0) {
+            ElMessage.success('删除成功！');
+            return true;
+        }
+        ElMessage.error(errorText(result.message, '删除失败'));
+        return false;
+    } catch (err) {
+        const status = err?.response?.status;
+        if (status !== 401 && status !== 403) {
+            ElMessage.error('服务端响应失败！');
+        }
+        return false;
+    }
 }
 
 /**

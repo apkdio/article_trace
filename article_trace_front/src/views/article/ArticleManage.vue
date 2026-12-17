@@ -262,7 +262,10 @@ const conditions = ref({
 })
 
 onMounted(() => {
-  if (!checkType(STAFF_ROLES)) router.push({name: "ErrorPage"})
+  if (!checkType(STAFF_ROLES)) {
+    router.push({name: "ErrorPage"})
+    return
+  }
   if (checkPersonInfo()) {
     // 分类下拉与文章列表互不依赖：分类失败不能把列表的遮罩一直挂在 loading
     getCategories()
@@ -354,11 +357,10 @@ const getArticles = async () => {
       total.value = 0
     }
   } catch (error) {
+    if (seq !== listRequestSeq) return
     ElMessage.error("数据获取失败！")
   } finally {
-    setTimeout(() => {
-      isLoading.value = false
-    }, 100)
+    if (seq === listRequestSeq) isLoading.value = false
   }
 }
 
@@ -516,6 +518,7 @@ const flushDraftOnExpire = () => {
 window.addEventListener('auth:expired', flushDraftOnExpire)
 onBeforeUnmount(() => {
   cancelDraftSave()
+  cancelVersionWatch()
   window.removeEventListener('beforeunload', writeDraft)
   window.removeEventListener('auth:expired', flushDraftOnExpire)
 })

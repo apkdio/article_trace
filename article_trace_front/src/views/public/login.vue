@@ -201,12 +201,6 @@ watch([isRegister, resetPass], () => {
 
 }, {immediate: true})
 
-// 登录被要求出示图形码时，立即加载一张
-watch(loginNeedCaptcha, (need) => {
-  if (need) refreshCaptcha()
-})
-
-
 function sendCode(scene) {
   const email = FormData.value.email
   if (!email) {

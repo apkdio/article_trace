@@ -11,7 +11,7 @@ import {
   getTopArticlesService
 } from "@/api/article.js";
 import router from "@/router/index.js";
-import {logout as doLogout} from "@/utils/auth.js";
+import {goPersonalCenter, logout as doLogout} from "@/utils/auth.js";
 import {isAuthHandled, markAuthHandled} from "@/utils/session.js";
 import {searchConditions} from "@/stores/searchConditions.js";
 import {loginCheckPublic} from "@/utils/loginCheck.js";
@@ -21,7 +21,7 @@ import {formatDate} from "@/utils/date.js";
 import TopArticlesList from "@/components/TopArticlesList.vue";
 import AuthorCard from "@/components/AuthorCard.vue";
 import {getSiteFeatures} from "@/api/site.js";
-import {ROLE_LABELS, ROLE_TAG_TYPES, STAFF_ROLES} from "@/constants/role.js";
+import {ROLE_LABELS, ROLE_TAG_TYPES} from "@/constants/role.js";
 
 const loading = ref(true)
 const topArticleLoading = ref(true)
@@ -65,11 +65,14 @@ const checkLogin = async () => {
   try {
     await loginCheckPublic()
   } catch (e) {
-    if (e.message === "not login") return
-    if (!isAuthHandled())
+    if (e?.message === "not login") return
+    // 只有明确的 401 才清登录态；网络抖动/5xx 不清本地会话
+    if (e?.response?.status !== 401) return
+    if (!isAuthHandled()) {
       ElMessage.warning("登录已失效！")
+      markAuthHandled()
+    }
     userInfoStore().clearUserInfo()
-    markAuthHandled()
   } finally {
     if (userInfoStore().username !== "") isLogin.value = true
   }
@@ -95,7 +98,7 @@ const getMasterInfo = async () => {
   } catch (err) {
     ElMessage.error("服务器响应失败！")
   } finally {
-    setTimeout(() => masterLoading.value = false, 100)
+    masterLoading.value = false
   }
 
 }
@@ -130,10 +133,14 @@ const getArticles = async () => {
     total.value = 0
     ElMessage.error("服务器响应失败！")
   } finally {
-    if (seq === listRequestSeq) {
-      setTimeout(() => loading.value = false, 100)
-    }
+    if (seq === listRequestSeq) loading.value = false
   }
+}
+
+const searchArticles = () => {
+  pageNum.value = 1
+  searchCondition.value.search = (searchCondition.value.search || '').trim()
+  getArticles()
 }
 
 const getTopArticles = async () => {
@@ -147,7 +154,7 @@ const getTopArticles = async () => {
   } catch (e) {
     ElMessage.error("服务器响应失败！")
   } finally {
-    setTimeout(() => topArticleLoading.value = false, 100)
+    topArticleLoading.value = false
   }
 }
 
@@ -167,8 +174,7 @@ const onCurrentChange = (num) => {
 const switchCommand = (command) => {
   switch (command) {
     case "profile":
-      if (!STAFF_ROLES.includes(userInfoStore().type)) router.push({name: "ReaderHome"})
-      else router.push({name: "MainPage"})
+      goPersonalCenter()
       break;
     case "logout":
       doLogout()
@@ -247,7 +253,7 @@ const searchArticleInWriter = (nickName) => {
               placeholder="搜索感兴趣的内容..."
               :prefix-icon="Search"
               class="custom-search"
-              @keyup.enter="getArticles"
+              @keyup.enter="searchArticles"
           />
         </div>
         <el-tooltip
@@ -256,7 +262,7 @@ const searchArticleInWriter = (nickName) => {
             content="搜索"
             placement="bottom"
         >
-          <el-button :icon="Search" circle @click="getArticles"/>
+          <el-button :icon="Search" circle @click="searchArticles"/>
         </el-tooltip>
         <el-tooltip
             class="box-item"

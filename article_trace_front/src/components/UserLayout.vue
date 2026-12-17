@@ -17,7 +17,7 @@ defineProps({
 })
 
 const ASIDE_STORAGE_KEY = 'article_trace_aside_collapsed'
-const timeCheck = ref()
+const timeCheck = checkTime()
 const route = useRoute()
 
 const isCollapsed = ref(localStorage.getItem(ASIDE_STORAGE_KEY) === '1')

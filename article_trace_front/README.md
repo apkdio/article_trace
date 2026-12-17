@@ -41,7 +41,6 @@ article_trace_front/
     │   ├── report.js               #   举报（提交 + 站长侧列表/处置）
     │   ├── review.js               #   审核中心（五类待办数的聚合）
     │   ├── checkPersonInfo.js      #   个人信息校验
-    │   ├── confirmDeleteAccount.js #   账号注销确认
     │   └── site.js                 #   站点功能开关（免登录探测：注册/评论/申请/站名/logo）
     ├── assets/                     # 静态资源
     │   ├── main.scss               #   全局样式、宣纸竹青与沉香金珀昼夜设计令牌
@@ -77,7 +76,7 @@ article_trace_front/
     │   ├── timeCheck.js            #   时间格式化
     │   ├── auth.js                 #   登录态判断（配合 UserLayout）
     │   ├── articleDraft.js         #   未提交稿件的本地草稿（防抖写入 / 恢复提示 / 清除）
-    │   ├── confirm.js              #   通用确认弹窗
+    │   ├── confirm.js              #   通用确认弹窗（站长密码、注销账号、完善资料跳转）
     │   ├── errorText.js            #   把后端的 message 取成可展示字符串（message 常是对象）
     │   ├── date.js                 #   日期处理
     │   ├── upload.js               #   图片校验（原图/产物两级上限）、裁剪口径常量、上传辅助
@@ -245,7 +244,7 @@ article_trace_front/
 | `ArticleManage.vue`     | 文章撰写、编辑、删除、审核。**未提交的稿子有本地草稿兜底**：编辑中防抖 2s 把标题/分类/正文写进 localStorage，刷新或关页后，下次**点「添加文章」**会问「X 分钟前有一份未提交的草稿，恢复？」（恢复 / 丢弃）——**点「修改」不弹**，草稿留着不丢；保存成功或确认关闭抽屉时清除；封面是本地 File 存不下来，恢复时需重选                                                                       |
 | `ArticleCategory.vue`   | 分类增删改查                                                                                                                                                                                                                                                |
 | `AuthorApply.vue`       | 申请成为作者（提交申请 + 查看审核状态）                                                                                                                                                                                                                                 |
-| `AccountManage.vue`     | 账号管理（站长）                                                                                                                                                                                                                                              |
+| `AccountManage.vue`     | 账号管理（站长）：账号列表、改角色、注销账号；作者申请审批统一走审核中心，不再保留旧申请卡片                                                                                                                                                                                                  |
 
 ## 启动与构建
 

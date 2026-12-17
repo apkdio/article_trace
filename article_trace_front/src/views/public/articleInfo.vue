@@ -22,7 +22,7 @@ import TopArticlesList from "@/components/TopArticlesList.vue";
 import NotificationBell from "@/components/NotificationBell.vue";
 import AuthorCard from "@/components/AuthorCard.vue";
 import ReportButton from "@/components/ReportButton.vue";
-import {logout as doLogout} from "@/utils/auth.js";
+import {goPersonalCenter, logout as doLogout} from "@/utils/auth.js";
 import {searchConditions} from "@/stores/searchConditions.js";
 import {getSiteFeatures} from "@/api/site.js";
 import {renderMathIn} from "@/utils/mathRender.js";
@@ -54,8 +54,10 @@ const writerInfo = ref({})
 const writerLoading = ref(true)
 const isLogin = ref(false)
 const topArticles = ref()
-// 切文章/重新加载文章时递增，用来作废旧文章的在途互动响应
+// 切文章/重新加载文章时递增，用来作废旧文章的在途请求（互动/正文/作者/评论）
 let articleEpoch = 0
+// 同一篇文章内评论分页/增删也会重发，用序号保证只落下最后一次评论响应
+let commentRequestSeq = 0
 const {busyKey, run, reset} = useActionGuard()
 
 // ---- 阅读辅助：目录 / 进度条 / 代码块复制 ----
@@ -203,6 +205,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  articleEpoch += 1
+  commentRequestSeq += 1
   window.removeEventListener('scroll', updateReadingProgress)
   window.removeEventListener('resize', updateReadingProgress)
   tocObserver?.disconnect()
@@ -215,6 +219,7 @@ watch(() => props.id, (id) => {
   loading.value = true
   writerLoading.value = true
   articleInfo.value = {}
+  writerInfo.value = {}
   tocItems.value = []
   activeTocId.value = ''
   readingProgress.value = 0
@@ -229,47 +234,60 @@ watch(() => props.id, (id) => {
 })
 
 const getData = async () => {
+  const articleId = props.id
+  const epoch = articleEpoch
   let writerName = null
   try {
-    const data = await getArticleDetail(props.id)
+    const data = await getArticleDetail(articleId)
+    if (epoch !== articleEpoch || props.id !== articleId) return
     if (data.code === 0) {
       articleInfo.value = data.data
       document.title = data.data.title ? data.data.title : "无标题"
       // 公式在客户端渲染：存在对象里的是 LaTeX 原文，渲染结果不进存储、也不过后端白名单
       await nextTick()
+      if (epoch !== articleEpoch || props.id !== articleId) return
       renderMathIn(contentRef.value)
       setupReadingAids()
       writerName = data.data.createUserName
+    } else {
+      ElMessage.error(errorText(data.message, '获取文章失败！'))
     }
   } catch (e) {
+    if (epoch !== articleEpoch || props.id !== articleId) return
     ElMessage.error("服务器响应失败！")
   } finally {
     // 正文到手就撤主区遮罩：作者卡有自己的 writerLoading，不该拖着正文一起等
-    loading.value = false
+    if (epoch === articleEpoch && props.id === articleId) loading.value = false
   }
-  loadWriter(writerName)
+  if (epoch === articleEpoch && props.id === articleId) loadWriter(writerName, epoch)
 }
 
-const loadWriter = async (username) => {
+const loadWriter = async (username, epoch = articleEpoch) => {
+  if (epoch !== articleEpoch) return
   if (!username) {
     writerLoading.value = false
     return
   }
   try {
     const writerData = await getWriterInfoService(username)
+    if (epoch !== articleEpoch) return
     if (writerData.code === 0) {
       writerInfo.value = writerData.data
     }
   } catch (e) {
     // 作者信息失败不影响正文阅读
   } finally {
-    writerLoading.value = false
+    if (epoch === articleEpoch) writerLoading.value = false
   }
 }
 
 const getComments = async () => {
+  const epoch = articleEpoch
+  const seq = ++commentRequestSeq
+  const conditions = {...commentConditions.value}
   try {
-    const data = await getCommentsService(commentConditions.value)
+    const data = await getCommentsService(conditions)
+    if (epoch !== articleEpoch || seq !== commentRequestSeq) return
     if (data.code === 0) {
       comments.value = data.data.items
       commentTotal.value = data.data.total
@@ -278,6 +296,7 @@ const getComments = async () => {
       commentTotal.value = 0
     }
   } catch (e) {
+    if (epoch !== articleEpoch || seq !== commentRequestSeq) return
     ElMessage.error("服务器响应失败！")
   }
 }
@@ -301,20 +320,31 @@ const AddComment = async () => {
 }
 
 const DeleteComment = (commentId) => {
-  ElMessageBox.confirm('确定要删除这条评论吗？', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(async () => {
-    const res = await deleteCommentService(commentId, props.id)
-    if (res.code === 0) {
-      ElMessage.success("已删除")
-      await getComments()
-    } else {
-      ElMessage.error("删除失败!")
+  run(`comment:${commentId}`, async () => {
+    try {
+      await ElMessageBox.confirm('确定要删除这条评论吗？', '提示', {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      })
+    } catch {
+      ElMessage.info("取消删除！")
+      return
     }
-  }).catch(() => {
-    ElMessage.info("取消删除！")
+    try {
+      const res = await deleteCommentService(commentId, props.id)
+      if (res.code === 0) {
+        ElMessage.success("已删除")
+        await getComments()
+      } else {
+        ElMessage.error(errorText(res.message, "删除失败!"))
+      }
+    } catch (e) {
+      const status = e?.response?.status
+      if (status !== 401 && status !== 403) {
+        ElMessage.error("删除失败，请稍后重试")
+      }
+    }
   })
 }
 
@@ -335,7 +365,7 @@ const getTopArticles = async () => {
 }
 
 const switchCommand = (command) => {
-  if (command === "profile") router.push({name: "Home"})
+  if (command === "profile") goPersonalCenter()
   else if (command === "logout") {
     doLogout()
   }
@@ -648,7 +678,9 @@ const pushSearch = (type) => {
                     <ReportButton target-type="comment" :target-id="item.id" :owner-id="item.userId"/>
                     <el-button
                         v-if="isLogin && (userInfoStore().id === item.userId || userInfoStore().type === ROLE.MASTER || userInfoStore().nickname === articleInfo.createUserName)"
-                        :icon="Delete" type="danger" link @click="DeleteComment(item.id)">删除
+                        :icon="Delete" type="danger" link
+                        :disabled="busyKey != null" :loading="busyKey === `comment:${item.id}`"
+                        @click="DeleteComment(item.id)">删除
                     </el-button>
                   </div>
                 </div>

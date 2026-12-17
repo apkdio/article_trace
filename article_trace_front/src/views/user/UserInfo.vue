@@ -65,9 +65,7 @@ const setDefaultValue = () => {
 
 const freshUserInfo = async () => {
   await userInfoStore().fetchUserInfo()
-  setTimeout(() => {
-    setDefaultValue()
-  }, 100)
+  setDefaultValue()
 }
 
 const updateUserInfo = () => {

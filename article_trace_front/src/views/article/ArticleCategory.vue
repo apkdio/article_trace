@@ -36,7 +36,10 @@ const myCategoriesCount = computed(() => {
 })
 
 onMounted(() => {
-  if (!checkType(STAFF_ROLES)) router.push({name:"ErrorPage"})
+  if (!checkType(STAFF_ROLES)) {
+    router.push({name:"ErrorPage"})
+    return
+  }
   if (checkPersonInfo()) getCategories()
   else {
     confirmCompleteProfile(router)
@@ -50,10 +53,7 @@ const getCategories = async () => {
   } catch (error) {
     ElMessage.error("数据获取失败！")
   } finally {
-    setTimeout(() => {
-      isLoading.value = false
-    }, 100)
-
+    isLoading.value = false
   }
 }
 
@@ -136,7 +136,6 @@ const handleClose = (done) => {
 
 
     <div class="category-body" v-loading="isLoading" element-loading-text="正在为您加载文章类型列表...">
-      <template v-if="!isLoading">
         <el-row :gutter="20" class="stat-section" style="margin-bottom: 16px">
           <el-col :span="6">
             <StatCard label="全站分类" :value="categories.length" color="indigo">
@@ -210,7 +209,6 @@ const handleClose = (done) => {
             </template>
           </el-table>
         </div>
-      </template>
     </div>
 
     <el-dialog v-model="showAddCategory" :title="state === 1 ? '新增文章分类' : '编辑分类信息'" width="450px"
