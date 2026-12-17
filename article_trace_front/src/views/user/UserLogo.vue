@@ -39,8 +39,8 @@ const rejectedDescription = computed(() =>
 )
 
 const refreshAfterUserRefresh = () => {
-  // 全局刚刷新过用户信息，这里复用 store 头像并同步待审/驳回状态
-  loadValue(1000)
+  // 正在选图/裁剪时不能回填旧头像，否则本地预览被覆盖但提交内容还是用户刚选的图
+  if (!croppedFile.value && fileList.value.length === 0) loadValue(1000)
   loadMyApply()
 }
 
@@ -50,21 +50,35 @@ onMounted(() => {
   window.addEventListener('auth:user-refreshed', refreshAfterUserRefresh)
 })
 onBeforeUnmount(() => {
+  myApplySeq += 1
+  if (previewUrl) {
+    URL.revokeObjectURL(previewUrl)
+    previewUrl = ''
+  }
   window.removeEventListener('auth:user-refreshed', refreshAfterUserRefresh)
 })
 const loadValue = async (maxAge = 0) => {
   // 先按后端的最新值回写 store，再取值——store 是持久化的，
   // 只读它会一直显示上次写入的那张；路由引导刚拉过整份用户信息时 mount 阶段可复用
-  await userInfoStore().refreshUserLogo({maxAge})
+  try {
+    await userInfoStore().refreshUserLogo({maxAge})
+  } catch {
+    // 刷新失败沿用 store 现有头像，不把已成功的提交/重置误报成失败
+  }
+  if (croppedFile.value || fileList.value.length > 0) return
   imgSrc.value = userInfoStore().userPicSrc
   imgKey.value = userInfoStore().userPic
 }
 
+let myApplySeq = 0
 const loadMyApply = async () => {
+  const seq = ++myApplySeq
   try {
     const res = await getMyAvatarApply()
+    if (seq !== myApplySeq) return
     myApply.value = (res.code === 0) ? (res.data || null) : null
   } catch (err) {
+    if (seq !== myApplySeq) return
     // 拿不到状态不该阻断页面，按「无提交记录」处理
     myApply.value = null
   }

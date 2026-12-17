@@ -268,7 +268,7 @@ const searchArticleInWriter = (nickName) => {
           不放在用户名旁边，是为了避免昵称过长时把铃铛挤错位。
         -->
         <el-tooltip
-            v-if="isLogin"
+            v-if="isLogin && userInfoStore().sessionReady"
             class="box-item"
             effect="light"
             content="通知"

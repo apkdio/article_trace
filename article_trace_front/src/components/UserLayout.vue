@@ -430,10 +430,10 @@ const logout = (command) => {
     margin-right: 14px;
 }
 
-.header-notify {
+:deep(.header-notify) {
     margin-right: 16px;
 
-    :deep(.notify-badge) {
+    .notify-badge {
         cursor: pointer;
 
         .notify-bell {

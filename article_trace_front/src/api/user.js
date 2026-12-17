@@ -17,8 +17,9 @@ export const loginService = (loginData) => {
 export const forgetPassService = (forgetPassData) => {
     return request.post('/user/forgetPass', forgetPassData)
 }
+/** 登出用 keepalive fetch：超时跳转/reload 时也能把清 Cookie 的请求发完 */
 export const logoutService = () => {
-    return request.post('/user/logout', null, {skipAuthHandler: true})
+    return fetch('/api/user/logout', {method: 'POST', credentials: 'include', keepalive: true})
 }
 export const updateUserPassService = (updateData) => {
     return request.patch('/user/updatePass', updateData)
@@ -40,7 +41,7 @@ export const removeUserLogoService = () => {
 export const submitUserLogoService = (userLogo) => {
     const formData = new FormData()
     formData.append('userLogo', userLogo)
-    return request.patch('/user/updateUserLogo', formData)
+    return request.patch('/user/updateUserLogo', formData, {timeout: 60000})
 }
 /**
  * 当前生效头像（对象名 + 原图地址 + 缩略图地址）。

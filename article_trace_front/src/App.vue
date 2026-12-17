@@ -16,17 +16,26 @@ const viewKey = computed(() => {
 })
 
 // 回到前台按最小间隔刷新用户信息（角色/昵称/头像可能被审核或后台修改）
-const refreshOnActive = () => {
+const refreshOnActive = async () => {
   if (document.visibilityState === 'hidden' || !store.id) return
-  store.bootstrapSession({maxAge: 60_000})
+  await store.bootstrapSession({maxAge: 60_000})
+  const current = router.currentRoute.value
+  if (!current.meta?.roles) return
+  if (!store.id) {
+    router.push({name: 'Login', query: {redirect: current.fullPath}})
+  } else if (!current.meta.roles.includes(store.type)) {
+    router.replace({name: 'PublicHome'})
+  }
 }
 
 // 其他标签页登录/登出/改资料后，通过 storage 同步本页登录态
 const syncOtherTabs = (event) => {
   if (event.key !== 'userInfo') return
+  const previousId = store.id
   const loggedIn = store.syncFromStorage(event.newValue)
+  const switched = previousId != null && store.id != null && previousId !== store.id
   const current = router.currentRoute.value
-  if (current.meta?.roles && (!loggedIn || !current.meta.roles.includes(store.type))) {
+  if (current.meta?.roles && (!loggedIn || switched || !current.meta.roles.includes(store.type))) {
     router.replace({name: 'PublicHome'})
   }
 }

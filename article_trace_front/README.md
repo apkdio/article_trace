@@ -72,7 +72,7 @@ article_trace_front/
     ├── utils/                      # 工具函数
     │   ├── request.js              #   Axios 实例 + 拦截器（15s 超时、401/403/413 统一处理）
     │   ├── requestError.js         #   请求错误打标与统一提示（已处理错误不重复弹、超时文案）
-    │   ├── session.js              #   401 去重标记（模块级，刷新即重置）
+    │   ├── session.js              #   401/403 去重标记与本地登出屏障（模块级，刷新即重置）
     │   ├── loginCheck.js           #   登录页已登录跳转
     │   ├── timeCheck.js            #   时间格式化
     │   ├── auth.js                 #   个人中心分流与统一登出
@@ -130,9 +130,9 @@ article_trace_front/
 
 ### 请求封装（utils/request.js）
 
-- Axios 实例 `baseURL = /api`（`withCredentials: true`），统一 `timeout: 15000`，开发环境由 Vite 代理转发到后端 `localhost:8080`。
+- Axios 实例 `baseURL = /api`（`withCredentials: true`），普通请求统一 `timeout: 15000`，文章保存/头像上传单独放宽到 60 秒；开发环境由 Vite 代理转发到后端 `localhost:8080`。
 - **没有请求拦截器**：令牌放在 HttpOnly Cookie 里，由浏览器自动携带，前端拿不到也不该拿。以前往 `Authorization` 头里塞 Token，等于把凭证暴露给同源 JS，XSS 一打就丢。
-- 响应拦截器统一处理：**401**（未登录或会话过期）调用 `userInfoStore.clearSessionState()` 统一清用户信息与会话时长，文案按响应里的 `message.expired` 选「请先登录」或「登录已过期，请重新登录」。**只有需要登录的页面**（`meta.roles` 非空）才跳 `Login?redirect=<当前路径>`，登录成功后按 `redirect` 回跳；门户首页、文章详情这类公开页只提示、留在原地——半夜过期后早上打开首页，不该被拽去登录页。**403**（身份有效但角色不允许）只弹提示，不登出、不清草稿，相同消息 3 秒内合并为一条。401 跳转前会派发 `auth:expired` 事件，文章管理页收到后立刻把编辑中的内容落本地草稿。去重标记在 `utils/session.js`——并发请求会同时拿到 401，不拦一下会弹一串提示、跳转多次；它刻意用模块级变量而非 pinia persist，因为必须随页面刷新重置。会话引导探测传 `skipAuthHandler`，401 由 `bootstrapSession()` 静默处理，不弹提示也不跳转。
+- 响应拦截器统一处理：**401**（未登录或会话过期）调用 `userInfoStore.clearSessionState()` 统一清用户信息与会话时长，文案按响应里的 `message.expired` 选「请先登录」或「登录已过期，请重新登录」。**只有需要登录的页面**（`meta.roles` 非空）才跳 `Login?redirect=<当前路径>`，登录成功后按 `redirect` 回跳；门户首页、文章详情这类公开页只提示、留在原地——半夜过期后早上打开首页，不该被拽去登录页。**403**（身份有效但角色不允许）只弹提示，不登出、不清草稿，同一请求路径的相同消息 800ms 内合并为一条，清会话/登录时重置。401 跳转前会派发 `auth:expired` 事件，文章管理页收到后立刻把编辑中的内容落本地草稿。去重标记在 `utils/session.js`——并发请求会同时拿到 401，不拦一下会弹一串提示、跳转多次；它刻意用模块级变量而非 pinia persist，因为必须随页面刷新重置。会话引导探测传 `skipAuthHandler`，401 由 `bootstrapSession()` 静默处理，不弹提示也不跳转。
 - **调用方错误提示**：拦截器处理过的 401/403/413 会在错误上打 `handled` 标记；各页面 catch 统一用 `utils/requestError.js` 的 `notifyApiError`（已处理跳过、超时提示「请求超时，请稍后重试」、其余显示后端消息或 fallback）；确认弹窗链用 `handleActionError` 统一区分取消与接口异常。业务码 `code !== 0` 仍由调用方按 `errorText` 展示。
 - **登录到期提醒**：铃铛轮询 `/notification/unreadCount` 的响应带 `expiresIn`；后端在剩余 6h / 1h 时各发一条「【登录提醒】」站内信（每 token 每档一次），前端在剩余 10 分钟内再弹一次一次性警告。这样即使没看铃铛，也不会在毫无准备的情况下被登出。
 - **编辑器里的剩余时间**：`NotificationBell` 把 `expiresIn` 写进 `stores/session.js`（不额外轮询），`SessionExpiryChip` 在剩余 ≤10 分钟时显示「登录剩余 N 分钟」，≤3 分钟变警示色。它挂在**文章编辑抽屉底部**与**站长审核预览弹窗的 meta 行**——写长文、审长稿时不会错过那个 8 秒就消失的浮层提示；剩余时间到期后仍走「本地草稿 + 登录回跳」的兜底。
@@ -141,15 +141,16 @@ article_trace_front/
 
 前端**没有令牌可看**，只能问后端：`userInfoStore.bootstrapSession()` 用 `skipAuthHandler` 方式请求 `/user/userInfo`，Cookie 有效则恢复/刷新整份用户信息，401 静默清会话；App 启动、受保护路由守卫、门户页共用同一次单飞请求（30s 内不重复探测）。`localStorage.userInfo` 只用于快速渲染、避免刷新时闪一下未登录态，**不作鉴权依据**；即使 localStorage 被清空，Cookie 仍有效时也能由引导恢复。
 
-- **跨标签同步**：监听 `storage` 事件同步 `userInfo`；其他标签登录/登出/改资料后本页即时更新，受保护页面登录态丢失时回公共页。
-- **刷新时机**：窗口重新聚焦/回到前台时按 60s 最小间隔刷新；通知轮询发现新增通知时刷新用户信息并派发 `auth:user-refreshed`，头像页/作者申请页据此同步待审状态；资料修改返回 `PENDING` 时保留用户输入并展示待审提示，不用旧值回填。
+- **跨标签同步**：监听 `storage` 事件同步 `userInfo`，登录分支先作废本页在途请求；其他标签登出/改资料后本页即时更新，换账号或受保护页面登录态丢失时回公共页。
+- **刷新时机**：窗口重新聚焦/回到前台时按 60s 最小间隔刷新，刷新后再次校验当前受保护路由权限；通知轮询发现新增通知时刷新用户信息并派发 `auth:user-refreshed`；头像页/作者申请页/资料页据此同步待审状态，且不覆盖正在选图或输入中的内容；资料修改返回 `PENDING` 时保留用户输入并展示待审提示，不用旧值回填，同时静默刷新已生效字段。
+- **登出**：`logout()` 先清本地并写入本地登出屏障，服务端登出用 `keepalive` fetch 通知（3 秒超时）；服务端未确认时屏障阻止刷新/引导凭旧 Cookie 自动恢复，直到显式登录成功清除屏障。`userInfoStore.sessionReady` 标识会话引导是否有结论，公开页铃铛等依赖登录态的请求等它完成再挂载。
 - **归属判断**：文章/分类接口返回 `createUser`（创建人 id），前端编辑/历史/删除权限与评论删除判断统一使用 id，不再依赖会变化的 `nickname`。
 
 ### 状态管理（stores/）
 
 | 仓库                 | 用途                                                                                                                                                                     |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `userInfo`         | 当前登录用户信息（**仅展示字段，不含凭证**）。`bootstrapSession()` 统一会话引导（单飞 + 30s 内复用，401 静默清会话）；`refreshUserInfo({maxAge})` 拉整份并带请求序号防旧响应回写，成功后派发 `auth:user-refreshed`；`fetchUserInfo()` 强制拉整份（登录 / 改资料）；`syncFromStorage()` 响应跨标签 `storage` 同步；`refreshUserLogo({maxAge})` 只刷新头像三个字段并可复用近期整份结果；`clearSessionState()` 统一清 userInfo + 会话时长，401/登出/改密共用。其中 `signature`（个签）只有作者与站长有，**改资料页靠它回填**——store 缺了就会出现「个签打开是空的」 |
+| `userInfo`         | 当前登录用户信息（**仅展示字段，不含凭证**）。`bootstrapSession()` 统一会话引导（单飞 + 30s 内复用，401 静默清会话）；`refreshUserInfo({maxAge})` 拉整份并带请求序号防旧响应回写，成功后派发 `auth:user-refreshed`；`fetchUserInfo()` 强制拉整份（登录 / 改资料）；`syncFromStorage()` 响应跨标签 `storage` 同步；`refreshUserLogo({maxAge})` 只刷新头像三个字段并可复用近期整份结果；`beginLogin()` 重置登录后的探测缓存与在途请求；`sessionReady` 表示会话引导已有结论且不持久化；`clearSessionState()` 统一清 userInfo + 会话时长，401/登出/改密共用。其中 `signature`（个签）只有作者与站长有，**改资料页靠它回填**——store 缺了就会出现「个签打开是空的」 |
 | `theme`            | 明暗主题：`isDark` + `toggleTheme()`，持久化到 localStorage（key `article_trace_theme`），直接切 `<html>` 的 `dark` 类                                                                   |
 | `searchConditions` | 跨页面搜索条件                                                                                                                                                                |
 

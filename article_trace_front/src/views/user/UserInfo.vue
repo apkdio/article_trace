@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { userInfoStore } from "@/stores/userInfo.js";
 import { updateUserInfoService } from "@/api/user.js";
 import { errorText } from "@/utils/errorText.js";
@@ -13,6 +13,9 @@ const userInfoRef = ref()
 const errorList = ref({})
 // 资料待审时保留用户输入，不用服务端尚未生效的旧值回填
 const pendingNotice = ref('')
+let submittedProfile = null
+let syncedEmail = ''
+let syncedProfile = {nickname: '', signature: ''}
 const userInfo = ref({
   id: null,
   username: '',
@@ -47,12 +50,37 @@ const rules = {
   ]
 }
 
+const syncFromStore = () => {
+  const store = userInfoStore()
+  const form = userInfo.value
+  if (form.email === syncedEmail) form.email = store.email
+  syncedEmail = store.email
+  form.type = store.type
+  if (form.nickname === syncedProfile.nickname) form.nickname = store.nickname
+  if ((form.signature ?? '') === syncedProfile.signature) form.signature = store.signature ?? ''
+  syncedProfile = {nickname: store.nickname, signature: store.signature ?? ''}
+  if (pendingNotice.value && submittedProfile
+      && store.nickname === submittedProfile.nickname
+      && (store.signature ?? '') === submittedProfile.signature) {
+    pendingNotice.value = ''
+    submittedProfile = null
+    form.nickname = store.nickname
+    form.signature = store.signature ?? ''
+  }
+}
+
 onMounted(() => {
   setDefaultValue()
+  window.addEventListener('auth:user-refreshed', syncFromStore)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('auth:user-refreshed', syncFromStore)
 })
 
 const resetForm = () => {
   pendingNotice.value = ''
+  submittedProfile = null
+  errorList.value = {}
   setDefaultValue()
 }
 
@@ -69,6 +97,8 @@ const setDefaultValue = () => {
     type: store.type,
     signature: store.signature ?? ''
   }
+  syncedEmail = store.email
+  syncedProfile = {nickname: store.nickname, signature: store.signature ?? ''}
 }
 
 const freshUserInfo = async () => {
@@ -77,6 +107,7 @@ const freshUserInfo = async () => {
 }
 
 const updateUserInfo = () => {
+  errorList.value = {}
   if (userInfoRef.value) {
     userInfoRef.value.validate().then(async () => {
       try {
@@ -85,9 +116,16 @@ const updateUserInfo = () => {
           if (result.data?.status === 'PENDING') {
             // 待审不是失败：提示语由后端给，用 info 而不是报错红字；表单保留用户刚填的内容
             pendingNotice.value = result.data.message || '修改已提交，等待站长审核'
+            submittedProfile = {
+              nickname: userInfo.value.nickname,
+              signature: userInfo.value.signature ?? ''
+            }
             ElMessage.info(pendingNotice.value)
+            // 邮箱等字段后端已生效：静默刷新 store，让顶栏/首页拿到新值，但不覆盖表单
+            userInfoStore().refreshUserInfo({force: true}).catch(() => {})
           } else {
             pendingNotice.value = ''
+            submittedProfile = null
             ElMessage.success("修改成功！")
             await freshUserInfo()
           }

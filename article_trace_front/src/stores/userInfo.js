@@ -4,7 +4,7 @@ import request from "@/utils/request.js";
 import {getAllCategories} from "@/api/category.js";
 import {getUserNowPicSrc} from "@/api/user.js";
 import {sessionStore} from "@/stores/session.js";
-import {resetAuthHandled} from "@/utils/session.js";
+import {clearLogoutPending, isLogoutPending, resetAuthHandled} from "@/utils/session.js";
 
 export const userInfoStore
     = defineStore("userInfo", () => {
@@ -27,23 +27,31 @@ export const userInfoStore
         const accessTotal = ref(0)
         const rejectTotal = ref(0)
 
+        // 会话引导是否已有结论：公开页铃铛等依赖登录态的请求等它完成再挂载
+        const sessionReady = ref(false)
+
         let fetchSeq = 0
         let inflight = null
+        let inflightSkipAuthHandler = false
+        let logoSeq = 0
+        let logoInFlight = false
         let lastFetchedAt = 0
         let lastLogoAt = 0
         let sessionChecked = false
         let lastSessionCheckAt = 0
 
-        function applyUserInfo(data, {includeStats = false} = {}) {
+        function applyUserInfo(data, {includeStats = false, includeAvatar = true} = {}) {
             id.value = data.id
             username.value = data.username
             nickname.value = data.nickname
             email.value = data.email
             createTime.value = data.createTime
             updateTime.value = data.updateTime
-            userPic.value = data.userPic
-            userPicSrc.value = data.userPicSrc
-            userPicThumbSrc.value = data.userPicThumbSrc
+            if (includeAvatar) {
+                userPic.value = data.userPic
+                userPicSrc.value = data.userPicSrc
+                userPicThumbSrc.value = data.userPicThumbSrc
+            }
             articlesTotal.value = data.articlesTotal
             type.value = data.type
             signature.value = data.signature ?? ""
@@ -57,6 +65,12 @@ export const userInfoStore
             }
         }
 
+        function applyUserLogo(data) {
+            userPic.value = data.userPic
+            userPicSrc.value = data.userPicSrc
+            userPicThumbSrc.value = data.userPicThumbSrc
+        }
+
         const notifyUserRefreshed = () => {
             if (typeof window !== "undefined") {
                 window.dispatchEvent(new CustomEvent("auth:user-refreshed"))
@@ -67,34 +81,57 @@ export const userInfoStore
          * 拉整份用户信息：单飞去重 + 请求序号防止旧响应回写。
          * maxAge > 0 且新鲜时返回 null（复用已有 store）。
          */
-        function refreshUserInfo({maxAge = 0, skipAuthHandler = false} = {}) {
-            if (maxAge > 0 && lastFetchedAt && Date.now() - lastFetchedAt < maxAge) {
+        function refreshUserInfo({maxAge = 0, skipAuthHandler = false, force = false} = {}) {
+            if (!force && maxAge > 0 && lastFetchedAt && Date.now() - lastFetchedAt < maxAge) {
                 return Promise.resolve(null)
             }
-            if (inflight) return inflight
+            // 引导探测与普通请求不共用在途请求，避免 401 处理语义互相污染
+            if (!force && inflight && inflightSkipAuthHandler === skipAuthHandler) return inflight
             const seq = ++fetchSeq
+            const logoSeqAtStart = logoSeq
             const current = request.get("/user/userInfo", {skipAuthHandler}).then((result) => {
                 if (seq !== fetchSeq) return null
-                applyUserInfo(result.data)
+                // 请求在途期间头像页提交/重置过：以头像接口结果为准，避免旧快照覆盖新头像
+                const includeAvatar = logoSeq === logoSeqAtStart && !logoInFlight
+                applyUserInfo(result.data, {includeAvatar})
                 lastFetchedAt = Date.now()
-                lastLogoAt = lastFetchedAt
+                if (includeAvatar) lastLogoAt = lastFetchedAt
                 sessionChecked = true
                 lastSessionCheckAt = lastFetchedAt
+                sessionReady.value = true
                 notifyUserRefreshed()
                 return result
             }).catch((err) => {
                 if (seq !== fetchSeq) return null
                 throw err
             }).finally(() => {
-                if (inflight === current) inflight = null
+                if (inflight === current) {
+                    inflight = null
+                    inflightSkipAuthHandler = false
+                }
             })
             inflight = current
+            inflightSkipAuthHandler = skipAuthHandler
             return current
         }
 
         function fetchUserInfo() {
-            // 返回 Promise 才能被 await / catch：登录、改资料等要等它写完 store 再取值
-            return refreshUserInfo()
+            // 强制拉整份：登录、改资料后旧快照可能失效，不能复用先前在途请求
+            return refreshUserInfo({force: true})
+        }
+
+        /** 登录成功但资料尚未拉回：清掉匿名探测缓存与旧在途请求，让后续引导立即重试 */
+        function beginLogin() {
+            clearLogoutPending()
+            fetchSeq += 1
+            inflight = null
+            inflightSkipAuthHandler = false
+            logoSeq += 1
+            logoInFlight = false
+            sessionChecked = false
+            lastSessionCheckAt = 0
+            sessionReady.value = false
+            resetAuthHandled()
         }
 
         /**
@@ -102,7 +139,19 @@ export const userInfoStore
          * 未登录（401）静默清理本地缓存，不弹登录提示；网络错误保留本地缓存，下次重试。
          */
         async function bootstrapSession({maxAge = 30_000} = {}) {
+            // 服务端登出未确认时，不能凭仍可能存在的 Cookie 把用户自动恢复回来
+            if (isLogoutPending()) {
+                if (id.value || username.value) {
+                    clearSessionState({resetHandled: false})
+                } else {
+                    sessionChecked = true
+                    lastSessionCheckAt = Date.now()
+                    sessionReady.value = true
+                }
+                return false
+            }
             if (sessionChecked && Date.now() - lastSessionCheckAt < maxAge) {
+                sessionReady.value = true
                 return Boolean(id.value)
             }
             try {
@@ -112,9 +161,11 @@ export const userInfoStore
                 return true
             } catch (err) {
                 if (err?.response?.status === 401) {
-                    clearSessionState()
+                    // 不重置 401 去重标记：并发请求已提示过时不要再弹一次
+                    clearSessionState({resetHandled: false})
                     return false
                 }
+                sessionReady.value = true
                 return Boolean(id.value)
             }
         }
@@ -128,13 +179,16 @@ export const userInfoStore
         async function refreshUserLogo({maxAge = 0} = {}) {
             const freshAt = Math.max(lastFetchedAt, lastLogoAt)
             if (maxAge > 0 && freshAt && Date.now() - freshAt < maxAge) return
-            const seq = fetchSeq
-            const result = await getUserNowPicSrc()
-            if (seq !== fetchSeq || result.code !== 0) return
-            userPic.value = result.data.userPic
-            userPicSrc.value = result.data.userPicSrc
-            userPicThumbSrc.value = result.data.userPicThumbSrc
-            lastLogoAt = Date.now()
+            const seq = ++logoSeq
+            logoInFlight = true
+            try {
+                const result = await getUserNowPicSrc()
+                if (seq !== logoSeq || result.code !== 0) return
+                applyUserLogo(result.data)
+                lastLogoAt = Date.now()
+            } finally {
+                if (seq === logoSeq) logoInFlight = false
+            }
         }
 
         function fetchCategories() {
@@ -192,12 +246,22 @@ export const userInfoStore
                 if (id.value || username.value) clearSessionState()
                 return false
             }
+            // 其他标签已写入新快照：作废本页在途请求，避免旧账号/旧资料响应反向覆盖
+            fetchSeq += 1
+            inflight = null
+            inflightSkipAuthHandler = false
+            logoSeq += 1
+            logoInFlight = false
+            const accountSwitched = id.value != null && id.value !== data.id
+            if (accountSwitched) sessionStore().clear()
+            clearLogoutPending()
             applyUserInfo(data, {includeStats: true})
             const now = Date.now()
             lastFetchedAt = now
             lastLogoAt = now
             sessionChecked = true
             lastSessionCheckAt = now
+            sessionReady.value = true
             resetAuthHandled()
             notifyUserRefreshed()
             return true
@@ -207,18 +271,22 @@ export const userInfoStore
         function clearSessionState({resetHandled = true} = {}) {
             fetchSeq += 1
             inflight = null
+            inflightSkipAuthHandler = false
+            logoSeq += 1
+            logoInFlight = false
             lastFetchedAt = 0
             lastLogoAt = 0
             sessionChecked = true
             lastSessionCheckAt = Date.now()
+            sessionReady.value = true
             clearUserInfo()
             sessionStore().clear()
             if (resetHandled) resetAuthHandled()
         }
 
         return {
-            fetchUserInfo, refreshUserInfo, bootstrapSession, clearSessionState,
-            syncFromStorage, refreshUserLogo,
+            fetchUserInfo, refreshUserInfo, bootstrapSession, beginLogin, clearSessionState,
+            syncFromStorage, refreshUserLogo, sessionReady,
             username, userPic, userPicSrc, userPicThumbSrc, email, nickname, lastLogin, id,
             updateTime, createTime, categories, articlesTotal, setLastLogin,
             type, signature, allArticles, fetchArticlesCount, waitTotal, accessTotal,
@@ -229,7 +297,8 @@ export const userInfoStore
         persist: {
             key: 'userInfo', // 存储的 key，默认是 store id
             storage: localStorage,
-            paths: null
+            paths: null,
+            omit: ['sessionReady']
         }
     }
 )

@@ -12,7 +12,6 @@ import router from "@/router/index.js";
 import {userInfoStore} from "@/stores/userInfo.js";
 import {themeStore} from "@/stores/theme.js";
 import {loginCheck} from "@/utils/loginCheck.js";
-import {resetAuthHandled} from "@/utils/session.js";
 import {confirmPasswordValid} from "@/utils/validators.js";
 import {getSiteFeatures} from "@/api/site.js";
 import {errorText} from "@/utils/errorText.js";
@@ -283,13 +282,13 @@ function login() {
         if (result.code === 0) {
           loginNeedCaptcha.value = false
           ElMessage.success("登录成功！")
-          resetAuthHandled()
+          userInfoStore().beginLogin()
           try {
             await userInfoStore().fetchUserInfo()
           } catch {
             // 登录已成功，资料拉取失败不反判登录失败；后续引导/页面会再刷新
           }
-          userInfoStore().setLastLogin(result.data.lastLogin)
+          if (userInfoStore().id) userInfoStore().setLastLogin(result.data.lastLogin)
           setTimeout(() => {
             FormRef.value.resetFields()
             // 会话过期跳来的会带 redirect：登录后回到原页面，而不是一律回首页

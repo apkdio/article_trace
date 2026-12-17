@@ -10,6 +10,7 @@ import {handleActionError, notifyApiError} from '@/utils/requestError.js'
 import router from '@/router/index.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
 import {FILTER_TO_STATUS} from '@/constants/applyStatus.js'
+import {ARTICLE_STATE} from '@/constants/articleState.js'
 
 // 提交锁：慢网下连点不再重复处置
 const {busyKey, isBusy, run} = useActionGuard()
@@ -90,12 +91,18 @@ const removeComment = (row) => run(`comment:${row.id}`, () => ElMessageBox.confi
   }).catch((action) => handleActionError(action)))
 
 /** 下架被举报的文章——复用文章审核接口，置为「已驳回」，前台不再可见 */
-const takeDownArticle = (row) => run(`takeDown:${row.id}`, () => ElMessageBox.confirm(
-      `确定下架「${row.targetSummary || ''}」吗？文章会被置为「已驳回」，前台不再可见。`,
+const takeDownArticle = (row) => run(`takeDown:${row.id}`, () => ElMessageBox.prompt(
+      `确定下架「${row.targetSummary || ''}」吗？文章会被置为「已驳回」，前台不再可见。驳回理由会展示给作者。`,
       '下架文章',
-      {type: 'warning', confirmButtonText: '下架', cancelButtonText: '取消', center: true}
-  ).then(async () => {
-    const res = await assessArticleService(row.targetId, 3)
+      {
+        type: 'warning', confirmButtonText: '下架', cancelButtonText: '取消',
+        inputType: 'textarea',
+        inputPlaceholder: '例如：经举报核实存在违规内容',
+        inputValidator: (v) => (v && v.trim().length > 0) || '下架理由不能为空',
+        center: true,
+      }
+  ).then(async ({value}) => {
+    const res = await assessArticleService(row.targetId, ARTICLE_STATE.REJECTED, value.trim())
     if (res.code === 0) {
       ElMessage.success('文章已下架！')
       await load()

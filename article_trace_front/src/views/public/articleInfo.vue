@@ -228,6 +228,7 @@ watch(() => props.id, (id) => {
   commentTotal.value = 0
   commentConditions.value = {articleId: id, pageNum: 1, pageSize: 10}
   commentModel.value.articleId = id
+  commentModel.value.content = ''
   window.scrollTo({top: 0})
   addViewService(id)
   getData()
@@ -304,9 +305,15 @@ const getComments = async () => {
 
 const AddComment = async () => {
   if (!commentModel.value.content.trim()) return ElMessage.warning("评论内容不能为空")
+  const articleId = props.id
+  const epoch = articleEpoch
   try {
-    commentModel.value.userId = userInfoStore().id
-    const res = await addCommentService(commentModel.value)
+    const res = await addCommentService({
+      ...commentModel.value,
+      articleId,
+      userId: userInfoStore().id
+    })
+    if (epoch !== articleEpoch || props.id !== articleId) return
     if (res.code === 0) {
       ElMessage.success("发表成功")
       commentModel.value.content = ""
@@ -316,11 +323,14 @@ const AddComment = async () => {
       ElMessage.error(`发表失败！${errorText(res.message, '请稍后重试')}`)
     }
   } catch (e) {
+    if (epoch !== articleEpoch || props.id !== articleId) return
     notifyApiError(e, "服务器响应失败！")
   }
 }
 
 const DeleteComment = (commentId) => {
+  const articleId = props.id
+  const epoch = articleEpoch
   run(`comment:${commentId}`, async () => {
     try {
       await ElMessageBox.confirm('确定要删除这条评论吗？', '提示', {
@@ -332,8 +342,10 @@ const DeleteComment = (commentId) => {
       ElMessage.info("取消删除！")
       return
     }
+    if (epoch !== articleEpoch || props.id !== articleId) return
     try {
-      const res = await deleteCommentService(commentId, props.id)
+      const res = await deleteCommentService(commentId, articleId)
+      if (epoch !== articleEpoch || props.id !== articleId) return
       if (res.code === 0) {
         ElMessage.success("已删除")
         await getComments()
@@ -341,6 +353,7 @@ const DeleteComment = (commentId) => {
         ElMessage.error(errorText(res.message, "删除失败!"))
       }
     } catch (e) {
+      if (epoch !== articleEpoch || props.id !== articleId) return
       notifyApiError(e, "删除失败，请稍后重试")
     }
   })
@@ -490,7 +503,7 @@ const pushSearch = (type) => {
         </el-tooltip>
         <!-- 站内通知：与门户页一致，放在按钮组里、复用圆形按钮样式（未登录不显示）-->
         <el-tooltip
-            v-if="isLogin"
+            v-if="isLogin && userInfoStore().sessionReady"
             class="box-item"
             effect="light"
             content="通知"

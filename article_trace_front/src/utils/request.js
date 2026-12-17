@@ -2,7 +2,7 @@ import axios from 'axios'
 import {ElMessage} from "element-plus";
 import router from "@/router/index.js";
 import {userInfoStore} from "@/stores/userInfo.js";
-import {isAuthHandled, markAuthHandled} from "@/utils/session.js";
+import {isAuthHandled, markAuthHandled, shouldShowForbiddenToast} from "@/utils/session.js";
 import {errorText} from "@/utils/errorText.js";
 import {markApiErrorHandled} from "@/utils/requestError.js";
 
@@ -11,11 +11,6 @@ const baseUrl = '/api'
 // 同源请求本来就带 Cookie，这里显式写出来是为了避免以后改代理配置时踩坑。
 // timeout：弱网下不能让请求永远挂着，15 秒后按超时统一提示。
 const instance = axios.create({baseURL: baseUrl, withCredentials: true, timeout: 15000})
-
-// 相同 403 消息短时间内只弹一次，避免页面并发请求各弹一条
-let lastForbiddenMessage = ''
-let lastForbiddenAt = 0
-const FORBIDDEN_TOAST_INTERVAL = 3000
 
 // 故意没有请求拦截器：令牌由浏览器自动附带，前端拿不到也不该拿。
 // 以前往 Authorization 头里塞 token，等于把凭证暴露给同源 JS，XSS 一打就丢。
@@ -60,11 +55,9 @@ instance.interceptors.response.use(
             // 403：身份有效但角色不允许，只提示，不登出、不清草稿
             if (err.response.status === 403) {
                 const message = errorText(err.response.data?.message, "无权访问！")
-                const now = Date.now()
-                if (message !== lastForbiddenMessage || now - lastForbiddenAt > FORBIDDEN_TOAST_INTERVAL) {
+                const key = `${err.config?.method || ''} ${err.config?.url || ''} ${message}`
+                if (shouldShowForbiddenToast(key)) {
                     ElMessage.error(message)
-                    lastForbiddenMessage = message
-                    lastForbiddenAt = now
                 }
                 return Promise.reject(markApiErrorHandled(err))
             }

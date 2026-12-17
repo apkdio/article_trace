@@ -3,6 +3,7 @@ import {nextTick, onMounted, ref} from 'vue'
 import {ChatDotRound, Clock, Close, Delete, Plus} from '@element-plus/icons-vue'
 import {askAgentStream, deleteSession, getAgentHealth, getSessionMessages, listSessions} from "@/api/agent.js";
 import {errorText} from "@/utils/errorText.js";
+import {notifyApiError} from "@/utils/requestError.js";
 
 const open = ref(false)
 const input = ref('')
@@ -122,7 +123,7 @@ async function loadSessions() {
             ElMessage.error(errorText(res.message, '加载会话列表失败'))
         }
     } catch (e) {
-        ElMessage.error('加载会话列表失败')
+        notifyApiError(e, '加载会话列表失败')
     } finally {
         loadingHistory.value = false
     }
@@ -141,7 +142,7 @@ async function switchSession(session) {
             ElMessage.error(errorText(res.message, '加载会话记录失败'))
         }
     } catch (e) {
-        ElMessage.error('加载会话记录失败')
+        notifyApiError(e, '加载会话记录失败')
     }
     scrollToBottom()
 }
@@ -161,7 +162,7 @@ async function removeSession(session) {
         }
         ElMessage.success('已删除会话')
     } catch (e) {
-        ElMessage.error('删除会话失败')
+        notifyApiError(e, '删除会话失败')
     }
 }
 

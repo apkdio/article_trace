@@ -17,6 +17,9 @@ import {
     unreadCount
 } from "@/api/notification.js";
 
+// 模板有铃铛 + 抽屉两个根节点，显式把父级 class/事件透传到铃铛根，避免拆分后样式/提示失效
+defineOptions({inheritAttrs: false})
+
 const notifyDrawer = ref(false)
 const notifyList = ref([])
 const notifyTotal = ref(0)
@@ -35,6 +38,7 @@ let unreadInitialized = false
 let expiryWarned = false
 
 const loadUnread = async ({notifyOnIncrease = false} = {}) => {
+    if (!userInfoStore().id) return
     try {
         const res = await unreadCount()
         if (res.code !== 0) return
@@ -156,13 +160,14 @@ defineExpose({openNotify, unread})
 </script>
 
 <template>
-    <el-badge :value="unread" :max="99" :hidden="unread === 0" class="notify-badge">
-        <slot :open="openNotify" :unread="unread">
-            <el-icon class="notify-bell" :size="20" @click="openNotify">
-                <Bell/>
-            </el-icon>
-        </slot>
-    </el-badge>
+    <span v-bind="$attrs" class="notification-bell-root">
+        <el-badge :value="unread" :max="99" :hidden="unread === 0" class="notify-badge">
+            <slot :open="openNotify" :unread="unread">
+                <el-icon class="notify-bell" :size="20" @click="openNotify">
+                    <Bell/>
+                </el-icon>
+            </slot>
+        </el-badge>
 
     <el-drawer v-model="notifyDrawer" title="站内通知" size="380px" class="notify-drawer" append-to-body>
         <div class="notify-toolbar">
@@ -204,9 +209,15 @@ defineExpose({openNotify, unread})
             />
         </div>
     </el-drawer>
+    </span>
 </template>
 
 <style lang="scss" scoped>
+.notification-bell-root {
+    display: inline-flex;
+    align-items: center;
+}
+
 /* 注意：这里不给 .notify-badge 加外边距——间距由各页面按自己的布局决定 */
 .notify-badge {
     cursor: pointer;

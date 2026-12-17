@@ -11,19 +11,23 @@ const submitting = ref(false)
 const apply = ref(null)
 const reason = ref('')
 
-const load = async () => {
-    loading.value = true
+let loadSeq = 0
+const load = async ({silent = false} = {}) => {
+    const seq = ++loadSeq
+    if (!silent) loading.value = true
     try {
         const res = await getMyApply()
+        if (seq !== loadSeq) return
         if (res.code === 0) {
             apply.value = res.data
-        } else {
+        } else if (!silent) {
             ElMessage.error(errorText(res.message, '加载申请状态失败'))
         }
     } catch (e) {
-        notifyApiError(e, '加载申请状态失败')
+        if (seq !== loadSeq) return
+        if (!silent) notifyApiError(e, '加载申请状态失败')
     } finally {
-        loading.value = false
+        if (seq === loadSeq) loading.value = false
     }
 }
 
@@ -47,7 +51,7 @@ const submit = async () => {
 }
 
 const reloadAfterUserRefresh = () => {
-    load()
+    load({silent: true})
 }
 
 onMounted(() => {
@@ -55,6 +59,7 @@ onMounted(() => {
     window.addEventListener('auth:user-refreshed', reloadAfterUserRefresh)
 })
 onBeforeUnmount(() => {
+    loadSeq += 1
     window.removeEventListener('auth:user-refreshed', reloadAfterUserRefresh)
 })
 </script>

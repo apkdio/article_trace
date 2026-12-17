@@ -694,16 +694,21 @@ const checkVersionConflict = async (silent = false) => {
   const id = articleModel.value.id
   const baseVersion = articleModel.value.version
   if (id == null || baseVersion == null) return false
-  const res = await getArticleVersionService(id)
-  if (res.code !== 0 || !res.data || res.data.version === baseVersion) return false
-  versionConflict.value = res.data.state === ARTICLE_STATE.PENDING
-      ? '这篇文章在别处被修改过（可能来自另一台设备），当前内容无法再保存。请先复制需要保留的内容，再刷新列表。'
-      : '这篇文章刚被站长审核过（已通过或驳回），当前内容无法再保存。请先复制需要保留的内容，再刷新列表。'
-  cancelVersionWatch()
-  if (!silent) {
-    ElMessage.warning('检测到文章版本已变化')
+  try {
+    const res = await getArticleVersionService(id)
+    if (res.code !== 0 || !res.data || res.data.version === baseVersion) return false
+    versionConflict.value = res.data.state === ARTICLE_STATE.PENDING
+        ? '这篇文章在别处被修改过（可能来自另一台设备），当前内容无法再保存。请先复制需要保留的内容，再刷新列表。'
+        : '这篇文章刚被站长审核过（已通过或驳回），当前内容无法再保存。请先复制需要保留的内容，再刷新列表。'
+    cancelVersionWatch()
+    if (!silent) {
+      ElMessage.warning('检测到文章版本已变化')
+    }
+    return true
+  } catch {
+    // 版本探针失败静默：不能覆盖真正的保存错误或让轮询抛出未处理拒绝
+    return false
   }
-  return true
 }
 
 const watchArticleVersion = () => {

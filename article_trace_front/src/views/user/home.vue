@@ -40,15 +40,17 @@ const loadStats = async () => {
 }
 
 const loadUserInfo = async () => {
+  let loaded = false
   try {
     // 「我的发布」随发稿/删稿变化，进首页刷新一次；路由引导刚拉过时复用，避免同次进入重复请求
     await userInfoStore().refreshUserInfo({maxAge: 500})
+    loaded = true
   } catch (error) {
     notifyApiError(error, "获取用户信息失败！")
   } finally {
     userLoading.value = false
-    // 统计接口只给站长；等用户信息确认角色后再拉，首页其余区域不跟着等
-    if (userInfoStore().type === ROLE.MASTER) loadStats()
+    // 用户信息刷新失败时不按持久化旧角色发统计请求
+    if (loaded && userInfoStore().type === ROLE.MASTER) loadStats()
     else statsLoading.value = false
   }
 }

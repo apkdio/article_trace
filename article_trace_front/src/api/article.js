@@ -21,8 +21,11 @@ function buildArticleForm(articleData, coverFile) {
     return form
 }
 
+// 文章保存带正文/封面 multipart，上限 10MB，单独放宽超时
+const ARTICLE_SAVE_TIMEOUT = 60000
+
 export function addArticleService(articleData, coverFile) {
-    return request.post("/article/add", buildArticleForm(articleData, coverFile))
+    return request.post("/article/add", buildArticleForm(articleData, coverFile), {timeout: ARTICLE_SAVE_TIMEOUT})
 }
 
 export function getArticleDetail(id) {
@@ -30,7 +33,7 @@ export function getArticleDetail(id) {
 }
 
 export function updateArticleService(articleData, coverFile) {
-    return request.patch("/article/update/" + articleData.id, buildArticleForm(articleData, coverFile))
+    return request.patch("/article/update/" + articleData.id, buildArticleForm(articleData, coverFile), {timeout: ARTICLE_SAVE_TIMEOUT})
 }
 
 export function deleteArticleService(id, pass) {
