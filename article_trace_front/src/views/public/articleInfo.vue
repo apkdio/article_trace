@@ -3,7 +3,7 @@ import {ref, onMounted, onUnmounted, computed, nextTick, watch, h} from 'vue'
 import {
   Search, SwitchButton, CaretBottom, User, Timer, Calendar,
   ChatLineRound, Delete, Bell, Sunny, Moon, ArrowDown, ArrowRight,
-  Pointer, Star, StarFilled
+  Star, StarFilled
 } from '@element-plus/icons-vue'
 import {userInfoStore} from "@/stores/userInfo.js";
 import {themeStore} from "@/stores/theme.js";
@@ -533,14 +533,28 @@ const pushSearch = (type) => {
                 <div class="header-actions">
                   <div class="interact-actions">
                     <el-button class="interact-btn like-btn" :class="{active: articleInfo.liked}" round
-                               :icon="Pointer" :loading="busyKey === 'like'" :disabled="busyKey != null"
+                               :loading="busyKey === 'like'" :disabled="busyKey != null"
                                @click="toggleLike">
+                      <template #icon>
+                        <el-icon class="interact-icon">
+                          <svg viewBox="0 0 24 24" :fill="articleInfo.liked ? 'currentColor' : 'none'" stroke="currentColor"
+                               :stroke-width="articleInfo.liked ? 1.2 : 1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M7 10v12H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1h3z"/>
+                            <path d="M7 10l4.2-6.6a1.6 1.6 0 0 1 2.9.9V9h4.6a2 2 0 0 1 2 2.4l-1.3 7.6A2 2 0 0 1 17.4 21H7"/>
+                          </svg>
+                        </el-icon>
+                      </template>
                       {{ articleInfo.liked ? '已赞' : '点赞' }} {{ articleInfo.likeCount ?? 0 }}
                     </el-button>
                     <el-button class="interact-btn fav-btn" :class="{active: articleInfo.favorited}" round
-                               :icon="articleInfo.favorited ? StarFilled : Star"
                                :loading="busyKey === 'favorite'" :disabled="busyKey != null"
                                @click="toggleFavorite">
+                      <template #icon>
+                        <el-icon class="interact-icon">
+                          <StarFilled v-if="articleInfo.favorited"/>
+                          <Star v-else/>
+                        </el-icon>
+                      </template>
                       {{ articleInfo.favorited ? '已收藏' : '收藏' }} {{ articleInfo.favoriteCount ?? 0 }}
                     </el-button>
                   </div>
@@ -557,6 +571,38 @@ const pushSearch = (type) => {
             </div>
 
             <div ref="contentRef" class="article-detail-content article-body" v-html="articleInfo.content"></div>
+
+            <!-- 长文读到底部时不必再滚回顶部，顺手可点 -->
+            <div class="article-end-interact">
+              <span class="end-interact-tip">如果觉得这篇文章有收获，不妨留个印记</span>
+              <div class="end-interact-btns">
+                <el-button class="interact-btn like-btn is-large" :class="{active: articleInfo.liked}" round
+                           :loading="busyKey === 'like'" :disabled="busyKey != null"
+                           @click="toggleLike">
+                  <template #icon>
+                    <el-icon class="interact-icon">
+                      <svg viewBox="0 0 24 24" :fill="articleInfo.liked ? 'currentColor' : 'none'" stroke="currentColor"
+                           :stroke-width="articleInfo.liked ? 1.2 : 1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M7 10v12H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1h3z"/>
+                        <path d="M7 10l4.2-6.6a1.6 1.6 0 0 1 2.9.9V9h4.6a2 2 0 0 1 2 2.4l-1.3 7.6A2 2 0 0 1 17.4 21H7"/>
+                      </svg>
+                    </el-icon>
+                  </template>
+                  {{ articleInfo.liked ? '已赞' : '点赞' }} {{ articleInfo.likeCount ?? 0 }}
+                </el-button>
+                <el-button class="interact-btn fav-btn is-large" :class="{active: articleInfo.favorited}" round
+                           :loading="busyKey === 'favorite'" :disabled="busyKey != null"
+                           @click="toggleFavorite">
+                  <template #icon>
+                    <el-icon class="interact-icon">
+                      <StarFilled v-if="articleInfo.favorited"/>
+                      <Star v-else/>
+                    </el-icon>
+                  </template>
+                  {{ articleInfo.favorited ? '已收藏' : '收藏' }} {{ articleInfo.favoriteCount ?? 0 }}
+                </el-button>
+              </div>
+            </div>
 
             <div class="comment-section">
               <div class="comment-divider">
@@ -852,41 +898,81 @@ const pushSearch = (type) => {
       .header-actions {
         display: flex;
         align-items: center;
-        gap: 14px;
+        flex-wrap: wrap;
+        gap: 10px 14px;
         flex-shrink: 0;
 
         .interact-actions {
           display: flex;
           align-items: center;
           gap: 8px;
+        }
+      }
 
-          .interact-btn {
-            height: 28px;
-            padding: 0 12px;
-            font-size: 12.5px;
-            color: var(--at-text-regular);
-            background: var(--at-bg-card);
-            border-color: var(--at-border-warm);
-            transition: color 0.18s, border-color 0.18s, background-color 0.18s;
+      /* 顶部 meta 栏与文末收尾栏共用同一套赞 / 藏胶囊按钮样式 */
+      .interact-btn {
+        height: 28px;
+        padding: 0 12px;
+        font-size: 12.5px;
+        color: var(--at-text-regular);
+        background: var(--at-bg-card);
+        border-color: var(--at-border-warm);
+        transition: color 0.18s, border-color 0.18s, background-color 0.18s;
 
-            &:hover:not(.is-disabled) {
-              color: var(--at-celadon);
-              border-color: var(--at-celadon);
-              background: var(--at-bg-card);
-            }
+        & + .interact-btn {
+          margin-left: 0;
+        }
 
-            &.active.like-btn:not(.is-disabled) {
-              color: var(--at-celadon);
-              border-color: var(--at-celadon);
-              background: var(--at-celadon-tag-bg);
-            }
+        &.is-large {
+          height: 36px;
+          padding: 0 20px;
+          font-size: 13.5px;
+        }
 
-            &.active.fav-btn:not(.is-disabled) {
-              color: var(--el-color-warning, #e6a23c);
-              border-color: var(--el-color-warning, #e6a23c);
-              background: var(--at-fav-active-bg);
-            }
-          }
+        &:hover:not(.is-disabled) {
+          color: var(--at-celadon);
+          border-color: var(--at-celadon);
+          background: var(--at-bg-card);
+        }
+
+        &.active:not(.is-loading) .interact-icon {
+          animation: interact-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        &.active.like-btn:not(.is-disabled) {
+          color: var(--at-celadon);
+          border-color: var(--at-celadon);
+          background: var(--at-celadon-tag-bg);
+        }
+
+        &.active.fav-btn:not(.is-disabled) {
+          color: var(--at-fav-active-color);
+          border-color: var(--at-fav-active-color);
+          background: var(--at-fav-active-bg);
+        }
+      }
+
+      .article-end-interact {
+        margin-top: 44px;
+        padding-top: 26px;
+        border-top: 1px dashed var(--at-divider-warm);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+
+        .end-interact-tip {
+          font-size: 13px;
+          color: var(--at-text-secondary);
+          letter-spacing: 0.3px;
+        }
+
+        .end-interact-btns {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-wrap: wrap;
+          gap: 12px;
         }
       }
 
@@ -1350,6 +1436,18 @@ const pushSearch = (type) => {
     .custom-footer {
       padding: 20px 0;
     }
+  }
+}
+
+@keyframes interact-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.24);
+  }
+  100% {
+    transform: scale(1);
   }
 }
 </style>
