@@ -57,7 +57,7 @@ article_trace_front/
     │   ├── InfoFormShell.vue       #   用户信息/改密表单外壳
     │   ├── NotificationBell.vue    #   站内通知铃铛 + 抽屉（后台与门户页共用）
     │   ├── ReportButton.vue        #   举报入口（按钮 + 理由弹窗，文章 / 评论 / 作者卡三处共用）
-    │   ├── ImageCropper.vue        #   图片裁剪对话框（头像 1:1 / 封面 3:2 共用）
+    │   ├── ImageCropper.vue        #   图片裁剪对话框（头像 1:1 / 封面 3:2 固定比例；正文插图自由裁剪）
     │   └── AgentChat.vue           #   文迹 AI 聊天窗（多会话，含未启用降级）
     ├── constants/                  # 与后端对齐的常量
     │   ├── role.js                 #   用户角色（站长/作者/读者）、角色文案与常用角色集合
@@ -215,12 +215,15 @@ article_trace_front/
 
 ### 图片裁剪（ImageCropper.vue）
 
-头像与封面共用同一个裁剪对话框：**头像 1:1、封面 3:2**（封面比例对齐首页列表卡的 180×120，裁完不再靠 CSS 二次切图）。选图后立刻开裁，**提交的是裁剪产物**，后端一行没改。
+头像与封面共用固定比例模式：**头像 1:1、封面 3:2**（封面比例对齐首页列表卡的 180×120，裁完不再靠 CSS 二次切图）。选图后立刻开裁，**提交的是裁剪产物**，后端一行没改。
 
-- 实现是手写 canvas（不引 cropper 依赖）：pointer 拖拽 + 滚轮/滑块缩放、默认「最大居中」，导出 JPEG（头像 512²、封面宽 ≤1600）
+- 固定比例模式是手写 canvas（不引 cropper 依赖）：pointer 拖拽 + 滚轮/滑块缩放、默认「最大居中」，导出 JPEG（头像 512²、封面宽 ≤1600）
+- **正文插图使用自由裁剪模式**（`openFree`）：整张图按 contain 铺在画布上，拖动裁剪框移动、拖四角/四边手柄缩放，可「重置选区」；导出选区对应原图像素，最长边 ≤1600，统一输出 JPEG（透明垫白），再交给 `compressBodyImage` 走原有单张 / 总量限额
+- **正文插图链路统一入口**：工具栏选图、粘贴、拖入都进入 `TipTapEditor.insertImages`；先校验图片类型（JPG / PNG / GIF / BMP / WEBP）、排除 SVG 且原图 ≤20MB，通过校验的非 GIF 图片逐张弹出裁剪框（标题带 `1/3` 进度）
+- 多张待裁图片同时存在时显示「全部跳过」：当前及后续全部按原图压缩插入，不再弹框；「使用原图」只跳过当前一张，「取消」不插入当前一张；GIF 跳过裁剪直接插入（避免被 canvas 拍成静态图）
 - 用 `createImageBitmap(file, {imageOrientation:'from-image'})` 绘制，**把手机竖拍的 EXIF 方向烘焙进像素**——顺带绕开「后端 `ThumbnailUtil` 不处理 EXIF、缩略图可能躺倒」
 - 导出必须包成**带扩展名的 `File`**（`blobToImageFile`）：后端按扩展名决定对象名，直接塞 Blob 会得到 `filename=blob` 而保存失败
-- **两级上限**：原图 ≤ 10MB（图不进服务器，只在浏览器里解码）、产物 ≤ 2MB（`UserController` 判的是 `>=`，前端同口径）；动图（GIF）跳过裁剪直接用原图，否则会被 canvas 拍成静态图
+- **两级上限**：头像 / 封面原图 ≤ 10MB（图不进服务器，只在浏览器里解码）、产物 ≤ 2MB（`UserController` 判的是 `>=`，前端同口径）；正文插图沿用 `utils/bodyImages.js` 的原图 20MB / 单张 base64 400KB / 总量 5MB / 最多 15 张限额
 
 ### 页面视图（views/）
 

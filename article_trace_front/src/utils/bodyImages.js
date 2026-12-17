@@ -4,6 +4,7 @@
  * 正文里的图片是 base64 内联，体积会直接进保存请求（multipart 上限 10MB）；
  * 这里的口径与后端 `BodyImageLimits` 保持一致，改数字时两边一起改。
  */
+import {isAllowedImageType} from '@/utils/upload.js'
 
 /** 单张图片的 base64 上限（解码后约 300KB） */
 export const BODY_IMAGE_MAX_BASE64 = 400 * 1024
@@ -63,6 +64,25 @@ export function formatImageSize(bytes) {
 const isGif = (file) => file.type === 'image/gif' || /\.gif$/i.test(file.name || '')
 const isSvg = (file) => file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '')
 
+/** 是否为 GIF（动图跳过裁剪/压缩，避免被 canvas 拍成静态图） */
+export function isGifImageFile(file) {
+    return Boolean(file) && isGif(file)
+}
+
+/**
+ * 校验正文原图：类型在白名单内、非 SVG、不超过解码上限。
+ * 通过返回空串；否则返回给用户看的错误文案。
+ */
+export function bodyImageSourceError(file) {
+    if (!file) return '没有读到图片文件'
+    if (isSvg(file)) return '正文不支持 SVG 图片，请换成 PNG / JPG'
+    if (!isAllowedImageType(file.type)) return '只支持 JPG、PNG、GIF、BMP、WEBP 格式的图片！'
+    if (file.size > BODY_IMAGE_SOURCE_MAX) {
+        return `图片不能超过 ${formatImageSize(BODY_IMAGE_SOURCE_MAX)}`
+    }
+    return ''
+}
+
 /**
  * 压缩一张正文图片，返回可直接插入编辑器的 data URL。
  *
@@ -71,11 +91,8 @@ const isSvg = (file) => file.type === 'image/svg+xml' || /\.svg$/i.test(file.nam
  * - 其余按最长边 1600 缩放，再按质量档逐次重试，仍超限则抛错。
  */
 export async function compressBodyImage(file) {
-    if (!file) throw new Error('没有读到图片文件')
-    if (isSvg(file)) throw new Error('正文不支持 SVG 图片，请换成 PNG / JPG')
-    if (file.size > BODY_IMAGE_SOURCE_MAX) {
-        throw new Error(`图片不能超过 ${formatImageSize(BODY_IMAGE_SOURCE_MAX)}`)
-    }
+    const sourceError = bodyImageSourceError(file)
+    if (sourceError) throw new Error(sourceError)
     const original = await readAsDataURL(file)
     if (isGif(file)) {
         if (base64Length(original) > BODY_IMAGE_MAX_BASE64) {

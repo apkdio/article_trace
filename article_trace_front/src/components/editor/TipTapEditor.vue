@@ -10,14 +10,18 @@ import {TextStyleKit} from '@tiptap/extension-text-style'
 import Highlight from '@tiptap/extension-highlight'
 import {Extension} from '@tiptap/core'
 import {normalizeIncomingHtml} from '@/components/editor/legacyHtml.js'
+import ImageCropper from '@/components/ImageCropper.vue'
 import {ElMessage, ElMessageBox} from 'element-plus'
 import {Brush, Link, Picture, RefreshLeft, RefreshRight} from '@element-plus/icons-vue'
 import {
   BODY_IMAGE_MAX_BASE64,
   BODY_IMAGE_MAX_BASE64_TEXT,
+  BODY_IMAGE_MAX_EDGE,
   base64Length,
   bodyImageLimitError,
+  bodyImageSourceError,
   compressBodyImage,
+  isGifImageFile,
   measureBodyImages
 } from '@/utils/bodyImages.js'
 
@@ -158,18 +162,59 @@ const imageFiles = (dataTransfer) => {
       .filter(Boolean)
 }
 
-const insertImages = async (files) => {
-  const images = Array.from(files || []).filter(file => file && file.type && file.type.startsWith('image/'))
-  if (!images.length || !editor.value) return
-  let stats = measureBodyImages(editor.value.getHTML())
+const cropperRef = ref()
+let imageTask = Promise.resolve()
+
+const insertImages = (files) => {
+  const list = Array.from(files || [])
+  if (!list.length || !editor.value) return
+  // 连续粘贴/拖入时按批次串行，避免两个图片队列同时抢裁剪对话框
+  imageTask = imageTask.then(() => insertImageBatch(list)).catch(() => {})
+}
+
+const insertImageBatch = async (files) => {
+  const images = files.filter(file => file && file.type && file.type.startsWith('image/'))
+  if (!images.length) return
+  const valid = []
   for (const file of images) {
+    const error = bodyImageSourceError(file)
+    if (error) {
+      ElMessage.error(error)
+      continue
+    }
+    valid.push(file)
+  }
+  if (!valid.length) return
+
+  const cropTotal = valid.filter(file => !isGifImageFile(file)).length
+  let cropIndex = 0
+  let skipAllCrop = false
+  let stats = measureBodyImages(editor.value.getHTML())
+  for (const file of valid) {
+    if (!editor.value) return
     const countError = bodyImageLimitError(stats, 1, 0)
     if (countError) {
       ElMessage.warning(`${countError}，请删减后再插入`)
       break
     }
+    let targetFile = file
+    if (!isGifImageFile(file) && !skipAllCrop) {
+      cropIndex += 1
+      const canSkipAll = cropTotal - cropIndex > 0
+      const result = await cropperRef.value.openFree(file, {
+        title: cropTotal > 1 ? `裁剪正文图片（${cropIndex}/${cropTotal}）` : '裁剪正文图片',
+        canSkipAll,
+        maxEdge: BODY_IMAGE_MAX_EDGE
+      })
+      if (!result || result.action === 'cancel' || result.action === 'error') continue
+      if (result.action === 'skipAll') {
+        skipAllCrop = true
+      } else if (result.action === 'confirm' && result.file) {
+        targetFile = result.file
+      }
+    }
     try {
-      const {dataUrl} = await compressBodyImage(file)
+      const {dataUrl} = await compressBodyImage(targetFile)
       const size = base64Length(dataUrl)
       if (size > BODY_IMAGE_MAX_BASE64) {
         ElMessage.error(`单张图片不能超过 ${BODY_IMAGE_MAX_BASE64_TEXT}`)
@@ -179,6 +224,11 @@ const insertImages = async (files) => {
       if (totalError) {
         ElMessage.warning(`${totalError}，请删减后再插入`)
         break
+      }
+      if (!editor.value) return
+      // 插入图片后 TipTap 会选中该图片节点；连续插入前先把选区移到节点之后，否则下一张会覆盖上一张
+      if (editor.value.state.selection.node) {
+        editor.value.commands.setTextSelection(editor.value.state.selection.to)
       }
       editor.value.chain().focus().insertContent({type: 'image', attrs: {src: dataUrl}}).run()
       stats = {count: stats.count + 1, totalBytes: stats.totalBytes + size}
@@ -469,6 +519,7 @@ defineExpose({
       </div>
     </div>
     <EditorContent :editor="editor" class="tpt-content"/>
+    <ImageCropper ref="cropperRef"/>
   </div>
 </template>
 
