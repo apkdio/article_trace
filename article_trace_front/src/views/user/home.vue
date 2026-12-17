@@ -40,8 +40,8 @@ const loadStats = async () => {
 
 const loadUserInfo = async () => {
   try {
-    // 「我的发布」随发稿/删稿变化，store 里的值是登录时取的，进首页必须重新拉一次
-    await userInfoStore().fetchUserInfo()
+    // 「我的发布」随发稿/删稿变化，进首页刷新一次；路由引导刚拉过时复用，避免同次进入重复请求
+    await userInfoStore().refreshUserInfo({maxAge: 500})
   } catch (error) {
     ElMessage.error("获取用户信息失败！")
   } finally {

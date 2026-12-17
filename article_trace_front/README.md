@@ -70,11 +70,11 @@ article_trace_front/
     │   ├── theme.js                #   明暗主题状态（亮色/暗黑持久化）
     │   └── searchConditions.js     #   搜索条件
     ├── utils/                      # 工具函数
-    │   ├── request.js              #   Axios 实例 + 拦截器（401 自动登出）
+    │   ├── request.js              #   Axios 实例 + 拦截器（401 统一清会话）
     │   ├── session.js              #   401 去重标记（模块级，刷新即重置）
-    │   ├── loginCheck.js           #   登录状态校验
+    │   ├── loginCheck.js           #   登录页已登录跳转
     │   ├── timeCheck.js            #   时间格式化
-    │   ├── auth.js                 #   登录态判断（配合 UserLayout）
+    │   ├── auth.js                 #   个人中心分流与统一登出
     │   ├── articleDraft.js         #   未提交稿件的本地草稿（防抖写入 / 恢复提示 / 清除）
     │   ├── confirm.js              #   通用确认弹窗（站长密码、注销账号、完善资料跳转）
     │   ├── errorText.js            #   把后端的 message 取成可展示字符串（message 常是对象）
@@ -131,20 +131,19 @@ article_trace_front/
 
 - Axios 实例 `baseURL = /api`（`withCredentials: true`），开发环境由 Vite 代理转发到后端 `localhost:8080`。
 - **没有请求拦截器**：令牌放在 HttpOnly Cookie 里，由浏览器自动携带，前端拿不到也不该拿。以前往 `Authorization` 头里塞 Token，等于把凭证暴露给同源 JS，XSS 一打就丢。
-- 响应拦截器统一处理：**401**（未登录或会话过期）清除用户信息，文案按响应里的 `message.expired` 选「请先登录」或「登录已过期，请重新登录」。**只有需要登录的页面**（`meta.roles` 非空）才跳 `Login?redirect=<当前路径>`，登录成功后按 `redirect` 回跳；门户首页、文章详情这类公开页只提示、留在原地——半夜过期后早上打开首页，不该被拽去登录页。**403**（身份有效但角色不允许）只弹提示，不登出、不清草稿。401 跳转前会派发 `auth:expired` 事件，文章管理页收到后立刻把编辑中的内容落本地草稿。去重标记在 `utils/session.js`——并发请求会同时拿到 401，不拦一下会弹一串提示、跳转多次；它刻意用模块级变量而非 pinia persist，因为必须随页面刷新重置。
+- 响应拦截器统一处理：**401**（未登录或会话过期）调用 `userInfoStore.clearSessionState()` 统一清用户信息与会话时长，文案按响应里的 `message.expired` 选「请先登录」或「登录已过期，请重新登录」。**只有需要登录的页面**（`meta.roles` 非空）才跳 `Login?redirect=<当前路径>`，登录成功后按 `redirect` 回跳；门户首页、文章详情这类公开页只提示、留在原地——半夜过期后早上打开首页，不该被拽去登录页。**403**（身份有效但角色不允许）只弹提示，不登出、不清草稿。401 跳转前会派发 `auth:expired` 事件，文章管理页收到后立刻把编辑中的内容落本地草稿。去重标记在 `utils/session.js`——并发请求会同时拿到 401，不拦一下会弹一串提示、跳转多次；它刻意用模块级变量而非 pinia persist，因为必须随页面刷新重置。会话引导探测传 `skipAuthHandler`，401 由 `bootstrapSession()` 静默处理，不弹提示也不跳转。
 - **登录到期提醒**：铃铛轮询 `/notification/unreadCount` 的响应带 `expiresIn`；后端在剩余 6h / 1h 时各发一条「【登录提醒】」站内信（每 token 每档一次），前端在剩余 10 分钟内再弹一次一次性警告。这样即使没看铃铛，也不会在毫无准备的情况下被登出。
 - **编辑器里的剩余时间**：`NotificationBell` 把 `expiresIn` 写进 `stores/session.js`（不额外轮询），`SessionExpiryChip` 在剩余 ≤10 分钟时显示「登录剩余 N 分钟」，≤3 分钟变警示色。它挂在**文章编辑抽屉底部**与**站长审核预览弹窗的 meta 行**——写长文、审长稿时不会错过那个 8 秒就消失的浮层提示；剩余时间到期后仍走「本地草稿 + 登录回跳」的兜底。
 
 ### 登录态判断
 
-前端**没有令牌可看**，只能问后端：`/user/loginCheck` 返回用户信息即已登录，401 即失效。
-`localStorage.userInfo` 里的用户名只用于快速渲染、避免刷新时闪一下未登录态，**不作鉴权依据**。
+前端**没有令牌可看**，只能问后端：`userInfoStore.bootstrapSession()` 用 `skipAuthHandler` 方式请求 `/user/userInfo`，Cookie 有效则恢复/刷新整份用户信息，401 静默清会话；App 启动、受保护路由守卫、门户页共用同一次单飞请求（30s 内不重复探测）。`localStorage.userInfo` 只用于快速渲染、避免刷新时闪一下未登录态，**不作鉴权依据**；即使 localStorage 被清空，Cookie 仍有效时也能由引导恢复。
 
 ### 状态管理（stores/）
 
 | 仓库                 | 用途                                                                                                                                                                     |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `userInfo`         | 当前登录用户信息（**仅展示字段，不含凭证**）。`fetchUserInfo()` 拉整份（登录 / 改资料 / 应用启动）；`refreshUserLogo()` 只刷新头像三个字段（头像页提交与重置）。其中 `signature`（个签）只有作者与站长有，**改资料页靠它回填**——store 缺了就会出现「个签打开是空的」 |
+| `userInfo`         | 当前登录用户信息（**仅展示字段，不含凭证**）。`bootstrapSession()` 统一会话引导（单飞 + 30s 内复用，401 静默清会话）；`refreshUserInfo({maxAge})` 拉整份并带请求序号防旧响应回写；`fetchUserInfo()` 强制拉整份（登录 / 改资料）；`refreshUserLogo({maxAge})` 只刷新头像三个字段并可复用近期整份结果；`clearSessionState()` 统一清 userInfo + 会话时长，401/登出/改密共用。其中 `signature`（个签）只有作者与站长有，**改资料页靠它回填**——store 缺了就会出现「个签打开是空的」 |
 | `theme`            | 明暗主题：`isDark` + `toggleTheme()`，持久化到 localStorage（key `article_trace_theme`），直接切 `<html>` 的 `dark` 类                                                                   |
 | `searchConditions` | 跨页面搜索条件                                                                                                                                                                |
 

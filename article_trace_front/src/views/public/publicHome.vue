@@ -1,5 +1,5 @@
 <script setup>
-import {ref, onMounted} from 'vue'
+import {computed, onMounted, ref} from 'vue'
 import {Search, View, SwitchButton, CaretBottom, User, Refresh, Timer, Bell, Sunny, Moon} from '@element-plus/icons-vue'
 import {userInfoStore} from "@/stores/userInfo.js";
 import {themeStore} from "@/stores/theme.js";
@@ -12,9 +12,7 @@ import {
 } from "@/api/article.js";
 import router from "@/router/index.js";
 import {goPersonalCenter, logout as doLogout} from "@/utils/auth.js";
-import {isAuthHandled, markAuthHandled} from "@/utils/session.js";
 import {searchConditions} from "@/stores/searchConditions.js";
-import {loginCheckPublic} from "@/utils/loginCheck.js";
 import AgentChat from "@/components/AgentChat.vue";
 import NotificationBell from "@/components/NotificationBell.vue";
 import {formatDate} from "@/utils/date.js";
@@ -25,7 +23,8 @@ import {ROLE_LABELS, ROLE_TAG_TYPES} from "@/constants/role.js";
 
 const loading = ref(true)
 const topArticleLoading = ref(true)
-const isLogin = ref(false)
+// 登录态跟随统一 store，401/登出清理后自动收起用户区
+const isLogin = computed(() => Boolean(userInfoStore().id))
 const pageSize = ref(10)
 const pageNum = ref(1)
 const total = ref()
@@ -61,27 +60,10 @@ const loadSiteFeatures = async () => {
   }
 }
 
-const checkLogin = async () => {
-  try {
-    await loginCheckPublic()
-  } catch (e) {
-    if (e?.message === "not login") return
-    // 只有明确的 401 才清登录态；网络抖动/5xx 不清本地会话
-    if (e?.response?.status !== 401) return
-    if (!isAuthHandled()) {
-      ElMessage.warning("登录已失效！")
-      markAuthHandled()
-    }
-    userInfoStore().clearUserInfo()
-  } finally {
-    if (userInfoStore().username !== "") isLogin.value = true
-  }
-}
-
 onMounted(() => {
-  // 四个模块各自加载、各自撤遮罩：任何一个慢或失败都不拖住其它模块
+  // 各模块独立加载、各自撤遮罩；会话引导与 App 共用同一次请求（单飞去重）
+  userInfoStore().bootstrapSession()
   loadSiteFeatures()
-  checkLogin()
   getTopArticles()
   getArticles()
   getMasterInfo()

@@ -149,6 +149,8 @@ router.beforeEach(async (to) => {
     // 动态 import 打破加载环：store → request.js → router（本文件）
     const {userInfoStore} = await import("@/stores/userInfo.js")
     const store = userInfoStore()
+    // 进入受保护路由前引导一次会话：刷新角色并恢复「本地缓存缺失但 Cookie 有效」的登录态
+    await store.bootstrapSession({maxAge: 30_000})
     if (!store.id) {
         return {name: "Login", query: {redirect: to.fullPath}}
     }

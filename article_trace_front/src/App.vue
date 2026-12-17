@@ -13,16 +13,10 @@ const viewKey = computed(() => {
   return route.matched.length > 0 ? (route.matched[0].path || route.path) : route.path
 })
 
-// 顶栏、门户页与文章页的头像与昵称都读这份 store，而它是持久化到 localStorage 的：
-// 不在页面加载时回写一次，换过头像（或被站长审核通过）、改过昵称之后刷新页面仍是旧值。
-// 这里拉**整份**用户信息而不是只拉头像：昵称还被用来判断「哪些文章 / 分类 / 评论是自己的」，
-// 停在旧值会让归属判断错位（例如看不到自己文章的编辑按钮）。
-// 未登录或后端 401 时静默失败即可——真正失效与否由路由与拦截器管。
+// 启动时统一引导一次会话：凭 Cookie 恢复/刷新整份用户信息（localStorage 被清但 Cookie 有效也能恢复），
+// 与路由守卫、门户页共用单飞请求。未登录 401 静默清理，网络异常保留本地缓存。
 onMounted(() => {
-  if (userInfoStore().username) {
-    userInfoStore().fetchUserInfo().catch(() => {
-    })
-  }
+  userInfoStore().bootstrapSession()
 })
 </script>
 <template>

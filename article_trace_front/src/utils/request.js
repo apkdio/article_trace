@@ -21,6 +21,10 @@ instance.interceptors.response.use(
     err => {
         // 检查 err.response 是否存在
         if (err.response) {
+            // 会话引导等探测请求自行处理 401，不弹全局提示、不跳登录
+            if (err.config?.skipAuthHandler) {
+                return Promise.reject(err)
+            }
             // 413：请求体超过 nginx / Spring 的上限。默认只会提示「网络错误」，
             // 用户猜不到是内容太大——长文里粘了图片（编辑器会转成 base64）时最容易踩到。
             if (err.response.status === 413) {
@@ -34,7 +38,7 @@ instance.interceptors.response.use(
                     const msg = err.response.data?.message
                     const expired = msg && typeof msg === 'object' && msg.expired === true
                     ElMessage.warning(expired ? "登录已过期，请重新登录" : "请先登录")
-                    userInfoStore().clearUserInfo()
+                    userInfoStore().clearSessionState({resetHandled: false})
                     // 编辑器等页面收到后先把未提交内容落草稿，登录完回来还能恢复
                     window.dispatchEvent(new CustomEvent('auth:expired'))
                     const current = router.currentRoute.value

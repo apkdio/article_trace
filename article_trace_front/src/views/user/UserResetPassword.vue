@@ -40,7 +40,7 @@ const updateUserPass = () => {
           try {
             const result = await updateUserPassService(userPass.value)
             if (result.code === 0) {
-              await userInfoStore().clearUserInfo()
+              await userInfoStore().clearSessionState()
               ElMessage.success("修改成功！请重新登录！");
               router.push('/login')
             } else if (typeof result.message === 'string') {

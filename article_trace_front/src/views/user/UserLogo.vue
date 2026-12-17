@@ -38,13 +38,13 @@ const rejectedDescription = computed(() =>
 )
 
 onMounted(() => {
-  loadValue()
+  loadValue(1000)
   loadMyApply()
 })
-const loadValue = async () => {
+const loadValue = async (maxAge = 0) => {
   // 先按后端的最新值回写 store，再取值——store 是持久化的，
-  // 只读它会一直显示上次写入的那张
-  await userInfoStore().refreshUserLogo()
+  // 只读它会一直显示上次写入的那张；路由引导刚拉过整份用户信息时 mount 阶段可复用
+  await userInfoStore().refreshUserLogo({maxAge})
   imgSrc.value = userInfoStore().userPicSrc
   imgKey.value = userInfoStore().userPic
 }

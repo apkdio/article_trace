@@ -20,7 +20,7 @@ export async function logout() {
     } catch (e) {
         ElMessage.warning('服务端未响应！执行本地登出！');
     } finally {
-        await userInfoStore().clearUserInfo();
+        await userInfoStore().clearSessionState();
         const url = window.location.href
         if (url.includes("publicHome")){
             window.location.reload()

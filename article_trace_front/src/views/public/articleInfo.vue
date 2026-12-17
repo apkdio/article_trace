@@ -52,7 +52,8 @@ const articleInfo = ref({})
 const contentRef = ref()
 const writerInfo = ref({})
 const writerLoading = ref(true)
-const isLogin = ref(false)
+// 登录态跟随统一 store，401/登出清理后自动收起用户区
+const isLogin = computed(() => Boolean(userInfoStore().id))
 const topArticles = ref()
 // 切文章/重新加载文章时递增，用来作废旧文章的在途请求（互动/正文/作者/评论）
 let articleEpoch = 0
@@ -199,7 +200,6 @@ onMounted(() => {
   getData()
   getTopArticles()
   getComments()
-  if (userInfoStore().username !== "") isLogin.value = true
   window.addEventListener('scroll', updateReadingProgress, {passive: true})
   window.addEventListener('resize', updateReadingProgress)
 })
@@ -425,9 +425,7 @@ const toggleInteraction = async (articleId, epoch, flagKey, countKey, actionText
     if (props.id !== articleId || epoch !== articleEpoch) return
     rollbackInteraction(flagKey, countKey, prev)
     // 401 / 403 由 request 拦截器统一提示，这里只处理其它失败
-    if (e?.response?.status === 401) {
-      isLogin.value = false
-    } else if (e?.response?.status !== 403) {
+    if (e?.response?.status !== 401 && e?.response?.status !== 403) {
       ElMessage.error(`${actionText}失败，请稍后重试`)
     }
   }
