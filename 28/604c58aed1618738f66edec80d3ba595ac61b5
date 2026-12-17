@@ -1,0 +1,23 @@
+article_trace_front/src/views/public/MyFavorites.vue
+  s_ab74ea15e793d1::t_9ccc9a57171792 153-154,164-165
+  s_ab74ea15e793d1::t_496f047d671da8 155-163
+  s_ab74ea15e793d1::t_c8e81f8f1f7075 389,392,394-402
+article_trace_front/README.md
+  s_ab74ea15e793d1::t_a82fef0c58cb7f 205
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "28604c58aed1618738f66edec80d3ba595ac61b5",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": null
+    }
+  }
+}
