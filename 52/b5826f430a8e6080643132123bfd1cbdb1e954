@@ -1,0 +1,90 @@
+article_trace_front/src/views/user/UserLogo.vue
+  s_ab74ea15e793d1::t_1ed59cd77f7fb2 42-43,53-57,63-68,73,75,78,81
+article_trace_front/src/api/article.js
+  s_ab74ea15e793d1::t_483a33faa19612 24-26,28
+  s_ab74ea15e793d1::t_6bb2e80bdc7fe4 36
+article_trace_front/src/utils/auth.js
+  s_ab74ea15e793d1::t_2e31092664f505 6-8,15-16,18-23,25-29,31-36,39-40,47-57
+article_trace_front/src/utils/request.js
+  s_ab74ea15e793d1::t_294cfcfb9cd55e 58-59
+  s_ab74ea15e793d1::t_610af3c4863e8c 5
+article_trace_front/src/views/article/ArticleManage.vue
+  s_ab74ea15e793d1::t_cd8abc1beb8e4f 697-710
+article_trace_front/README.md
+  s_ab74ea15e793d1::t_cfcddc93f4ca3b 75
+  s_ab74ea15e793d1::t_9de798d21ee253 135
+  s_ab74ea15e793d1::t_40f402480b49cd 133
+  s_ab74ea15e793d1::t_79f17ed5b392d6 153
+  s_ab74ea15e793d1::t_35bd6a0153146d 144-146
+article_trace_front/src/utils/session.js
+  s_ab74ea15e793d1::t_254ece54b2412a 6-8,21-63
+article_trace_front/src/views/public/login.vue
+  s_ab74ea15e793d1::t_c1412d0d99852d 285,291
+article_trace_front/src/views/public/articleInfo.vue
+  s_ab74ea15e793d1::t_b961a9889e4e17 308-309,311-316,326,332-333,345,347-348,356
+  s_ab74ea15e793d1::t_897be5fd7d6a44 231
+  s_ab74ea15e793d1::t_d7c854ce85281f 506
+article_trace_front/src/views/public/AuthorApply.vue
+  s_ab74ea15e793d1::t_224de567fb6f1d 14-17,20,23,27-28,30
+  s_ab74ea15e793d1::t_80be86e60231c2 54,62
+article_trace_front/src/components/AgentChat.vue
+  s_ab74ea15e793d1::t_3797ec647e16cd 6
+  s_ab74ea15e793d1::t_5b476352aec7a7 165
+  s_ab74ea15e793d1::t_d9a0e32079b149 145
+article_trace_front/src/components/UserLayout.vue
+  s_ab74ea15e793d1::t_63aa51f104693d 433,436
+article_trace_front/src/api/user.js
+  s_5d241c28d4c2bd::t_b61f754efce6eb 44
+  s_ab74ea15e793d1::t_002ae776648c26 20,22
+article_trace_front/src/views/public/publicHome.vue
+  s_ab74ea15e793d1::t_28ee73e350df0a 271
+article_trace_front/src/views/user/UserInfo.vue
+  s_ab74ea15e793d1::t_824c079dfdf774 16-18
+  s_ab74ea15e793d1::t_c784daf623b55b 2
+  s_ab74ea15e793d1::t_80b5d1e4507de9 100-101,110,119-122,124-125,128
+  s_ab74ea15e793d1::t_6e4647efe0f37c 53-71,74-77,82-83
+article_trace_front/src/views/user/home.vue
+  s_ab74ea15e793d1::t_fa1b6e0cdae740 43,47,52-53
+article_trace_front/src/stores/userInfo.js
+  s_ab74ea15e793d1::t_d01ab2e51e00cd 7
+  s_ab74ea15e793d1::t_0405bf938aeb45 142-152,154,164-165,168
+  s_ab74ea15e793d1::t_cfd47c4d518676 249-257,264,274-276,281,288-289
+  s_ab74ea15e793d1::t_34683561430e32 300-301
+  s_ab74ea15e793d1::t_6dc4948d5e002d 30-32,35-37,43,50-54,68-71
+  s_ab74ea15e793d1::t_5ee43b4252bb65 84-85,88-89,91,94-96,98,101,108-111,114,119-134
+  s_ab74ea15e793d1::t_4b642d94294485 182-191
+article_trace_front/src/components/NotificationBell.vue
+  s_ab74ea15e793d1::t_3dd63869b9ef22 163-170
+  s_ab74ea15e793d1::t_83660f3553df2f 41
+  s_ab74ea15e793d1::t_5a528289dd7cfa 212,216-220
+  s_ab74ea15e793d1::t_01a203a3ec0d8e 20-22
+article_trace_front/src/views/user/ReportManage.vue
+  s_ab74ea15e793d1::t_a9ef2a0d3928f3 94-95,97-105
+  s_ab74ea15e793d1::t_238f5a09178009 13
+article_trace_front/src/App.vue
+  s_ab74ea15e793d1::t_6457b29e2826db 19,21-28,34,36,38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "52b5826f430a8e6080643132123bfd1cbdb1e954",
+  "prompts": {},
+  "sessions": {
+    "s_5d241c28d4c2bd": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_78qh2pn8105h",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    },
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
