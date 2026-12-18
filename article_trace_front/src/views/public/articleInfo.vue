@@ -563,8 +563,7 @@ const pushSearch = (type) => {
           <!-- 目录：不足两节就不显示；默认展开，窄屏默认折叠（见 tocCollapsed 初值） -->
           <ArticleToc v-model:collapsed="tocCollapsed" :items="tocItems" :active-id="activeTocId"
                       @select="scrollToHeading"/>
-          <AuthorCard :info="writerInfo" :loading="writerLoading" default-name="文迹作者" contact-prefix="联系作者："
-                      header-bg="linear-gradient(135deg, #35736e 0%, #2c4c5e 100%)">
+          <AuthorCard :info="writerInfo" :loading="writerLoading" default-name="文迹作者" contact-prefix="联系作者：">
             <template #role>
               <UserTypeTag v-if="writerInfo.type === ROLE.MASTER" :type="writerInfo.type" tag-type="danger"/>
               <UserTypeTag v-else :type="writerInfo.type" tag-type="warning"/>
@@ -594,7 +593,7 @@ const pushSearch = (type) => {
     top: 0;
     left: 0;
     height: 3px;
-    background: linear-gradient(90deg, var(--at-celadon, #35736e), var(--at-celadon-dark, #1f5c5a));
+    background: linear-gradient(90deg, var(--at-celadon), var(--at-celadon-dark));
     z-index: 200;
     transition: width 0.12s linear;
   }
@@ -620,7 +619,7 @@ const pushSearch = (type) => {
       padding: 28px 40px;
       min-height: 686px;
       border: 1px solid var(--at-border-warm);
-      box-shadow: 0 2px 12px rgba(44, 42, 38, 0.03);
+      box-shadow: var(--at-shadow-card);
 
       .article-top-nav {
         display: flex;

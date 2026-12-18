@@ -46,7 +46,7 @@ defineProps({
     border-radius: 12px;
     overflow: hidden;
     border: 1px solid var(--at-border-warm);
-    box-shadow: 0 2px 12px rgba(44, 42, 38, 0.03);
+    box-shadow: var(--at-shadow-card);
 
     .author-card-header {
         position: relative;

@@ -5,6 +5,7 @@ import PageHeader from "@/components/PageHeader.vue";
 import {errorText} from "@/utils/errorText.js";
 import {notifyApiError} from "@/utils/requestError.js";
 import {useRequestSeq} from "@/utils/useRequestSeq.js";
+import {APPLY_STATUS} from "@/constants/applyStatus.js";
 import {EditPen} from '@element-plus/icons-vue'
 
 const loading = ref(true)
@@ -70,7 +71,7 @@ onBeforeUnmount(() => {
 
         <!-- 待审核 -->
         <el-alert
-            v-if="apply && apply.status === 0"
+            v-if="apply && apply.status === APPLY_STATUS.PENDING"
             type="info"
             :closable="false"
             show-icon
@@ -80,7 +81,7 @@ onBeforeUnmount(() => {
 
         <!-- 已通过 -->
         <el-alert
-            v-else-if="apply && apply.status === 1"
+            v-else-if="apply && apply.status === APPLY_STATUS.APPROVED"
             type="success"
             :closable="false"
             show-icon
@@ -91,7 +92,7 @@ onBeforeUnmount(() => {
         <!-- 未通过：展示原因，允许重新申请 -->
         <template v-else>
             <el-alert
-                v-if="apply && apply.status === 2"
+                v-if="apply && apply.status === APPLY_STATUS.REJECTED"
                 type="warning"
                 :closable="false"
                 show-icon

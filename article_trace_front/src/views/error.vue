@@ -59,7 +59,7 @@ const goHome = () => {
   font-weight: 900;
   margin: 0;
   line-height: 1;
-  background: linear-gradient(135deg, #2b7a78 0%, #57a09d 100%);
+  background: linear-gradient(135deg, var(--at-celadon), var(--at-celadon-hover));
   background-clip: text;
   -webkit-text-fill-color: transparent;
   opacity: 0.16;
@@ -89,11 +89,11 @@ const goHome = () => {
   padding: 12px 40px;
   font-size: 16px;
   transition: all 0.3s;
-  box-shadow: 0 4px 12px rgba(43, 122, 120, 0.2);
+  box-shadow: var(--at-shadow-card);
 
   &:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(43, 122, 120, 0.3);
+    box-shadow: var(--at-shadow-dropdown);
   }
 }
 
@@ -102,7 +102,7 @@ const goHome = () => {
   position: absolute;
   width: 500px;
   height: 500px;
-  background: radial-gradient(circle, rgba(43, 122, 120, 0.06) 0%, rgba(245, 242, 235, 0) 70%);
+  background: radial-gradient(circle, rgba(43, 122, 120, 0.06) 0%, transparent 70%);
   border-radius: 50%;
   top: 50%;
   left: 50%;

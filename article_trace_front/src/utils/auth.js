@@ -7,6 +7,16 @@ import {clearLogoutPending, markLogoutPending} from '@/utils/session.js';
 
 let logoutInFlight = null
 
+/** 当前用户是否属于指定角色集合 */
+export function checkType(roles) {
+    return roles.includes(userInfoStore().type);
+}
+
+/** 昵称与邮箱是否都已填写（未完善时引导去个人资料） */
+export function checkPersonInfo() {
+    return Boolean(userInfoStore().nickname && userInfoStore().email);
+}
+
 /** 按当前角色进入对应的个人中心 */
 export function goPersonalCenter() {
     router.push({name: STAFF_ROLES.includes(userInfoStore().type) ? 'MainPage' : 'ReaderHome'});

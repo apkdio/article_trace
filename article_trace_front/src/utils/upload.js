@@ -12,9 +12,6 @@ export function isAllowedImageType(type) {
 
 /**
  * 校验上传图片（类型 + 大小），不合法时弹出提示并返回 false。
- */
-/**
- * 校验上传图片（类型 + 大小），不合法时弹出提示并返回 false。
  *
  * @param maxSize 大小上限，默认是产物上限；「先裁剪再上传」的入口传原图上限
  */

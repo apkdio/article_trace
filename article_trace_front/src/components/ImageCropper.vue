@@ -1,6 +1,7 @@
 <script setup>
 import {computed, nextTick, reactive, ref} from 'vue'
 import {blobToImageFile} from '@/utils/upload.js'
+import {BODY_IMAGE_MAX_EDGE, decodeImage, exportCanvasJpeg} from '@/utils/bodyImages.js'
 
 /**
  * 图片裁剪对话框：
@@ -29,7 +30,7 @@ const visible = ref(false)
 const dialogMode = ref('fixed')
 const freeTitle = ref('')
 const freeCanSkipAll = ref(false)
-const freeMaxEdge = ref(1600)
+const freeMaxEdge = ref(BODY_IMAGE_MAX_EDGE)
 const canvasRef = ref()
 const freeStageRef = ref()
 const freeCanvasRef = ref()
@@ -53,7 +54,6 @@ let bitmapW = 0
 let bitmapH = 0
 // 恰好铺满取景框的缩放比例（等比 cover），缩放从它算起
 let minScale = 1
-let fallbackUrl = ''
 let dragging = false
 let lastX = 0
 let lastY = 0
@@ -73,9 +73,7 @@ async function open(file) {
   dialogMode.value = 'fixed'
   busy.value = true
   try {
-    const loaded = await loadBitmap(file)
-    bitmap = loaded.bitmap
-    fallbackUrl = loaded.fallbackUrl
+    bitmap = await decodeImage(file)
     bitmapW = bitmap.width
     bitmapH = bitmap.height
     minScale = Math.max(FRAME_W / bitmapW, frameH.value / bitmapH)
@@ -90,25 +88,6 @@ async function open(file) {
   } finally {
     busy.value = false
   }
-}
-
-/** 优先 createImageBitmap：它按 EXIF 方向烘焙，竖拍照片不会躺倒；不支持时退回 img */
-async function loadBitmap(file) {
-  if (window.createImageBitmap) {
-    try {
-      return {bitmap: await createImageBitmap(file, {imageOrientation: 'from-image'}), fallbackUrl: ''}
-    } catch (e) {
-      // 少数格式 createImageBitmap 解不了，落到下面的 img
-    }
-  }
-  const url = URL.createObjectURL(file)
-  const img = await new Promise((resolve, reject) => {
-    const el = new Image()
-    el.onload = () => resolve(el)
-    el.onerror = () => reject(new Error('decode failed'))
-    el.src = url
-  })
-  return {bitmap: img, fallbackUrl: url}
 }
 
 function draw() {
@@ -184,16 +163,8 @@ async function confirm() {
     // 不放大超出原图：原图比目标小就按原尺寸导出
     const outW = Math.max(1, Math.min(props.outputWidth, Math.round(sw)))
     const outH = Math.max(1, Math.round(outW / props.aspect))
-    const out = document.createElement('canvas')
-    out.width = outW
-    out.height = outH
-    const ctx = out.getContext('2d')
-    // JPEG 不带透明通道，透明区域会变黑，先铺白底
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, outW, outH)
-    ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, outW, outH)
-    const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/jpeg', 0.9))
-    if (!blob) throw new Error('toBlob failed')
+    const blob = await exportCanvasJpeg(outW, outH,
+        (ctx) => ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, outW, outH))
     emit('confirm', blobToImageFile(blob, props.fileName))
     visible.value = false
   } catch (e) {
@@ -229,9 +200,7 @@ function openFree(file, options = {}) {
 async function loadFreeFile(file) {
   busy.value = true
   try {
-    const loaded = await loadBitmap(file)
-    bitmap = loaded.bitmap
-    fallbackUrl = loaded.fallbackUrl
+    bitmap = await decodeImage(file)
     bitmapW = bitmap.width
     bitmapH = bitmap.height
     layoutFree()
@@ -375,15 +344,8 @@ async function confirmFree() {
     const outScale = Math.min(1, freeMaxEdge.value / Math.max(sw, sh))
     const outW = Math.max(1, Math.round(sw * outScale))
     const outH = Math.max(1, Math.round(sh * outScale))
-    const out = document.createElement('canvas')
-    out.width = outW
-    out.height = outH
-    const ctx = out.getContext('2d')
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, outW, outH)
-    ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, outW, outH)
-    const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/jpeg', 0.9))
-    if (!blob) throw new Error('toBlob failed')
+    const blob = await exportCanvasJpeg(outW, outH,
+        (ctx) => ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, outW, outH))
     finishFree({action: 'confirm', file: blobToImageFile(blob, 'body.jpg')})
   } catch (e) {
     ElMessage.error('裁剪失败，换一张图片试试')
@@ -393,12 +355,9 @@ async function confirmFree() {
 }
 
 function cleanupBitmap() {
+  bitmap?.close?.()
   bitmap = null
   freeDrag = null
-  if (fallbackUrl) {
-    URL.revokeObjectURL(fallbackUrl)
-    fallbackUrl = ''
-  }
 }
 
 function onDialogClose() {
@@ -629,7 +588,7 @@ function onClosed() {
 
   .crop-zoom-label {
     font-size: 13px;
-    color: #606266;
+    color: var(--at-text-regular);
     flex-shrink: 0;
   }
 
@@ -645,7 +604,7 @@ function onClosed() {
   gap: 4px 8px;
   margin: 4px 0 0;
   font-size: 12px;
-  color: #909399;
+  color: var(--at-text-secondary);
 }
 
 .crop-reset {

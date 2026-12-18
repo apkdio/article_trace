@@ -316,9 +316,9 @@ onMounted(load)
           }
 
           &.is-uncategorized:hover {
-            background-color: #fcf4e4;
-            border-color: #f0dfc0;
-            color: #b7791f;
+            background-color: var(--at-uncategorized-bg);
+            border-color: var(--at-uncategorized-border);
+            color: var(--at-uncategorized-color);
           }
         }
 

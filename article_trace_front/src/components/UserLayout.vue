@@ -199,7 +199,7 @@ const logout = (command) => {
                 min-width: 18px;
                 height: 18px;
                 text-align: center;
-                background: #f56c6c;
+                background: var(--el-color-danger);
                 color: #fff;
                 border-radius: 9px;
                 padding: 0 6px;
@@ -226,7 +226,7 @@ const logout = (command) => {
                     background-color: var(--at-bg-card);
                     color: var(--at-celadon);
                     font-weight: 600;
-                    box-shadow: 0 2px 8px rgba(44, 42, 38, 0.05);
+                    box-shadow: var(--at-shadow-card);
                 }
             }
 
@@ -284,7 +284,7 @@ const logout = (command) => {
                     background-color: var(--at-bg-card);
                     color: var(--at-celadon);
                     font-weight: 600;
-                    box-shadow: 0 2px 8px rgba(44, 42, 38, 0.05);
+                    box-shadow: var(--at-shadow-card);
                 }
 
                 :deep(.review-badge) {
@@ -361,7 +361,7 @@ const logout = (command) => {
         justify-content: space-between;
         padding: 0 20px;
         height: 60px;
-        box-shadow: 0 1px 4px rgba(44, 42, 38, 0.03);
+        box-shadow: var(--at-shadow-card);
         z-index: 10;
         flex-shrink: 0;
 
@@ -506,7 +506,7 @@ const logout = (command) => {
         .el-footer {
             font-size: 10px;
             height: 20px !important;
-            color: #ccc;
+            color: var(--at-text-secondary);
         }
     }
 }

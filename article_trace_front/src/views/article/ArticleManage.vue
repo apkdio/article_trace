@@ -17,9 +17,8 @@ import {
   updateArticleService
 } from "@/api/article.js";
 import {userInfoStore} from "@/stores/userInfo.js";
-import {checkPersonInfo} from "@/api/checkPersonInfo.js";
 import router from "@/router/index.js";
-import {checkType} from "@/api/user.js";
+import {checkPersonInfo, checkType} from "@/utils/auth.js";
 import {ROLE, STAFF_ROLES} from "@/constants/role.js";
 import {ARTICLE_STATE, ARTICLE_STATE_OPTIONS, articleStateLabel, articleStateTagType} from "@/constants/articleState.js";
 import {CROP_PRESETS, checkImageFile} from "@/utils/upload.js";
@@ -34,6 +33,7 @@ import {
   bodyImageLimitError,
   compressBodyImage,
   formatImageSize,
+  isGifImageFile,
   measureBodyImages
 } from "@/utils/bodyImages.js";
 import {confirmCompleteProfile, promptMasterPassword} from "@/utils/confirm.js";
@@ -293,7 +293,7 @@ const getArticles = async () => {
   try {
     const userType = userInfoStore().type
     let data;
-    if (userType === 0) data = await getArticleWithConditionsMaster(conditions.value)
+    if (userType === ROLE.MASTER) data = await getArticleWithConditionsMaster(conditions.value)
     else data = await getArticleWithConditions(conditions.value)
     if (!isLatestList(seq)) return
     if (data.code === 0) {
@@ -360,13 +360,13 @@ const revokeCoverPreview = () => {
 const onCoverChange = (file) => {
   if (!file || !file.raw) return
   // 非动图会先裁剪，按原图上限校验；动图跳过裁剪，仍按产物上限
-  const limit = file.raw.type === 'image/gif' ? COVER_MAX_SIZE : SOURCE_IMAGE_MAX_SIZE
+  const limit = isGifImageFile(file.raw) ? COVER_MAX_SIZE : SOURCE_IMAGE_MAX_SIZE
   if (!checkImageFile(file.raw, limit)) {
     if (coverRef.value) coverRef.value.clearFiles()
     return
   }
   // 动图经 canvas 会被拍成静态图，跳过裁剪直接用原图
-  if (file.raw.type === 'image/gif') {
+  if (isGifImageFile(file.raw)) {
     ElMessage.info("动图不做裁剪，直接使用原图")
     applyCoverFile(file.raw)
     return
@@ -753,7 +753,7 @@ const refreshAfterDelete = async () => {
       <el-form inline ref="conditionRef" :model="conditions">
         <el-form-item label="文章分类">
           <el-select style="width: 140px" placeholder="请选择" v-model="conditions.categoryId" clearable>
-            <el-option :value="-1" label="未分类" style="color: #f56c6c"></el-option>
+            <el-option :value="-1" label="未分类" style="color: var(--el-color-danger)"></el-option>
             <el-option v-for="c in categories" :key="c.id" :label="c.categoryName" :value="c.id"></el-option>
           </el-select>
         </el-form-item>
@@ -1114,16 +1114,16 @@ const refreshAfterDelete = async () => {
   font-size: 12px;
   padding: 2px 8px;
   border-radius: 4px;
-  border: #e1e1e1 1px solid;
+  border: 1px solid var(--at-border-warm);
 
   &.is-active {
-    background: #f0f9eb;
-    color: #74c34d;
+    background: var(--at-status-active-bg);
+    color: var(--at-status-active-color);
   }
 
   &.is-draft {
-    background: #fdf6ec;
-    color: #eda434;
+    background: var(--at-status-draft-bg);
+    color: var(--at-status-draft-color);
   }
 }
 
@@ -1219,7 +1219,7 @@ const refreshAfterDelete = async () => {
 
 .avatar-uploader-icon {
   font-size: 28px;
-  color: #8c939d;
+  color: var(--at-text-secondary);
   width: 178px;
   height: 178px;
   border: 1px dashed var(--at-border-warm);
@@ -1233,15 +1233,6 @@ const refreshAfterDelete = async () => {
   }
 }
 
-.drawer-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 15px;
-  padding-top: 10px;
-}
-
-
-
 .table-wrapper {
   position: relative;   /* v-loading 遮罩的定位参照 */
   flex: 1;
@@ -1251,23 +1242,10 @@ const refreshAfterDelete = async () => {
 }
 
 :deep(.modern-table) {
-  --el-table-bg-color: var(--at-bg-card);
-  --el-table-tr-bg-color: var(--at-bg-card);
-  --el-table-row-hover-bg-color: var(--at-row-hover);
-  --el-table-border-color: var(--at-divider-warm);
-
   .el-table__header-wrapper {
     border-radius: 8px;
     overflow: hidden;
   }
-
-  .el-table__header th {
-    background-color: var(--at-bg-stat);
-    color: var(--at-text-regular);
-    font-weight: bold;
-    border-bottom: 1px solid var(--at-border-warm);
-  }
-
 
   .el-table__row {
     height: 90px;
@@ -1277,23 +1255,6 @@ const refreshAfterDelete = async () => {
 
 
 
-
-.creator-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  background: var(--at-bg-stat);
-  border-radius: 6px;
-  font-size: 13px;
-  color: var(--at-text-regular);
-
-  &.is-me {
-    background: var(--at-celadon-tag-bg);
-    color: var(--at-celadon-dark);
-    font-weight: 500;
-  }
-}
 
 .drawer-footer {
   border-top: 1px solid var(--at-divider-warm);

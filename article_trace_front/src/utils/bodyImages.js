@@ -130,7 +130,7 @@ export async function compressBodyImage(file) {
 }
 
 /** 解码原图；createImageBitmap 支持把手机照片的 EXIF 方向烘焙进像素 */
-async function decodeImage(file) {
+export async function decodeImage(file) {
     if (typeof createImageBitmap === 'function') {
         try {
             return await createImageBitmap(file, {imageOrientation: 'from-image'})
@@ -152,6 +152,20 @@ async function decodeImage(file) {
     } finally {
         URL.revokeObjectURL(url)
     }
+}
+
+/** 在 canvas 上铺白底并绘制内容后导出 JPEG Blob（头像/封面/正文裁剪共用） */
+export function exportCanvasJpeg(width, height, draw, quality = 0.9) {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, width, height)
+    draw(ctx)
+    return new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('toBlob failed'))), 'image/jpeg', quality)
+    })
 }
 
 /** WebP 通常比 JPEG 小；浏览器不支持导出 WebP 时会悄悄回退成 PNG，这里改回 JPEG */

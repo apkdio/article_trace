@@ -304,7 +304,7 @@ const onHistoryNodeLeave = (e) => {
         .history-card {
             background: var(--at-bg-stat);
             border-color: var(--at-celadon);
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+            box-shadow: var(--at-shadow-card);
         }
 
         .history-ver-tag {
@@ -515,9 +515,9 @@ const onHistoryNodeLeave = (e) => {
         }
 
         :deep(blockquote) {
-            border-left: 4px solid #e2e8f0;
+            border-left: 4px solid var(--at-border-warm);
             padding-left: 16px;
-            color: #64748b;
+            color: var(--at-text-secondary);
             font-style: italic;
             margin: 20px 0;
         }

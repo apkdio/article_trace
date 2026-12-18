@@ -32,7 +32,6 @@ const searchCondition = ref({
   pageNum: null,
   pageSize: null
 })
-// 模拟数据
 const articleList = ref([])
 
 const publicData = publicDataStore()
@@ -285,7 +284,7 @@ const searchArticleInWriter = (nickName) => {
       display: flex;
       flex-direction: column;
       border: 1px solid var(--at-border-warm);
-      box-shadow: 0 2px 12px rgba(44, 42, 38, 0.03);
+      box-shadow: var(--at-shadow-card);
     }
 
     .article-card {

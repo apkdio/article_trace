@@ -72,7 +72,7 @@ const onUserCommand = (command) => {
     align-items: center;
     box-sizing: border-box;
     border-bottom: 1px solid var(--at-border-warm);
-    box-shadow: 0 2px 12px rgba(44, 42, 38, 0.04);
+    box-shadow: var(--at-shadow-card);
     margin-bottom: 20px;
     z-index: 100;
     position: fixed;

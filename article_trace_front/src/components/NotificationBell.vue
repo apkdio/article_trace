@@ -297,7 +297,7 @@ defineExpose({openNotify, unread})
             width: 6px;
             height: 6px;
             border-radius: 50%;
-            background: #f56c6c;
+            background: var(--el-color-danger);
         }
 
         .notify-content {

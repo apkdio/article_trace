@@ -62,7 +62,7 @@ const insert = () => {
         display: block;
         margin-bottom: 6px;
         font-size: 12px;
-        color: #909399;
+        color: var(--at-text-secondary);
     }
 
     .formula-preview-body {
@@ -72,7 +72,7 @@ const insert = () => {
 
     .formula-empty {
         font-size: 13px;
-        color: #c0c4cc;
+        color: var(--at-text-secondary);
     }
 }
 </style>

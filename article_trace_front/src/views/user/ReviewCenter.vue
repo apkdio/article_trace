@@ -147,7 +147,7 @@ watch(activeType, () => {
         min-width: 18px;
         height: 18px;
         text-align: center;
-        background: #f56c6c;
+        background: var(--el-color-danger);
         color: #fff;
         border-radius: 9px;
         padding: 0 6px;

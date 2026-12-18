@@ -316,10 +316,10 @@ function formatSessionTime(ts) {
         height: 56px;
         border-radius: 50%;
         border: none;
-        background: linear-gradient(135deg, #2b7a78 0%, #3a6073 100%);
+        background: var(--at-banner-master);
         color: #fff;
         cursor: pointer;
-        box-shadow: 0 4px 16px rgba(43, 122, 120, 0.35);
+        box-shadow: var(--at-shadow-dropdown);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -339,13 +339,13 @@ function formatSessionTime(ts) {
         background: var(--at-bg-card);
         border: 1px solid var(--at-border-warm);
         border-radius: 16px;
-        box-shadow: 0 8px 32px rgba(44, 42, 38, 0.14);
+        box-shadow: var(--at-shadow-dropdown);
         display: flex;
         flex-direction: column;
         overflow: hidden;
 
         .chat-header {
-            background: linear-gradient(135deg, #2b7a78 0%, #3a6073 100%);
+            background: var(--at-banner-master);
             color: #fff;
             padding: 14px 16px;
             display: flex;
@@ -412,7 +412,7 @@ function formatSessionTime(ts) {
                 margin: 40px auto 0;
                 text-align: center;
                 font-size: 13px;
-                color: #909399;
+                color: var(--at-text-secondary);
             }
 
             .session-item {
@@ -426,15 +426,15 @@ function formatSessionTime(ts) {
                 transition: background 0.2s;
 
                 &:hover {
-                    background: #ecf5ff;
+                    background: var(--at-row-hover);
 
                     .session-del {
-                        color: #c0c4cc;
+                        color: var(--at-text-secondary);
                     }
                 }
 
                 &.active {
-                    background: #e1efff;
+                    background: var(--at-celadon-tag-bg);
                 }
 
                 .session-main {
@@ -444,7 +444,7 @@ function formatSessionTime(ts) {
 
                 .session-title {
                     font-size: 13px;
-                    color: #303133;
+                    color: var(--at-text-main);
                     overflow: hidden;
                     text-overflow: ellipsis;
                     white-space: nowrap;
@@ -453,7 +453,7 @@ function formatSessionTime(ts) {
                 .session-meta {
                     margin-top: 2px;
                     font-size: 11px;
-                    color: #909399;
+                    color: var(--at-text-secondary);
                 }
 
                 .session-del {
@@ -463,7 +463,7 @@ function formatSessionTime(ts) {
                     transition: color 0.2s;
 
                     &:hover {
-                        color: #f56c6c;
+                        color: var(--el-color-danger);
                     }
                 }
             }
@@ -481,17 +481,17 @@ function formatSessionTime(ts) {
             .chat-empty {
                 margin: auto;
                 text-align: center;
-                color: #909399;
+                color: var(--at-text-secondary);
 
                 p {
                     margin: 8px 0 0;
                     font-size: 14px;
-                    color: #606266;
+                    color: var(--at-text-regular);
                 }
 
                 .empty-tip {
                     font-size: 12px;
-                    color: #a8abb2;
+                    color: var(--at-text-secondary);
                 }
             }
 
@@ -505,7 +505,7 @@ function formatSessionTime(ts) {
 
                     .bubble {
                         background: var(--at-celadon);
-                        color: #fff;
+                        color: var(--at-text-inverse);
                         border-radius: 12px 12px 4px 12px;
                     }
                 }

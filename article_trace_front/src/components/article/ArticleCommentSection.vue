@@ -127,7 +127,7 @@ defineEmits(['add', 'delete', 'page'])
                 }
 
                 &.info-type {
-                    color: #e6a23c;
+                    color: var(--el-color-warning);
                 }
             }
         }

@@ -9,7 +9,9 @@ import {errorText} from "@/utils/errorText.js";
 import {notifyApiError} from "@/utils/requestError.js";
 import {useRequestSeq} from "@/utils/useRequestSeq.js";
 import {checkImageFile, CROP_PRESETS, isAllowedImageType} from "@/utils/upload.js";
+import {isGifImageFile} from "@/utils/bodyImages.js";
 import {AVATAR_MAX_SIZE, AVATAR_MAX_SIZE_TEXT, SOURCE_IMAGE_MAX_SIZE, SOURCE_IMAGE_MAX_SIZE_TEXT} from "@/constants/limits.js";
+import {APPLY_STATUS} from "@/constants/applyStatus.js";
 import PageHeader from "@/components/PageHeader.vue";
 import ImageCropper from "@/components/ImageCropper.vue";
 import {ROLE, STAFF_ROLES} from "@/constants/role.js";
@@ -27,8 +29,8 @@ const submitting = ref(false)
 const myApply = ref(null)
 
 // 待审期间头像不能改，重置也不该把正在审的那张连带清掉
-const isPending = computed(() => myApply.value?.status === 0)
-const isRejected = computed(() => myApply.value?.status === 2)
+const isPending = computed(() => myApply.value?.status === APPLY_STATUS.PENDING)
+const isRejected = computed(() => myApply.value?.status === APPLY_STATUS.REJECTED)
 
 const pendingDescription = computed(() => {
   const time = myApply.value?.createTime ? `提交于 ${myApply.value.createTime}，` : ''
@@ -127,13 +129,13 @@ function changeSetSrc(file, fileList) {
     const currentFile = fileList[fileList.length - 1]
     if (currentFile.raw && isAllowedImageType(currentFile.raw.type)) {
       // 非动图会先裁剪，所以按原图上限校验；动图跳过裁剪，仍按产物上限
-      const limit = currentFile.raw.type === 'image/gif' ? AVATAR_MAX_SIZE : SOURCE_IMAGE_MAX_SIZE
+      const limit = isGifImageFile(currentFile.raw) ? AVATAR_MAX_SIZE : SOURCE_IMAGE_MAX_SIZE
       if (!checkImageFile(currentFile.raw, limit)) {
         uploadRef.value.clearFiles()
         return
       }
       // 动图经 canvas 会被拍成静态图，跳过裁剪直接用原图
-      if (currentFile.raw.type === 'image/gif') {
+      if (isGifImageFile(currentFile.raw)) {
         ElMessage.info("动图不做裁剪，直接使用原图")
         croppedFile.value = null
         setPreviewUrl(currentFile.raw)
@@ -414,8 +416,8 @@ const uploadSubmit = async () => {
   border-radius: 12px;
   border: 1px solid var(--at-border-warm);
   overflow: hidden;
-  box-shadow: 0 4px 6px -1px rgba(44, 42, 38, 0.05);
-  .card-bg { height: 60px; background: linear-gradient(135deg, #2b7a78 0%, #3a6073 100%); }
+  box-shadow: var(--at-shadow-card);
+  .card-bg { height: 60px; background: var(--at-banner-master); }
   .card-body {
     padding: 0 15px 15px;
     text-align: center;

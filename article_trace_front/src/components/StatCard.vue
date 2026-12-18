@@ -32,7 +32,7 @@ defineProps({
     &:hover {
         background: var(--at-bg-card);
         border-color: var(--at-celadon);
-        box-shadow: 0 4px 12px rgba(43, 122, 120, 0.06);
+        box-shadow: var(--at-shadow-card);
     }
 
     .stat-icon {
@@ -45,13 +45,13 @@ defineProps({
         font-size: 20px;
 
         &.purple {
-            background: #f3ecf8;
-            color: #6b46c1;
+            background: var(--at-stat-purple-bg);
+            color: var(--at-stat-purple-color);
         }
 
         &.blue {
-            background: #e6f0f7;
-            color: #2b6cb0;
+            background: var(--at-stat-blue-bg);
+            color: var(--at-stat-blue-color);
         }
 
         &.indigo {
@@ -60,8 +60,8 @@ defineProps({
         }
 
         &.green {
-            background: #e7f4ee;
-            color: #2e7d5b;
+            background: var(--at-stat-green-bg);
+            color: var(--at-stat-green-color);
         }
     }
 

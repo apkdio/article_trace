@@ -16,7 +16,6 @@ export const REASON_MAX_LENGTH = 200
 export const AVATAR_MAX_SIZE = 2 * 1024 * 1024
 export const AVATAR_MAX_SIZE_TEXT = `${AVATAR_MAX_SIZE / 1024 / 1024}MB`
 export const COVER_MAX_SIZE = 3 * 1024 * 1024
-export const COVER_MAX_SIZE_TEXT = `${COVER_MAX_SIZE / 1024 / 1024}MB`
 /** 原图只在浏览器内裁剪，不进服务器，上限比产物宽松 */
 export const SOURCE_IMAGE_MAX_SIZE = 10 * 1024 * 1024
 export const SOURCE_IMAGE_MAX_SIZE_TEXT = `${SOURCE_IMAGE_MAX_SIZE / 1024 / 1024}MB`

@@ -550,7 +550,7 @@ defineExpose({
 
 .tpt-toolbar-table {
   border-top: 1px solid var(--at-divider-warm, #ece7dc);
-  background: var(--at-bg-card, #fff);
+  background: var(--at-bg-card, #fdfcf9);
 }
 
 .tpt-group {
@@ -583,7 +583,7 @@ defineExpose({
   transition: background-color 0.15s ease, color 0.15s ease;
 
   &:hover {
-    background: var(--at-bg-tint, #efece4);
+    background: var(--at-bg-tint, #f0ece3);
     color: var(--at-text-main, #2c2a26);
   }
 
@@ -645,11 +645,11 @@ defineExpose({
   font-size: 13px;
 
   &:hover {
-    background-color: var(--at-bg-tint, #efece4);
+    background-color: var(--at-bg-tint, #f0ece3);
   }
 
   &.is-focused {
-    background-color: var(--at-bg-card, #fff);
+    background-color: var(--at-bg-card, #fdfcf9);
     box-shadow: 0 0 0 1px var(--at-celadon, #2b7a78) inset;
   }
 }
@@ -667,7 +667,7 @@ defineExpose({
   transition: background-color 0.15s ease, color 0.15s ease;
 
   &:hover {
-    background: var(--at-bg-tint, #efece4);
+    background: var(--at-bg-tint, #f0ece3);
     color: var(--at-text-main, #2c2a26);
   }
 }

@@ -33,7 +33,7 @@ defineProps({
     border-radius: 12px;
     padding: 20px;
     border: 1px solid var(--at-border-warm);
-    box-shadow: 0 2px 12px rgba(44, 42, 38, 0.03);
+    box-shadow: var(--at-shadow-card);
 
     .card-header {
         display: flex;
@@ -47,7 +47,7 @@ defineProps({
         margin-bottom: 15px;
 
         .el-icon {
-            color: #e6a23c;
+            color: var(--el-color-warning);
         }
     }
 

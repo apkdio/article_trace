@@ -911,7 +911,8 @@ html.dark {
   }
 
   .footer-ops,
-  .captcha-dialog-tip {
+  .captcha-dialog-tip,
+  .small-text {
     color: var(--at-text-secondary);
   }
 }

@@ -4,14 +4,13 @@ import {addCategory, deleteCategory, updateCategory} from "@/api/category.js"
 import {onMounted, ref, computed} from 'vue'
 import {categoryStore} from "@/stores/category.js";
 import {userInfoStore} from "@/stores/userInfo.js";
-import {checkPersonInfo} from "@/api/checkPersonInfo.js";
 import router from "@/router/index.js";
 import {confirmCompleteProfile} from "@/utils/confirm.js";
 import {errorText} from "@/utils/errorText.js";
 import {notifyApiError} from "@/utils/requestError.js";
 import PageHeader from "@/components/PageHeader.vue";
 import StatCard from "@/components/StatCard.vue";
-import {checkType} from "@/api/user.js";
+import {checkPersonInfo, checkType} from "@/utils/auth.js";
 import {ROLE, STAFF_ROLES} from "@/constants/role.js";
 import {CATEGORY_ALIAS_MAX_LENGTH, CATEGORY_NAME_MAX_LENGTH} from "@/constants/limits.js";
 
@@ -267,23 +266,6 @@ const handleClose = (done) => {
   }
 }
 
-.creator-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  background: var(--at-bg-stat);
-  border-radius: 6px;
-  font-size: 13px;
-  color: var(--at-text-regular);
-
-  &.is-me {
-    background: var(--at-celadon-tag-bg);
-    color: var(--at-celadon-dark);
-    font-weight: 500;
-  }
-}
-
 .time-track {
   .create-time {
     display: flex;
@@ -305,21 +287,6 @@ const handleClose = (done) => {
   gap: 8px;
 }
 
-/* 对齐之前的表格样式 */
-:deep(.modern-table) {
-  --el-table-bg-color: var(--at-bg-card);
-  --el-table-tr-bg-color: var(--at-bg-card);
-  --el-table-row-hover-bg-color: var(--at-row-hover);
-  --el-table-border-color: var(--at-divider-warm);
-
-  .el-table__header th {
-    background-color: var(--at-bg-stat);
-    color: var(--at-text-regular);
-    font-weight: bold;
-    border-bottom: 1px solid var(--at-border-warm);
-  }
-}
-
 /* 弹窗圆角与样式 */
 :deep(.custom-dialog) {
   border-radius: 12px;
@@ -327,12 +294,12 @@ const handleClose = (done) => {
   .el-dialog__header {
     margin-right: 0;
     padding-bottom: 10px;
-    border-bottom: 1px solid #f2f2f2;
+    border-bottom: 1px solid var(--at-divider-warm);
   }
 
   .el-form-item__label {
     font-weight: 600;
-    color: #444;
+    color: var(--at-text-main);
   }
 }
 

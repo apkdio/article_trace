@@ -4,7 +4,7 @@ import {onMounted, ref} from "vue";
 import {Calendar, CollectionTag, Document, Message, Postcard, User} from "@element-plus/icons-vue";
 import {userInfoStore} from "@/stores/userInfo.js";
 import router from "@/router/index.js";
-import {checkType} from "@/api/user.js";
+import {checkType} from "@/utils/auth.js";
 import {ROLE, STAFF_ROLES} from "@/constants/role.js";
 import {notifyApiError} from "@/utils/requestError.js";
 
@@ -227,7 +227,7 @@ onMounted(() => {
   padding: 35px 20px;
   text-align: center;
   border: 1px solid var(--at-border-warm);
-  box-shadow: 0 2px 12px 0 rgba(44, 42, 38, 0.03);
+  box-shadow: var(--at-shadow-card);
   animation: fadeIn 0.6s ease-out; /* 保留动画 */
 
   .welcome-title {
@@ -262,7 +262,7 @@ onMounted(() => {
     .quote-mark {
       position: absolute;
       font-size: 55px;
-      color: #d5cfc2;
+      color: var(--at-border-warm);
       font-family: "Georgia", serif;
       user-select: none;
 
@@ -381,7 +381,7 @@ onMounted(() => {
       top: 0;
       bottom: 0;
       width: 4px;
-      background: linear-gradient(to bottom, #2b7a78, #57a09d);
+      background: linear-gradient(to bottom, var(--at-celadon), var(--at-celadon-hover));
       opacity: 0.85;
       transition: opacity 0.3s;
     }
@@ -449,7 +449,7 @@ onMounted(() => {
       font-weight: 500;
 
       &.is-empty {
-        color: #c0bbb0;
+        color: var(--at-text-secondary);
         font-style: italic;
         font-weight: normal;
       }
@@ -463,7 +463,7 @@ onMounted(() => {
   &:hover {
     transform: translateY(-6px);
     border-color: var(--at-celadon);
-    box-shadow: 0 15px 30px rgba(43, 122, 120, 0.10);
+    box-shadow: var(--at-shadow-dropdown);
 
     &::before {
       opacity: 1;

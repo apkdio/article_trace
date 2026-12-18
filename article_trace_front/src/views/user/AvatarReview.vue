@@ -156,7 +156,7 @@ const reject = (row) => prompt(`reject:${row.id}`, {
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--at-border-warm);
   cursor: zoom-in;
 }
 

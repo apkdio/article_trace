@@ -10,7 +10,7 @@ import ReviewPager from '@/components/review/ReviewPager.vue'
 import router from '@/router/index.js'
 import {useReviewList} from '@/utils/useReviewList.js'
 import {reviewWho, useReviewActions} from '@/utils/useReviewActions.js'
-import {FILTER_TO_STATUS} from '@/constants/applyStatus.js'
+import {APPLY_STATUS, FILTER_TO_STATUS} from '@/constants/applyStatus.js'
 import {ARTICLE_STATE} from '@/constants/articleState.js'
 
 /** 举报对象类型的中文名 */
@@ -140,8 +140,8 @@ const reject = (row) => confirm(`reject:${row.id}`, {
 
       <el-table-column label="状态" width="100">
         <template #default="{ row }">
-          <el-tag v-if="row.status === 0" type="warning" disable-transitions>待处理</el-tag>
-          <el-tag v-else-if="row.status === 1" type="success" disable-transitions>已处置</el-tag>
+          <el-tag v-if="row.status === APPLY_STATUS.PENDING" type="warning" disable-transitions>待处理</el-tag>
+          <el-tag v-else-if="row.status === APPLY_STATUS.HANDLED" type="success" disable-transitions>已处置</el-tag>
           <el-tag v-else type="info" disable-transitions>已驳回</el-tag>
         </template>
       </el-table-column>
@@ -156,7 +156,7 @@ const reject = (row) => confirm(`reject:${row.id}`, {
       <!-- 4 个按钮（查看 + 删评论/下架 + 处置 + 驳回）在 290px 里会换行，放宽到 340 -->
       <el-table-column label="操作" width="340" fixed="right">
         <template #default="{ row }">
-          <template v-if="row.status === 0">
+          <template v-if="row.status === APPLY_STATUS.PENDING">
             <el-button size="small" :icon="View" @click="openTarget(row)">查看</el-button>
             <el-button v-if="row.targetType === 'comment' && row.targetParentId" size="small" type="danger"
                        :icon="Delete" :loading="isBusy('comment:' + row.id)" :disabled="busyKey != null"

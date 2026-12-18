@@ -2,7 +2,8 @@
 import {Delete, Timer, User, Top, Bottom} from '@element-plus/icons-vue'
 import {onMounted} from 'vue'
 import {usePagedList} from '@/utils/useRequestSeq.js'
-import {changeType, checkType, getAllAccountsService} from "@/api/user.js";
+import {changeType, getAllAccountsService} from "@/api/user.js";
+import {checkType} from "@/utils/auth.js";
 import defaultAvatar from "@/assets/defaultLogo.jpg";
 import {userInfoStore} from "@/stores/userInfo.js";
 import {MASTER_ROLES, ROLE, ROLE_LABELS} from "@/constants/role.js";
@@ -210,8 +211,8 @@ const changeUserType = (id, type) => {
   gap: 12px;
 
   .custom-avatar {
-    border: 2px solid #fff;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    border: 2px solid var(--at-bg-card);
+    box-shadow: var(--at-shadow-card);
   }
 
   .name-box {
@@ -257,17 +258,8 @@ const changeUserType = (id, type) => {
 
 /* 表格深度定制 */
 :deep(.modern-table) {
-  --el-table-bg-color: var(--at-bg-card);
-  --el-table-tr-bg-color: var(--at-bg-card);
-  --el-table-row-hover-bg-color: var(--at-row-hover);
-  --el-table-border-color: var(--at-divider-warm);
-
   .el-table__header th {
-    background-color: var(--at-bg-stat);
-    color: var(--at-text-regular);
-    font-weight: bold;
     font-size: 13px;
-    border-bottom: 1px solid var(--at-border-warm);
   }
 
   .el-table__row {
