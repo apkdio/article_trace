@@ -6,7 +6,7 @@ defineProps({
     loading: {type: Boolean, default: false},
     defaultName: {type: String, default: '文迹作者'},
     contactPrefix: {type: String, default: '联系作者：'},
-    headerBg: {type: String, default: 'linear-gradient(135deg, #35736e 0%, #2c4c5e 100%)'}
+    headerBg: {type: String, default: 'var(--at-banner-master)'}
 })
 </script>
 

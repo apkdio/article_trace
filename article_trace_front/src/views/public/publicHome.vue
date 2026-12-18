@@ -248,8 +248,7 @@ const searchArticleInWriter = (nickName) => {
 
 
         <el-aside width="320px" class="right-sidebar">
-          <AuthorCard :info="masterInfo" :loading="masterLoading" default-name="文迹站长" contact-prefix="邮箱："
-                      header-bg="linear-gradient(135deg, #2b7a78 0%, #3a6073 100%)">
+          <AuthorCard :info="masterInfo" :loading="masterLoading" default-name="文迹站长" contact-prefix="邮箱：">
             <template #role>
               <el-tag size="small" type="danger" disable-transitions>本站负责人</el-tag>
             </template>

@@ -16,6 +16,7 @@ import {useRoute} from 'vue-router'
 import {userInfoStore} from "@/stores/userInfo.js";
 import {reviewSummaryStore} from "@/stores/reviewSummary.js";
 import UserLayout from '@/components/UserLayout.vue'
+import SideMenuGroup from '@/components/SideMenuGroup.vue'
 import {ROLE} from "@/constants/role.js";
 
 const route = useRoute()
@@ -24,6 +25,15 @@ const route = useRoute()
 // 菜单角标因此能「当场掉」，不必轮询。非站长拿不到也不算错——后端会拒。
 const reviewSummary = reviewSummaryStore()
 const reviewPending = computed(() => reviewSummary.total())
+const centerItems = computed(() => [
+    {index: '/user/info', label: '基本资料', icon: User},
+    {index: '/user/updateLogo', label: '更换头像', icon: Crop},
+    {index: '/user/updatePassword', label: '修改密码', icon: EditPen},
+    {index: '/user/favorites', label: '我的收藏', icon: Star},
+    ...(userInfoStore().type === ROLE.MASTER
+        ? [{index: '/user/accountManage', label: '账户管理', icon: Tools}]
+        : []),
+])
 
 onMounted(() => {
     // 与审核中心共用缓存：刚拉过则复用，超过 30 秒再刷新
@@ -69,45 +79,8 @@ onMounted(() => {
                 <template #title><span>审核中心</span></template>
             </el-menu-item>
 
-            <el-sub-menu index="/user">
-                <template #title>
-                    <el-icon>
-                        <UserFilled/>
-                    </el-icon>
-                    <span>个人中心</span>
-                    <small class="menu-mini-label">我的</small>
-                </template>
-                <el-menu-item index="/user/info">
-                    <el-icon>
-                        <User/>
-                    </el-icon>
-                    <span>基本资料</span>
-                </el-menu-item>
-                <el-menu-item index="/user/updateLogo">
-                    <el-icon>
-                        <Crop/>
-                    </el-icon>
-                    <span>更换头像</span>
-                </el-menu-item>
-                <el-menu-item index="/user/updatePassword">
-                    <el-icon>
-                        <EditPen/>
-                    </el-icon>
-                    <span>修改密码</span>
-                </el-menu-item>
-                <el-menu-item index="/user/favorites">
-                    <el-icon>
-                        <Star/>
-                    </el-icon>
-                    <span>我的收藏</span>
-                </el-menu-item>
-                <el-menu-item index="/user/accountManage" v-if="userInfoStore().type === ROLE.MASTER">
-                    <el-icon>
-                        <Tools/>
-                    </el-icon>
-                    <span>账户管理</span>
-                </el-menu-item>
-            </el-sub-menu>
+            <SideMenuGroup index="/user" title="个人中心" mini-label="我的" :icon="UserFilled"
+                           :items="centerItems"/>
         </template>
     </UserLayout>
 </template>

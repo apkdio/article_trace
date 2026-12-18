@@ -1,15 +1,9 @@
 <script setup>
-import {
-    Crop,
-    EditPen,
-    Promotion,
-    Star,
-    User,
-    UserFilled
-} from '@element-plus/icons-vue'
+import {computed, ref, onMounted} from 'vue'
+import {Crop, EditPen, Promotion, Star, User, UserFilled} from '@element-plus/icons-vue'
 import {useRoute} from 'vue-router'
 import UserLayout from '@/components/UserLayout.vue'
-import {ref, onMounted} from 'vue'
+import SideMenuGroup from '@/components/SideMenuGroup.vue'
 import {getSiteFeatures} from "@/api/site.js"
 
 const route = useRoute()
@@ -21,6 +15,14 @@ onMounted(async () => {
     const features = await getSiteFeatures()
     authorApplyEnabled.value = features.authorApplyEnabled
 })
+
+const centerItems = computed(() => [
+    {index: '/reader/info', label: '基本资料', icon: User},
+    {index: '/reader/updateLogo', label: '更换头像', icon: Crop},
+    {index: '/reader/favorites', label: '我的收藏', icon: Star},
+    {index: '/reader/updatePassword', label: '修改密码', icon: EditPen},
+    ...(authorApplyEnabled.value ? [{index: '/reader/apply', label: '申请成为作者', icon: Promotion}] : []),
+])
 </script>
 
 <template>
@@ -29,45 +31,8 @@ onMounted(async () => {
         default-nickname="匿名读者"
     >
         <template #menu>
-            <el-sub-menu index="/reader">
-                <template #title>
-                    <el-icon>
-                        <UserFilled/>
-                    </el-icon>
-                    <span>个人中心</span>
-                    <small class="menu-mini-label">我的</small>
-                </template>
-                <el-menu-item index="/reader/info">
-                    <el-icon>
-                        <User/>
-                    </el-icon>
-                    <span>基本资料</span>
-                </el-menu-item>
-                <el-menu-item index="/reader/updateLogo">
-                    <el-icon>
-                        <Crop/>
-                    </el-icon>
-                    <span>更换头像</span>
-                </el-menu-item>
-                <el-menu-item index="/reader/favorites">
-                    <el-icon>
-                        <Star/>
-                    </el-icon>
-                    <span>我的收藏</span>
-                </el-menu-item>
-                <el-menu-item index="/reader/updatePassword">
-                    <el-icon>
-                        <EditPen/>
-                    </el-icon>
-                    <span>修改密码</span>
-                </el-menu-item>
-                <el-menu-item index="/reader/apply" v-if="authorApplyEnabled">
-                    <el-icon>
-                        <Promotion/>
-                    </el-icon>
-                    <span>申请成为作者</span>
-                </el-menu-item>
-            </el-sub-menu>
+            <SideMenuGroup index="/reader" title="个人中心" mini-label="我的" :icon="UserFilled"
+                           :items="centerItems"/>
         </template>
     </UserLayout>
 </template>

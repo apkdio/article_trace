@@ -62,7 +62,12 @@ article_trace_front/
     │   ├── StatCard.vue            #   统计卡片
     │   ├── TopArticlesList.vue     #   热门文章榜
     │   ├── AuthorCard.vue          #   作者/站长名片（个签没填不占位；联系方式只有 email，登录名不展示——后端公开接口已不回 username）
-    │   ├── InfoFormShell.vue       #   用户信息/改密表单外壳
+    │   ├── InfoFormShell.vue       #   用户信息/改密表单外壳（标题复用 PageHeader）
+    │   ├── SideMenuGroup.vue       #   后台/读者中心侧边栏菜单分组
+    │   ├── article/ArticlePreviewDrawer.vue # 文章预览 / 历史版本抽屉（含时间线）
+    │   ├── article/FormulaDialog.vue        # 插入公式对话框（实时预览）
+    │   ├── article/ArticleToc.vue           # 文章目录卡片
+    │   ├── article/ArticleCommentSection.vue # 文章评论区（输入/列表/分页）
     │   ├── NotificationBell.vue    #   站内通知铃铛 + 抽屉（后台与门户页共用）
     │   ├── ReportButton.vue        #   举报入口（按钮 + 理由弹窗，文章 / 评论 / 作者卡三处共用）
     │   ├── ImageCropper.vue        #   图片裁剪对话框（头像 1:1 / 封面 3:2 固定比例；正文插图自由裁剪）
