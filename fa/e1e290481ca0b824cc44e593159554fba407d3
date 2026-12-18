@@ -1,0 +1,43 @@
+article_trace_front/src/stores/reviewSummary.js
+  s_ab74ea15e793d1::t_78702731c3a9bf 19-20,39-44
+  s_ab74ea15e793d1::t_5d942c26d11572 57
+  s_ab74ea15e793d1::t_4a43927d812987 52-56
+article_trace_front/src/utils/useReviewActions.js
+  s_ab74ea15e793d1::t_d1dd9a37b5c618 54,62
+article_trace_front/src/views/user/ReportManage.vue
+  s_ab74ea15e793d1::t_dd1c5c4cb3b2a7 76
+article_trace_front/src/components/AgentChat.vue
+  s_ab74ea15e793d1::t_c3b28798f5eb06 4
+  s_ab74ea15e793d1::t_224950f2bf2d5c 297
+  s_ab74ea15e793d1::t_ddff43799e5782 31
+  s_ab74ea15e793d1::t_397455290329a4 224
+  s_ab74ea15e793d1::t_f827ba07934968 28,30,34,42
+  s_ab74ea15e793d1::t_b8d576ed59af34 56
+  s_ab74ea15e793d1::t_9b6111970b774d 246-253
+article_trace_front/src/stores/userInfo.js
+  s_ab74ea15e793d1::t_7991f8cc485b75 259
+  s_ab74ea15e793d1::t_7de4f987a12218 288
+  s_ab74ea15e793d1::t_7f6b6d07805f52 126
+article_trace_front/src/views/user/ReviewCenter.vue
+  s_ab74ea15e793d1::t_d06f8bdf3f95b5 43-44,47
+article_trace_front/src/views/user/mainPage.vue
+  s_ab74ea15e793d1::t_634e0fcfe69038 39-40
+article_trace_front/src/api/agent.js
+  s_ab74ea15e793d1::t_b99c5de4ee9ca2 81-87,92,105-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "fae1e290481ca0b824cc44e593159554fba407d3",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
