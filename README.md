@@ -1,234 +1,356 @@
-<div align="center">
-<img width="150" height="60" alt="logo2" src="https://github.com/user-attachments/assets/b70382ca-0577-49c3-b568-50e256632efc" />
-</div>
 # 文迹 · Article Trace
 
-一个基于 **Spring Boot 3 + Vue 3** 的前后端分离式 Web 文章平台，另附独立的 **Python RAG 检索问答微服务**
+一个由 Spring Boot 后端、Vue 3 前端和 Python RAG 检索问答服务组成的文章发布平台。三者相互隔离，只通过 `article_agent.proto` 这份 gRPC 契约耦合；Java 侧负责 MySQL / Redis / 对象存储，Python 侧不连数据库。
 
-## 项目简介
+本文档只维护 **项目文件结构、组件说明、接口** 三部分，各子模块不再单独维护 README。
 
-**文迹（Article Trace）** 面向 **读者、作者、站长** 三类用户，涵盖文章分类、撰写发布、审核、阅览、评论、账号与通知体系，并接入独立的 AI 检索问答服务。
+---
 
-### 用户角色
+## 项目文件结构
 
-| 角色  | type | 权限说明                                                   |
-| --- | ---- | ------------------------------------------------------ |
-| 站长  | `0`  | 全站文章审核、作者申请审批、头像审核、举报处理（四项收在「审核中心」一页）、用户身份管理、删除任意文章/评论 |
-| 作者  | `1`  | 撰写、编辑、删除自己的文章，管理自己的分类                                  |
-| 读者  | `2`  | 浏览文章、发表评论、点赞 / 收藏、管理个人信息                              |
-
-> 注册一律为**读者**；想要发文需在**申请成为作者**页提交申请，由站长审批通过后自动提权，并强制重新登录以刷新身份。
-
-## 功能特性
-
-**账号与安全**
-
-- **注册 / 找回密码**：均走**邮箱验证码**，注册时校验邮箱唯一。注册会自动生成一个初始昵称。
-- **人机校验（图形验证码）**：获取邮箱验证码前需通过图形验证码。
-- **登录防爆破**：按**IP + User-Agent**指纹计数，失败计数限流，计数 15 分钟固定窗口，登录成功立即清零。
-- **鉴权**：JWT + Redis 双校验，BCrypt 加密。 **HttpOnly Cookie** 下发JWT，配合 `SameSite=Lax` 防 CSRF。
-
-**内容体系**
-
-- **文章**：富文本撰写、封面上传（选图后按 3:2 客户端裁剪）、正文插图（选图 / 粘贴 / 拖入后支持自由裁剪）；作者可**存草稿**或**送审**，站长审核通过才置为已发布（驳回可修改后重投）。标题在同一作者内唯一。
-- **正文时光机**：每次审核通过留下一版正文（最多保留 10 版），作者可在文章列表打开「历史」**只读**浏览发布过的版。
-- **公式与 Markdown**：正文支持 LaTeX 公式（KaTeX **客户端**渲染，渲染结果不进存储）与 Markdown 导入（粘贴即转正文）；字号 6 档。存储仍是 HTML，后端与清洗白名单未改。列表摘要会先剔掉公式段，免得卡片上出现 `$x^2$` 原文。
-- **富文本清洗**：正文在**落库与回显两头**都做 jsoup 白名单清洗（保留 `p` / `img` 等排版标签，剥掉脚本、事件属性与 `javascript:` 伪协议），防止存储型 XSS。编辑器插入的图片是 base64 内联的 `data:`，这部分**保留位图**（png / jpeg / gif / webp / bmp）——但 `data:image/svg+xml` 一类一律剔除，SVG 能内嵌脚本，而正文是 `v-html` 直渲染。
-- **分类**：作者自定义分类，读者按分类浏览。
-- **评论**：登录评论 + 敏感词校验 + 分级删除。
-- **点赞与收藏**：登录后可对已发布文章点赞 / 收藏，随时取消（幂等，详情页展示全站计数）；个人中心「我的收藏」按收藏时间倒序分页，支持按标题 / 作者搜索与就地取消。收藏只记引用不存快照：文章撤回 / 待审期间从列表隐藏，重新发布后自动恢复；文章删除时级联清理。
-- **敏感词过滤**：Aho-Corasick 多模式匹配，外部词库 30 分钟热更新。文章命中落入待审并优先审核。
-- **举报**：登录用户可举报**文章 / 评论 / 用户**，站长在**举报处理**页处置。
-- **浏览量统计**：Redis 缓冲累加 + 定时同步 MySQL + 热门 Top10 缓存。
-- **对象存储**：图片与内容 JSON 分桶存于 RustFS（S3 兼容），列表页走缩略图。
-
-**通知与运营**
-
-- **站内信 + 邮件**：统一的 `NotificationService` 门面，按场景配置渠道（站内 / 邮件 / 两者）。邮件**先落库再异步投递**，失败自动重试（上限 2 次）；站内信 30 天自动清理。
-- **登录到期提醒**：铃铛轮询时顺带检查会话剩余时长，剩余 6 小时 / 1 小时各发一条站内信；过期后跳登录页并带 `redirect` 回原页面，编辑中的稿子会先落本地浏览器草稿。
-- **作者申请**：读者提交 → 通知站长 → 审批提权 → 通知申请人；每 12 小时检查一次站内待审请求并发送邮件提醒站长。
-- **AI 检索问答**：独立的 Python RAG 微服务（gRPC），支持文章索引增量/全量同步、条目对账与多轮会话；Java 侧有总开关，关闭时整体降级、不影响主服务。生成模型可以只部署在别的机器上，**不部署生成模型时只保留召回**。
-- **站内搜索**：复用公开列表 `GET /article/public/list`，带关键词时优先走 agent 的混合召回搜索（BM25 + 向量 + RRF，只召回不生成），agent 关闭或超时时自动降级为标题匹配，无关键词时不影响原列表行为。
-
-**界面与体验**
-
-- **明暗主题**：亮色「宣纸竹青」/ 暗色「沉香金珀」两套令牌，门户、文章详情与后台顶栏都可切换，选择持久化到本地；暗色下正文插图自动压暗防眩光（悬停恢复原画）、Logo 反色。Element Plus 的暗色变量一并映射，未单独定制的组件自动跟随。
-
-## 技术栈
-
-- **后端**：Spring Boot 3.5 · Java 21 · MyBatis-Plus · MySQL 8 · Redis · RustFS(S3) · JWT · BCrypt · Spring Mail · easy-captcha · jsoup · gRPC / Protobuf
-- **前端**：Vue 3.5 · Vite 7 · Element Plus · Pinia · Vue Router · Axios · TipTap（富文本）· KaTeX（公式）· Sass
-- **AI 服务**：Python · gRPC · 双路召回（dense + sparse）+ RRF 融合 · LLM 生成
-- **部署**：Docker Compose（后端 + 前端 Nginx + agent）
-
-## 项目结构
-
-```
+```text
 article_trace/
-├── article_trace_back/          # Spring Boot 后端           → 详见 article_trace_back/README.md
-├── article_trace_front/         # Vue 3 前端                → 详见 article_trace_front/README.md
-├── article_trace_agent/         # RAG 检索问答微服务（Python）→ 详见 article_trace_agent/README.md
-├── scripts/                     # 辅助脚本（init_test_db.py 初始化测试库）
-├── docker/                      # 各服务的容器化配置
-├── docker-compose.yml           # 一键编排
-├── article_trace.sql            # MySQL 建库脚本（12 张表，纯 schema）
-├── .env.example                 # 部署环境变量模板
-├── README.md                    # 本文件（项目总览）
-└── LICENSE
+├── article_trace_back/                 # Spring Boot 后端（唯一数据所有者）
+│   ├── pom.xml
+│   ├── src/main/java/com/articleTraceBack/
+│   │   ├── Controller/                 # REST 入口（11 个 Controller）
+│   │   ├── Service/                    # 业务接口与实现
+│   │   │   └── Support/                # 规则/策略/辅助组件
+│   │   ├── mapper/                     # MyBatis-Plus Mapper
+│   │   ├── pojo/                       # 实体、请求/响应模型、Result、PageBean
+│   │   ├── rpc/                        # gRPC 客户端、proto 映射、鉴权拦截器
+│   │   ├── config/                     # Redis、异步、通知、敏感词、站点开关、Web 配置
+│   │   ├── scheduledTask/              # 定时任务
+│   │   ├── annotation/                 # @AllowAnonymous / @RequireRole
+│   │   ├── exception/                  # 业务异常与全局异常处理
+│   │   ├── constant/                   # 文章状态、内容限制等常量
+│   │   ├── Utils/                      # 纯函数与工具
+│   │   └── runner/                     # 启动初始化
+│   ├── src/main/proto/
+│   │   └── article_agent.proto         # 与 agent 共用的 gRPC 契约副本
+│   ├── src/main/resources/             # application 配置、敏感词库
+│   └── src/test/java/                  # JUnit / SpringBootTest
+├── article_trace_front/                # Vue 3 前端
+│   ├── src/
+│   │   ├── api/                        # 按后端模块拆分的请求封装
+│   │   ├── assets/                     # 全局样式与静态图片
+│   │   │   ├── main.scss               # 主题令牌与全局基础样式
+│   │   │   └── article-content.scss    # 正文排版（编辑器与展示端共用）
+│   │   ├── components/                 # 公共组件与业务子组件
+│   │   │   ├── article/                # 目录、评论、预览抽屉、公式弹窗
+│   │   │   ├── editor/                 # TipTap 编辑器与旧 HTML 适配
+│   │   │   └── review/                 # 审核中心子面板与分页条
+│   │   ├── constants/                  # 角色、文章状态、申请状态、长度/大小上限
+│   │   ├── router/                     # 路由、meta.title、roles 权限、登录守卫
+│   │   ├── stores/                     # Pinia 状态与缓存
+│   │   ├── utils/                      # 请求层、会话、错误处理、上传裁剪、竞态工具
+│   │   └── views/
+│   │       ├── public/                 # 公共页、登录、详情、收藏、作者申请、读者壳
+│   │       ├── article/                # 文章管理、分类管理
+│   │       └── user/                   # 后台首页、审核中心、账号/举报/资料/头像管理
+│   ├── package.json
+│   └── vite.config.js                  # 开发环境 /api 代理到后端 8080
+├── article_trace_agent/                # Python gRPC RAG 检索问答服务
+│   ├── proto/article_agent.proto       # 契约副本
+│   ├── generated/                      # protoc 生成的 Python stub
+│   ├── server/                         # gRPC server 入口与 service 实现
+│   ├── tools/                          # 向量/稀疏召回、RRF、LLM、会话、HTML 处理
+│   ├── config/                         # agent.yaml、rag.yaml、chroma.yaml、prompts.yaml
+│   ├── prompts/                        # 提示词文本
+│   ├── tests/                          # agent 测试
+│   └── requirements.txt
+├── docker/                             # 容器化配置
+├── scripts/init_test_db.py             # 重建本地测试库
+├── docker-compose.yml                  # 编排 mysql / redis / rustfs / agent / backend / frontend
+├── article_trace.sql                   # 表结构唯一维护点
+├── .env.example                        # 环境变量样例
+└── README.md
 ```
 
-> 各子项目的技术细节、目录结构、模块实现、部署方式均在各子目录的 `README.md` 中，本文件只做总览。
+---
 
-## 平台架构
+## 组件说明
 
-```mermaid
-flowchart LR
-    subgraph 客户端
-        FE[Vue3 前端<br/>Element Plus + Pinia + Axios]
-    end
-    subgraph 服务端
-        Nginx[Nginx<br/>静态资源 + 反向代理]
-        BE[Spring Boot 3 后端<br/>Controller → Service → Mapper]
-        AGENT[article_trace_agent<br/>Python · gRPC · RAG]
-    end
-    subgraph 存储层
-        MySQL[(MySQL 8)]
-        Redis[(Redis)]
-        RustFS[(RustFS / S3)]
-        SMTP[(SMTP 邮件)]
-    end
-    FE -->|HTTP/JSON| Nginx
-    Nginx -->|/api| BE
-    BE -->|gRPC| AGENT
-    BE --> MySQL
-    BE --> Redis
-    BE --> RustFS
-    BE --> SMTP
-```
+### 后端
 
-## 快速开始
+后端是唯一接触 MySQL、Redis、RustFS 的模块，采用 `Controller → Service（接口 + 实现）→ Mapper` 三层。
 
-完整的环境准备、配置与启动步骤见各子项目文档：
+| 组件/包 | 职责与关键内容 |
+|---|---|
+| `Controller` | REST 入口与参数绑定，不拼业务 DTO：`ArticleController`、`UserController`、`CategoryController`、`NotificationController`、`AuthorApplyController`、`AvatarApplyController`、`ProfileApplyController`、`ReportController`、`ReviewController`、`AgentController`、`SiteController` |
+| `Service` | 业务规则与事务边界；接口 + 实现分文件，跨模块调用走接口 |
+| `Service/Support` | 被 Service 复用但不是一次业务动作的规则/策略：`ArticlePublishPolicy`（目标状态计算）、`ArticleSensitivityGuard`（违禁词判定）、`ArticleReviewLock`（审核占用）、`ProfileGuard`（昵称/个签规则）、`AgentRecall`（公开搜索召回降级）、`ReviewSummary`（审核待办汇总）、`SessionExpiryNotifier`（登录到期提醒）、`ObjectReconcileService`（对象对账） |
+| `mapper` | MyBatis-Plus Mapper 与自定义 SQL（文章、分类、评论、互动、通知、申请、举报、用户等） |
+| `pojo` | 数据库实体与响应模型：`Article`、`WriterInfo`、`User`、`Comment`、`Category`、`Notification`、各类申请与举报记录、`Result`、`PageBean` 等 |
+| `rpc` | 与 agent 通信：`ArticleAgentClient`、`ArticleProtoMapper`、`AgentAuthInterceptor`；只在后端调用 gRPC |
+| `config` | `RedisConfig`、`AsyncConfig`、`WebConfig`、`NotificationProperties`、`SensitiveWordHolder`、`SiteFeatureProperties` |
+| `scheduledTask` | `AgentSyncTask`（文章同步到 agent）、`MailRetryTask`（邮件重试）、`NotificationCleanupTask`（站内信清理）、`ObjectReconcileTask`（对象对账）、`ReviewRemindTask`（待审提醒）、`SyncRedisToDbTask`（浏览量落库）、`SyncSensitiveWordLoader`（敏感词热更新） |
+| `Utils` | 鉴权与请求上下文：`TokenCheck`、`CurrentUser`、`CookieUtil`、`JwtUtil`；内容处理：`RichTextCleaner`、`TextExtractor`、`TextNormalizer`、`AhoCorasickUtil`；存储/图片：`RustFsUtil`、`ThumbnailUtil`、`ArticleContentKeys`、`FileCheckUtil`；其他：`BodyImageLimits`、`PageUtil`、`EmailUtil`、`EmailTemplateUtil`、`IPUtil`、`BcryptUtils`、`GlobalExceptionHandler` 等 |
+| `annotation` / `exception` / `constant` / `runner` | `@AllowAnonymous`、`@RequireRole`；业务异常与全局异常处理；文章状态/内容限制/通知场景常量；启动初始化 |
 
-- 后端：[article_trace_back/README.md](article_trace_back/README.md)
-- 前端：[article_trace_front/README.md](article_trace_front/README.md)
-- AI 服务：[article_trace_agent/README.md](article_trace_agent/README.md)
+关键约束：文章并发保存与审核使用 `version` 条件更新（CAS）；文章状态机由服务端计算；草稿不进敏感词监测；正文 HTML 存对象存储、库里只存对象名；登录态只认 HttpOnly Cookie + Redis 双校验。
 
-简版流程：
+### 前端
 
-```bash
-# 1. 初始化数据库（脚本自带 CREATE DATABASE / USE）
-mysql -uroot -p < article_trace.sql
+#### 页面
 
-# 2. 启动后端
-cd article_trace_back
-# 将 application_templete.yml 复制为 application.yml，按注释填写（配置支持 ${ENV} 占位）
-mvn spring-boot:run
+| 文件 | 路由/用途 | 职责 |
+|---|---|---|
+| `views/public/publicHome.vue` | `/publicHome` | 公开文章列表、分类筛选、搜索、热门榜、站长卡、通知铃铛 |
+| `views/public/articleInfo.vue` | `/article/:id` | 文章详情、作者卡、互动按钮、目录、评论 |
+| `views/public/login.vue` | `/login` | 登录 / 注册 / 找回密码、图形验证码、邮箱验证码 |
+| `views/public/MyFavorites.vue` | `/reader/favorites`、`/user/favorites` | 我的收藏分页、标题/作者搜索、就地取消收藏 |
+| `views/public/AuthorApply.vue` | `/reader/apply` | 作者申请表单与审核结果 |
+| `views/public/readerHome.vue` | `/reader/**` | 读者中心布局 |
+| `views/article/ArticleManage.vue` | `/article/list` | 文章列表、筛选、编辑抽屉、封面裁剪、版本探针、预览/历史抽屉 |
+| `views/article/ArticleCategory.vue` | `/article/category` | 分类列表与增删改 |
+| `views/user/mainPage.vue` | `/mainPage` | 作者/站长后台布局、侧边菜单、审核待办角标 |
+| `views/user/home.vue` | `/home` | 后台首页：欢迎语、每日一句、文章统计卡 |
+| `views/user/ReviewCenter.vue` | `/review/center` | 审核中心：五类待办汇总与面板切换 |
+| `views/user/AccountManage.vue` | `/user/accountManage` | 站长账号管理：角色变更、删除账号 |
+| `views/user/AvatarReview.vue` | `/avatar/review` | 头像审核面板（审核中心复用） |
+| `views/user/ReportManage.vue` | `/report/manage` | 举报处理面板（审核中心复用） |
+| `views/user/UserInfo.vue` | `/user/info`、`/reader/info` | 基本资料：昵称、个签、邮箱、待审状态 |
+| `views/user/UserLogo.vue` | `/user/updateLogo`、`/reader/updateLogo` | 头像上传、裁剪、待审状态、重置头像 |
+| `views/user/UserResetPassword.vue` | `/user/updatePassword`、`/reader/updatePassword` | 修改密码 |
+| `views/error.vue` | `/error`、兜底路由 | 错误页 |
 
-# 3. 启动前端
-cd article_trace_front
-npm install        # 或 bun install
-npm run dev        # Vite 代理 /api → localhost:8080
+#### 组件
 
-# 4.（可选）启动 AI 检索问答服务
-cd article_trace_agent
-# 独立进程，详见该目录 README；Java 侧通过 rpc.agent.enabled 控制是否启用
-```
+| 分组 | 组件 | 职责 |
+|---|---|---|
+| 公共页壳 | `PublicLayout`、`PublicHeader`、`UserMenu` | 公共页布局、页头搜索/主题/通知/用户菜单、页脚 |
+| 后台页壳 | `UserLayout`、`SideMenuGroup`、`PageHeader`、`InfoFormShell`、`SessionExpiryChip` | 后台布局、侧边菜单分组、页面标题、表单壳、登录到期提示 |
+| 通用交互 | `SearchTypeInput`、`UserTypeTag`、`UserCell`、`AppPagination`、`ReportButton` | 标题/作者搜索切换、角色标签、用户单元格、分页代理、举报入口 |
+| 文章展示 | `AuthorCard`、`TopArticlesList`、`ArticleInteractButtons`、`LikeIcon` | 作者卡、热门文章榜、点赞/收藏按钮与图标 |
+| 文章子组件 | `ArticleToc`、`ArticleCommentSection`、`ArticlePreviewDrawer`、`FormulaDialog` | 目录、评论区、预览/历史抽屉、公式输入与预览 |
+| 审核组件 | `review/ArticleReviewPanel`、`review/AuthorApplyPanel`、`review/ProfileReviewPanel`、`review/ReviewPager` | 文章/作者申请/资料审核面板、统一审核分页条 |
+| 编辑器/上传 | `editor/TipTapEditor`、`ImageCropper`、`editor/legacyHtml` | TipTap 富文本编辑、固定比例/自由裁剪、旧 HTML 兼容 |
+| 全局能力 | `NotificationBell`、`AgentChat`、`StatCard` | 站内通知抽屉与轮询、AI 问答浮层、统计卡 |
 
-### Docker 部署（云端）
+#### Store
 
-这套编排面向**服务器部署**。本机开发直接用 IDEA + Vite，不需要起容器。
+| Store | 职责 |
+|---|---|
+| `userInfo` | 登录态、当前用户资料、角色、统计数、会话引导与刷新；持久化到 localStorage |
+| `session` | 会话剩余时长与过期状态 |
+| `theme` | 明暗主题，持久化到 localStorage |
+| `category` | 分类列表 60s TTL 缓存 + 并发单飞；分类写操作后 force 刷新 |
+| `publicData` | 热榜、站长信息 60s TTL 缓存 + 并发单飞 |
+| `reviewSummary` | 审核中心五类待办数；登出/换号和登录时清理 |
+| `searchConditions` | 门户搜索条件暂存 |
 
-**两层 nginx，职责不同**：宿主机那层终止 TLS 并按域名分流；容器内那层只负责托管静态资源与转发 `/api`。
+#### 路由与工具约定
 
-```
-浏览器 ──https://example.com───────► 宿主机 Nginx :443 ──► 127.0.0.1:8080 ──► 前端容器 :80
-                                                                                      │ /api
-                                                                                      ▼
-                                                                                backend :8080
-       ──https://files.example.com─► 宿主机 Nginx :443 ──► 127.0.0.1:9000 ──► RustFS
-```
+- 路由表在 `router/index.js`：登录守卫统一走 `userInfoStore().bootstrapSession()`；页面权限由 `meta.roles` 控制，读者路由 `/reader/**`，作者/站长后台 `/mainPage` 下的 `/home`、`/article/**`、`/user/**`、审核路由按角色开放。
+- 页面标题走路由 `meta.title`。
+- 请求层在 `utils/request.js`：统一 `baseURL=/api`、`withCredentials`、15 秒超时；上传接口单独 60 秒；401/403/413 统一处理并标记 `handled`，调用方用 `utils/requestError.js` 避免重复提示。
+- 会话与鉴权：`utils/session.js`、`utils/auth.js`、`utils/loginCheck.js`；不读取也不保存 JWT。
+- 竞态与列表：`utils/useRequestSeq.js`（`useRequestSeq` / `usePagedList`）、`utils/useReviewList.js`、`utils/useReviewActions.js`、`utils/visibilityWatch.js`、`utils/versionWatch.js`。
+- 图片与草稿：`utils/upload.js`、`utils/bodyImages.js`、`utils/articleDraft.js`、`components/ImageCropper.vue`。
+- 样式：主题令牌在 `assets/main.scss`；正文排版在 `assets/article-content.scss`，编辑器与展示端共用；抽屉/对话框统一 `append-to-body`。
 
-**前置**：一个域名，两条 A 记录（主域 + 对象存储子域）；服务器装 `nginx` 与 `certbot`。
+### Agent
 
-#### 1. 宿主机反向代理
+| 组件 | 职责 |
+|---|---|
+| `server/server.py` | gRPC 服务启动入口，监听 50051 |
+| `server/service_impl.py` | `ArticleAgentService` 实现：入库、同步、删除、搜索、问答、会话、健康检查 |
+| `tools/vector_store.py` | 向量库（Chroma）读写 |
+| `tools/sparse_retriever.py` / `tools/hybrid_retriever.py` | BM25 稀疏召回与混合召回 |
+| `tools/rrf_fusion.py` | 多路召回 RRF 融合 |
+| `tools/llm_tool.py` / `tools/prompts_tool.py` | LLM 调用与提示词组装 |
+| `tools/article_agent.py` / `tools/context_store.py` | 问答编排、会话上下文存储 |
+| `tools/html_util.py` / `tools/config_tool.py` / `tools/path_tool.py` / `tools/log_tool.py` | HTML 清洗、配置、路径、日志 |
+| `proto/article_agent.proto` + `generated/` | gRPC 契约与生成的 stub；与后端副本保持一致 |
 
-写入 `/etc/nginx/conf.d/article-trace.conf`，把 `example.com` 换成你的域名：
+Agent 不连 MySQL，文章内容由后端读取对象存储后通过 gRPC 推送；生成模型不可用时只保留召回能力，不影响站内搜索。
 
-```nginx
-# 主站 → 前端容器
-server {
-    listen 443 ssl;
-    http2 on;
-    server_name example.com;
-    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
-    client_max_body_size 11m;              # 必须大于后端的 max-request-size（10MB），否则刚超限的请求会先被这层拦成裸 413（正文 JSON + 封面走同一个 multipart）
+---
 
-    location / {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        # SSE：AI 问答是流式的，不关缓冲打字机效果就没了。逐跳生效，这层也要关
-        proxy_buffering off;
-        proxy_read_timeout 300s;
-        proxy_send_timeout 300s;
-    }
-}
+## 接口
 
-# 对象存储子域 → RustFS（预签名 URL 是浏览器直接来取的，不经前端）
-server {
-    listen 443 ssl;
-    http2 on;
-    server_name files.example.com;
-    ssl_certificate     /etc/letsencrypt/live/files.example.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/files.example.com/privkey.pem;
-    client_max_body_size 3m;
+### 通用约定
 
-    location / {
-        proxy_pass http://127.0.0.1:9000;
-        # 必须显式写：nginx 默认传 $proxy_host，而 S3 签名认的是原始 Host
-        proxy_set_header Host $http_host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    }
-}
+- REST 统一响应：`{ "code": 0, "message": "...", "data": ... }`，`code=0` 成功，非 0 失败。
+- 登录态通过 HttpOnly Cookie `article_trace_token` + Redis 双校验；前端不持有令牌。
+- 公开接口标 `@AllowAnonymous`；站长接口按 `/xxx/manage/**` 命名，并要求 `@RequireRole` 与 Service 侧校验双重保护。
+- 公开接口不返回 `username` 登录名；文章详情的作者信息通过内联 `writerInfo` 返回，不再单独提供作者信息接口。
+- 文件上传使用 `multipart/form-data`；文章新增/更新可同时携带封面文件。
 
-# 80 只做跳转，顺带给 certbot 验证
-server {
-    listen 80;
-    server_name example.com files.example.com;
-    return 301 https://$host$request_uri;
-}
-```
+### REST API
 
-再申证书——会自动补全上面的 `ssl_certificate` 并装好续期任务：
+#### 用户 `/user`
 
-```bash
-certbot --nginx -d example.com -d files.example.com
-```
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/user/captcha` | 获取图形验证码（发送邮箱验证码前使用） |
+| POST | `/user/email/code` | 发送邮箱验证码（`scene=register\|reset`） |
+| POST | `/user/register` | 注册（校验邮箱验证码 + 邮箱唯一） |
+| POST | `/user/login` | 登录（失败限流；需时携带图形验证码） |
+| GET | `/user/loginCheck` | 登录态校验 |
+| POST | `/user/logout` | 登出 |
+| POST | `/user/forgetPass` | 忘记密码 |
+| GET | `/user/userInfo` | 当前用户信息 |
+| PATCH | `/user/update` | 修改昵称 / 个签 / 邮箱（内容规则命中进待审） |
+| PATCH | `/user/updatePass` | 修改密码 |
+| GET | `/user/masterInfo` | 站长公开资料（`WriterInfo`） |
+| GET | `/user/favorites` | 我的收藏分页（可按标题/作者搜索） |
+| GET | `/user/nowLogo` | 当前生效头像三字段 |
+| PATCH | `/user/updateUserLogo` | 提交待审头像（`multipart`） |
+| DELETE | `/user/removeUserLogo` | 重置当前头像（有待审头像时拒绝） |
+| GET | `/user/accountManage` | 账号分页（站长） |
+| PATCH | `/user/changeType` | 变更角色（站长） |
+| DELETE | `/user/delete` | 删除账号（站长） |
 
-#### 2. `.env` 必填项
+#### 文章 `/article`
 
-除原有凭据外，上云必须再设这四项：
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/article/list` | 我的文章分页（可按分类、状态、关键词、发布时间排序） |
+| POST | `/article/add` | 新增文章（`multipart`：`article` JSON + 可选 `cover`） |
+| PATCH | `/article/update/{id}` | 更新文章（`multipart`，同样可带 `cover`） |
+| DELETE | `/article/delete` | 删除文章 |
+| GET | `/article/count` | 文章统计 |
+| GET | `/article/manageArticles` | 全站文章分页（站长） |
+| PATCH | `/article/assess` | 审核文章（站长）：通过 / 驳回，驳回需理由 |
+| GET | `/article/version/{id}` | 单篇版本探针（作者本人或站长） |
+| POST | `/article/versions` | 批量版本探针（站长） |
+| POST | `/article/review-lock/{id}` | 占用审核锁 |
+| DELETE | `/article/review-lock/{id}` | 释放审核锁 |
+| GET | `/article/history/{id}` | 时光机：本人已发布版本列表 |
+| GET | `/article/history/{id}/{version}` | 时光机：读取某版正文 |
+| GET | `/article/public/list` | 公开文章分页/搜索；关键词可走 agent 混合召回并自动降级 |
+| GET | `/article/public/{id}` | 公开文章详情；内联 `writerInfo`，剥离内部创建人字段，附带点赞/收藏统计 |
+| GET | `/article/public/hot` | 热门文章 Top10 |
+| PATCH | `/article/public/{articleId}/views` | 上报浏览量 |
+| GET | `/article/{articleId}/comments` | 评论分页 |
+| POST | `/article/{articleId}/comments` | 发表评论（需登录） |
+| DELETE | `/article/comments/{commentId}` | 删除评论（站长/文章作者/评论本人） |
+| PUT | `/article/{articleId}/like` | 点赞（幂等，需登录） |
+| DELETE | `/article/{articleId}/like` | 取消点赞（幂等，需登录） |
+| PUT | `/article/{articleId}/favorite` | 收藏（幂等，需登录） |
+| DELETE | `/article/{articleId}/favorite` | 取消收藏（幂等，需登录） |
 
-| 变量                  | 值                               | 不设的后果                                              |
-| ------------------- | ------------------------------- | -------------------------------------------------- |
-| `RUSTFS_ENDPOINT`   | `https://files.example.com`     | 图片 URL 里是 Docker 内网名 `rustfs`，浏览器解析不了，**全站图片加载失败** |
-| `LLM_BASE_URL`      | `http://<Ollama 机器>:11434/v1`   | 默认编排不启本地 ollama，agent 会去连一个不存在的服务                  |
-| `JWT_COOKIE_SECURE` | 上了 HTTPS 后置 `true`              | 置 true 却没 HTTPS → Cookie 存不下，登录后一刷新就退出             |
-| `MAIL_LOGO_URL`     | `https://example.com/logo2.png` | 邮件里 logo 位置裂图                                      |
+#### 分类 `/category`
 
-#### 3. 启动
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/category/add` | 新增分类 |
+| GET | `/category` | 分类列表 |
+| PATCH | `/category/update/{id}` | 更新分类 |
+| DELETE | `/category/delete/{id}` | 删除分类 |
 
-```bash
-cp .env.example .env     # 首次必须，凭据缺失时 compose 会直接报错
-docker compose up -d --build
-```
+#### 作者申请 `/applyAuthor`
 
-默认起 7 个服务（mysql / redis / rustfs / rustfs-init / agent / backend / frontend）。
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/applyAuthor` | 提交作者申请（理由可选） |
+| GET | `/applyAuthor/mine` | 我的最新申请状态 |
+| GET | `/applyAuthor/manage/list` | 申请列表（站长） |
+| PATCH | `/applyAuthor/manage/review/{id}` | 审批（站长） |
 
+#### 头像审核 `/avatar`
 
-**只能单实例运行**：项目里有 8 个 `@Scheduled` 任务（邮件重试、通知清理、浏览量落库、敏感词热更、agent 同步等）都**没有分布式锁**，扩到多副本会重复执行。要横向扩容得先引入 ShedLock 之类。
-Ollama 归在 `local-llm` profile，两机部署时不在这台起；单机跑全栈用 `--profile local-llm`。
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/avatar/mine` | 我的最新头像提交记录 |
+| GET | `/avatar/manage/list` | 头像审核列表（站长） |
+| PATCH | `/avatar/manage/review/{id}` | 头像审批（站长） |
 
+> 头像提交入口是 `PATCH /user/updateUserLogo`，这里只负责查询与审核。
+
+#### 资料审核 `/profile`
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/profile/manage/list` | 昵称 / 个签审核列表（站长） |
+| PATCH | `/profile/manage/review/{id}` | 资料审核（站长） |
+
+#### 举报 `/report`
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/report` | 举报文章 / 评论 / 用户（需登录） |
+| GET | `/report/manage/list` | 举报列表（站长，可按状态筛选） |
+| PATCH | `/report/manage/handle/{id}` | 处置或驳回举报（站长）；内容处置复用评论删除/文章审核接口 |
+
+#### 审核中心 `/review`
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/review/summary` | 五类待办数汇总（文章/头像/作者申请/资料/举报，站长） |
+
+#### 站内通知 `/notification`
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/notification/list` | 我的站内信分页（可按类型筛选） |
+| GET | `/notification/unreadCount` | 未读数 + 会话剩余时长 `{count, expiresIn}` |
+| PATCH | `/notification/read/{id}` | 标记单条已读 |
+| PATCH | `/notification/readAll` | 全部已读 |
+| DELETE | `/notification/{id}` | 删除单条通知（仅本人） |
+
+#### 检索问答 `/agent`
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/agent/ask` | 检索 + LLM 问答（SSE 流式，含 `session` / `articles` / `delta` / `done` / `error` 事件） |
+| GET | `/agent/sessions` | 当前用户会话列表 |
+| GET | `/agent/sessions/{sessionId}/messages` | 会话历史消息 |
+| DELETE | `/agent/sessions/{sessionId}` | 删除会话 |
+| GET | `/agent/health` | Java 开关 `enabled` + agent 可用性 `ok` 与入库统计 |
+
+#### 站点开关 `/site`
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/site/features` | 公开站点功能开关（注册、评论、作者申请、Logo、站名） |
+
+> 站内搜索没有独立接口，复用 `GET /article/public/list`；agent 关闭或超时时自动降级为标题匹配。
+
+### gRPC 契约
+
+契约文件两份，必须保持一致：
+
+- `article_trace_back/src/main/proto/article_agent.proto`
+- `article_trace_agent/proto/article_agent.proto`
+
+服务名：`ArticleAgentService`
+
+| RPC | 流式 | 用途 |
+|---|---|---|
+| `IngestArticle` | 一元 | 单篇文章入库/更新 |
+| `BatchIngestArticles` | 一元 | 批量入库 |
+| `DeleteArticles` | 一元 | 删除文章索引 |
+| `SyncArticles` | 客户端流 | 全量/增量同步文章到 agent |
+| `Ask` | 服务端流 | 多轮问答（流式返回答案增量、命中文章、会话 ID） |
+| `Search` | 一元 | 混合召回检索（不生成） |
+| `ListSessions` | 一元 | 会话列表 |
+| `GetSessionMessages` | 一元 | 会话历史消息 |
+| `DeleteSession` | 一元 | 删除会话 |
+| `ListIds` | 一元 | 列出已入库文章 ID（对账） |
+| `Health` | 一元 | 健康状态与模型、入库统计 |
+
+### 前端接口对接约定
+
+- 所有 axios 请求统一走 `src/utils/request.js`：`baseURL=/api`、`withCredentials`、超时 15 秒；文章保存、封面/头像上传单独 60 秒。
+- 统一响应 `{code, message, data}`；业务失败由调用方判断 `code !== 0`，网络/HTTP 异常按 `handled` 标记避免重复提示。
+- 401 清理用户会话并跳登录（公开页只提示不跳转）；403 提示无权限；413 提示内容过大。
+- 原生 `fetch` 接口独立处理登录态：`/api/agent/ask`（SSE）、`/api/agent/health`、`/api/site/features`，避免触发全局 401 跳转。
+- API 模块对应关系：
+
+| 前端文件 | 覆盖范围 |
+|---|---|
+| `api/user.js` | 登录/注册/找回密码、用户资料、头像、账号管理、登出 |
+| `api/article.js` | 文章列表/详情/增删改、审核、版本、历史、评论、热门、站长信息 |
+| `api/category.js` | 分类增删改查 |
+| `api/interaction.js` | 点赞/取消、收藏/取消、我的收藏 |
+| `api/notification.js` | 通知列表、未读数、已读、删除 |
+| `api/apply.js` | 作者申请提交/查询/审核 |
+| `api/avatar.js` | 头像审核记录/列表/审批 |
+| `api/profile.js` | 资料审核列表/审批 |
+| `api/report.js` | 举报提交/列表/处置 |
+| `api/review.js` | 审核待办汇总 |
+| `api/site.js` | 站点功能开关 |
+| `api/agent.js` | 健康检查、SSE 问答、会话列表/历史/删除 |
