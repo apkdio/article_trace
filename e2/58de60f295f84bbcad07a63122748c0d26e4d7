@@ -1,0 +1,37 @@
+scripts/deploy/systemd/n12t-deploy.service
+  s_f674c89650c49b::t_2c0444eeca7824 1-8,11-12
+  s_f674c89650c49b::t_bc3479f2a1e357 9-10
+scripts/deploy/n12t-deploy.sh
+  s_f674c89650c49b::t_bfa17772352e4c 73-74,77-87,89-92
+  s_f674c89650c49b::t_e0fb3523b71a16 18-24
+  s_f674c89650c49b::t_a39cbfe1796337 47
+  s_f674c89650c49b::t_e8ad1b989d8c94 64-66,75
+  s_f674c89650c49b::t_d807b5011f54b0 1-17,25-38,43-46,48-63,67-72,76,88,93-98,100-101,105-133
+  s_f674c89650c49b::t_260b2db635fa61 39-42
+scripts/deploy/phone/deploy-release.sh
+  s_f674c89650c49b::t_679136ca3b217b 1-54
+scripts/deploy/phone/deploy-front2.sh
+  s_f674c89650c49b::t_35d6aa873e13fc 1-40
+scripts/deploy/maven-settings.xml
+  s_f674c89650c49b::t_da89436c230309 1-10
+scripts/deploy/phone/backup-before-version.sh
+  s_f674c89650c49b::t_399e4ce11baffa 1-50
+scripts/deploy/systemd/n12t-deploy.timer
+  s_f674c89650c49b::t_0e143a7ad5178e 1-10
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "e258de60f295f84bbcad07a63122748c0d26e4d7",
+  "prompts": {},
+  "sessions": {
+    "s_f674c89650c49b": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_8f9zqjg97k78",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
