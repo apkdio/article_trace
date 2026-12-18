@@ -1037,9 +1037,12 @@ const refreshAfterDelete = async () => {
 .search-bar {
   background: var(--at-bg-stat);
   border: 1px solid var(--at-border-warm);
-  padding: 10px 20px 2px;
+  padding: 10px 20px;
   border-radius: 8px;
-  margin-bottom: 10px;
+
+  :deep(.el-form-item) {
+    margin-bottom: 0;
+  }
 }
 
 /* 状态与命中标记竖排、左对齐：并排时「命中违禁词」会被挤到换行，看着像没对齐 */
