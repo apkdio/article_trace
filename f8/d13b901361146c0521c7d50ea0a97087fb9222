@@ -1,0 +1,39 @@
+article_trace_front/README.md
+  s_ab74ea15e793d1::t_0febb39c763090 259
+article_trace_back/src/main/java/com/articleTraceBack/Controller/UserController.java
+  s_ab74ea15e793d1::t_2e2c11ab590336 303,314
+article_trace_back/src/main/java/com/articleTraceBack/pojo/Article.java
+  s_ab74ea15e793d1::t_d57308ae8353bf 82-86
+article_trace_back/src/test/java/com/articleTraceBack/ReaderInteractionControllerTest.java
+  s_ab74ea15e793d1::t_ecedb15950118a 335-336
+article_trace_back/README.md
+  s_ab74ea15e793d1::t_c9f31e7a4574b2 841
+article_trace_back/src/main/java/com/articleTraceBack/Service/UserService.java
+  s_ab74ea15e793d1::t_de323b4d319e07 5
+  s_ab74ea15e793d1::t_e903d8b886e58b 67-72
+article_trace_front/src/views/public/articleInfo.vue
+  s_ab74ea15e793d1::t_209f4713640865 246,248-257,261-262
+  s_ab74ea15e793d1::t_7aca628790ab64 199
+article_trace_back/src/main/java/com/articleTraceBack/Service/UserServiceImpl.java
+  s_ab74ea15e793d1::t_31a8022f70ce5f 19
+  s_ab74ea15e793d1::t_8a5eb7490a53fa 305-328
+  s_ab74ea15e793d1::t_23281e49459033 78,89-93
+article_trace_back/src/main/java/com/articleTraceBack/Controller/ArticleController.java
+  s_ab74ea15e793d1::t_8460868a41a5af 450-452
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "f8d13b901361146c0521c7d50ea0a97087fb9222",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
