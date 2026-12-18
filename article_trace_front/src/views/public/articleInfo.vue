@@ -243,15 +243,12 @@ const getData = async () => {
       writerInfo.value = data.data.writerInfo || {}
       writerLoading.value = false
       document.title = data.data.title ? data.data.title : "无标题"
-      // 正文到手先撤主区遮罩，公式/目录延后一帧装饰，不阻塞首屏
+      // 正文到手先撤主区遮罩；公式与目录在 DOM 更新后的同一帧内同步装饰，避免闪现原始 LaTeX
       loading.value = false
       await nextTick()
       if (epoch !== articleEpoch || props.id !== articleId) return
-      requestAnimationFrame(() => {
-        if (epoch !== articleEpoch || props.id !== articleId) return
-        renderMathIn(contentRef.value)
-        setupReadingAids()
-      })
+      renderMathIn(contentRef.value)
+      setupReadingAids()
     } else {
       ElMessage.error(errorText(data.message, '获取文章失败！'))
     }
@@ -541,10 +538,11 @@ const pushSearch = (type) => {
                       @select="scrollToHeading"/>
           <AuthorCard :info="writerInfo" :loading="writerLoading" default-name="文迹作者" contact-prefix="联系作者：">
             <template #role>
-              <UserTypeTag v-if="writerInfo.type === ROLE.MASTER" :type="writerInfo.type" tag-type="danger"/>
-              <UserTypeTag v-else :type="writerInfo.type" tag-type="warning"/>
+              <UserTypeTag v-if="writerInfo.type === ROLE.MASTER" :type="ROLE.MASTER" tag-type="danger"
+                           label="站长"/>
+              <UserTypeTag v-else :type="writerInfo.type || ROLE.AUTHOR" tag-type="warning" label="作者"/>
             </template>
-            <template #actions>
+            <template v-if="writerInfo.id" #actions>
               <ReportButton target-type="user" :target-id="writerInfo.id" :owner-id="writerInfo.id"
                             label="举报该作者"/>
             </template>
