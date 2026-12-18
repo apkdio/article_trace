@@ -1,0 +1,44 @@
+article_trace_front/src/views/article/ArticleManage.vue
+  s_ab74ea15e793d1::t_e886150ff4401e 4,47-48,102,980,1006-1015,1019
+article_trace_front/src/components/article/FormulaDialog.vue
+  s_ab74ea15e793d1::t_358d7160fa0aaf 1-78
+article_trace_front/src/views/public/publicHome.vue
+  s_ab74ea15e793d1::t_d814ec4dc1a2b2 251
+article_trace_front/src/components/SideMenuGroup.vue
+  s_ab74ea15e793d1::t_bda854da3ce160 1-27
+article_trace_front/src/views/public/readerHome.vue
+  s_ab74ea15e793d1::t_9190d659362d22 2-3,6,18-25,34-35
+article_trace_front/src/components/AuthorCard.vue
+  s_ab74ea15e793d1::t_190595bb17e7d8 9
+article_trace_front/src/components/article/ArticleCommentSection.vue
+  s_ab74ea15e793d1::t_cb8b3f2df4fa44 1-216
+article_trace_front/README.md
+  s_ab74ea15e793d1::t_542575d91cd8c8 65-70
+article_trace_front/src/components/article/ArticleToc.vue
+  s_ab74ea15e793d1::t_112cf7210669fd 1-116
+article_trace_front/src/views/public/articleInfo.vue
+  s_ab74ea15e793d1::t_9b242c11c374c1 3,21-22,543-558,564-565
+article_trace_front/src/views/user/mainPage.vue
+  s_ab74ea15e793d1::t_791b1587785820 28-36
+  s_ab74ea15e793d1::t_a872e78cdde838 82-83
+article_trace_front/src/components/article/ArticlePreviewDrawer.vue
+  s_ab74ea15e793d1::t_ab77bb60ab6c29 1-526
+article_trace_front/src/components/InfoFormShell.vue
+  s_ab74ea15e793d1::t_ee78fcc1b2289c 2-3,12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "f71533e50b4feb1cbc5f803db7c80a5f59a6e1a9",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
