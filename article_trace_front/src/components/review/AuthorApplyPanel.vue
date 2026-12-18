@@ -1,12 +1,11 @@
 <script setup>
 import {onMounted} from 'vue'
-import {ElMessage, ElMessageBox} from 'element-plus'
 import {CloseBold, Select} from '@element-plus/icons-vue'
 import {listApplies, reviewApply} from '@/api/apply.js'
-import {errorText} from '@/utils/errorText.js'
-import {handleActionError, notifyApiError} from '@/utils/requestError.js'
-import {useActionGuard} from '@/utils/actionGuard.js'
-import {usePagedList} from '@/utils/useRequestSeq.js'
+import {useReviewList} from '@/utils/useReviewList.js'
+import {reviewWho, useReviewActions} from '@/utils/useReviewActions.js'
+import UserCell from '@/components/UserCell.vue'
+import ReviewPager from '@/components/review/ReviewPager.vue'
 import {APPLY_STATUS} from '@/constants/applyStatus.js'
 
 /**
@@ -26,53 +25,35 @@ const {
   load,
   onSizeChange,
   onCurrentChange,
-} = usePagedList(
+} = useReviewList(
   ({pageNum, pageSize}) => listApplies(APPLY_STATUS.PENDING, pageNum, pageSize),
-  {
-    clearOnBusinessError: true,
-    onError: (err) => notifyApiError(err, '数据获取失败！'),
-  }
+  {clearOnBusinessError: true, businessErrorFallback: '待审作者申请加载失败！'}
 )
 
 onMounted(load)
 
-const who = (row) => row.nickname || row.username || ('用户#' + row.userId)
+const who = (row) => reviewWho(row)
 
 // 提交锁：慢网下连点不再发第二次审核
-const {busyKey, isBusy, run} = useActionGuard()
+const {busyKey, isBusy, confirm, prompt} = useReviewActions({
+  load,
+  emitHandled: () => emit('handled'),
+})
 
-const approve = (row) => run(`approve:${row.id}`, () => ElMessageBox.confirm(
-      `通过「${who(row)}」的作者申请？通过后对方立即获得发文权限，并被要求重新登录。`,
-      '通过申请',
-      {type: 'success', confirmButtonText: '通过', cancelButtonText: '取消', center: true}
-  ).then(async () => {
-    const res = await reviewApply(row.id, true, null)
-    if (res.code === 0) {
-      ElMessage.success('已通过！')
-      emit('handled')
-      await load()
-    } else {
-      ElMessage.error(errorText(res.message, '操作失败！'))
-    }
-  }).catch((action) => handleActionError(action)))
+const approve = (row) => confirm(`approve:${row.id}`, {
+  title: '通过申请',
+  message: `通过「${who(row)}」的作者申请？通过后对方立即获得发文权限，并被要求重新登录。`,
+  type: 'success',
+  confirmButtonText: '通过',
+  successMessage: '已通过！',
+}, () => reviewApply(row.id, true, null))
 
-const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt('拒绝理由会随站内信发给申请人，请写清楚。', `拒绝「${who(row)}」的申请`, {
-    confirmButtonText: '提交拒绝',
-    cancelButtonText: '取消',
-    inputType: 'textarea',
-    inputPlaceholder: '例如：申请理由过于简略，请补充你想写哪类文章',
-    inputValidator: (v) => (v && v.trim().length > 0) || '拒绝理由不能为空',
-    center: true,
-  }).then(async ({value}) => {
-    const res = await reviewApply(row.id, false, value.trim())
-    if (res.code === 0) {
-      ElMessage.success('已拒绝！')
-      emit('handled')
-      await load()
-    } else {
-      ElMessage.error(errorText(res.message, '操作失败！'))
-    }
-  }).catch((action) => handleActionError(action)))
+const reject = (row) => prompt(`reject:${row.id}`, {
+  title: `拒绝「${who(row)}」的申请`,
+  message: '拒绝理由会随站内信发给申请人，请写清楚。',
+  placeholder: '例如：申请理由过于简略，请补充你想写哪类文章',
+  successMessage: '已拒绝！',
+}, (reason) => reviewApply(row.id, false, reason))
 
 defineExpose({load})
 </script>
@@ -87,10 +68,7 @@ defineExpose({load})
     <el-table v-loading="loading" :data="items" row-key="id" style="width: 100%">
       <el-table-column label="申请人" width="220">
         <template #default="{ row }">
-          <div class="user-cell">
-            <span class="nick">{{ row.nickname || '未设置昵称' }}</span>
-            <span class="username">@{{ row.username }}</span>
-          </div>
+          <UserCell :nickname="row.nickname" :username="row.username"/>
         </template>
       </el-table-column>
       <el-table-column label="申请理由" min-width="260">
@@ -112,17 +90,8 @@ defineExpose({load})
       </template>
     </el-table>
 
-    <el-pagination
-        class="pager"
-        background
-        layout="total, sizes, prev, pager, next"
-        :total="total"
-        :current-page="pageNum"
-        :page-size="pageSize"
-        :page-sizes="[10, 20, 50]"
-        @size-change="onSizeChange"
-        @current-change="onCurrentChange"
-    />
+    <ReviewPager :total="total" :current-page="pageNum" :page-size="pageSize"
+                 @size-change="onSizeChange" @current-change="onCurrentChange"/>
   </div>
 </template>
 
@@ -140,28 +109,8 @@ defineExpose({load})
     }
   }
 
-  .user-cell {
-    display: flex;
-    flex-direction: column;
-
-    .nick {
-      font-weight: 600;
-      color: var(--at-text-main);
-    }
-
-    .username {
-      font-size: 12px;
-      color: var(--at-text-secondary);
-    }
-  }
-
   .reason {
     word-break: break-all;
-  }
-
-  .pager {
-    margin-top: 16px;
-    justify-content: flex-end;
   }
 }
 </style>

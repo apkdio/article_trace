@@ -8,6 +8,7 @@ import {publicDataStore} from "@/stores/publicData.js";
 import {searchConditions} from "@/stores/searchConditions.js";
 import AgentChat from "@/components/AgentChat.vue";
 import PublicLayout from "@/components/PublicLayout.vue";
+import AppPagination from "@/components/AppPagination.vue";
 import {formatDate} from "@/utils/date.js";
 import TopArticlesList from "@/components/TopArticlesList.vue";
 import AuthorCard from "@/components/AuthorCard.vue";
@@ -233,7 +234,7 @@ const searchArticleInWriter = (nickName) => {
             </div>
 
             <div class="pagination-box">
-              <el-pagination
+              <AppPagination
                   background
                   v-model:current-page="pageNum"
                   v-model:page-size="pageSize"

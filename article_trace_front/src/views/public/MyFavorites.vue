@@ -6,6 +6,7 @@ import cover from "@/assets/defaultCover.jpg"
 import PageHeader from "@/components/PageHeader.vue"
 import SearchTypeInput from "@/components/SearchTypeInput.vue"
 import LikeIcon from "@/components/LikeIcon.vue"
+import AppPagination from "@/components/AppPagination.vue"
 import {getMyFavoritesService, unfavoriteArticleService} from "@/api/interaction.js"
 import {formatDate} from "@/utils/date.js"
 import {errorText} from "@/utils/errorText.js"
@@ -177,7 +178,7 @@ onMounted(load)
           </div>
 
           <div class="pagination-box">
-            <el-pagination background v-model:current-page="pageNum" :page-size="pageSize"
+            <AppPagination background v-model:current-page="pageNum" :page-size="pageSize"
                            layout="total, prev, pager, next" :total="total" @current-change="onCurrentChange"/>
           </div>
         </template>

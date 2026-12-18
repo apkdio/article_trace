@@ -9,6 +9,7 @@ import {errorText} from '@/utils/errorText.js'
 import {notifyApiError} from '@/utils/requestError.js'
 import {startVisibilityWatch} from '@/utils/visibilityWatch.js'
 import {usePagedList} from '@/utils/useRequestSeq.js'
+import AppPagination from '@/components/AppPagination.vue'
 import {sessionStore} from '@/stores/session.js'
 import {userInfoStore} from '@/stores/userInfo.js'
 import {
@@ -211,7 +212,7 @@ defineExpose({openNotify, unread})
             </div>
         </div>
         <div v-if="notifyTotal > notifyPageSize" class="notify-pager">
-            <el-pagination
+            <AppPagination
                 v-model:current-page="notifyPage"
                 :page-size="notifyPageSize"
                 :total="notifyTotal"

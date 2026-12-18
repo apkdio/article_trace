@@ -14,8 +14,9 @@ import {
 } from '@/api/article.js'
 import {startVersionWatch} from '@/utils/versionWatch.js'
 import {useActionGuard} from '@/utils/actionGuard.js'
-import {usePagedList} from '@/utils/useRequestSeq.js'
+import {useReviewList} from '@/utils/useReviewList.js'
 import SessionExpiryChip from '@/components/SessionExpiryChip.vue'
+import ReviewPager from '@/components/review/ReviewPager.vue'
 import {ARTICLE_STATE} from '@/constants/articleState.js'
 
 /*
@@ -43,7 +44,7 @@ const {
   load,
   onSizeChange,
   onCurrentChange,
-} = usePagedList(
+} = useReviewList(
   ({pageNum, pageSize}) => getArticleWithConditionsMaster({
     pageNum,
     pageSize,
@@ -52,11 +53,10 @@ const {
   }),
   {
     clearOnBusinessError: true,
+    businessErrorFallback: '待审列表加载失败！',
     onSuccess: () => {
       stale.value = {}
     },
-    onBusinessError: (res) => ElMessage.error(errorText(res.message, '待审列表加载失败！')),
-    onError: (err) => notifyApiError(err, '待审列表加载失败！'),
   }
 )
 
@@ -262,17 +262,8 @@ defineExpose({load})
       </template>
     </el-table>
 
-    <el-pagination
-        class="pager"
-        background
-        layout="total, sizes, prev, pager, next"
-        :total="total"
-        :current-page="pageNum"
-        :page-size="pageSize"
-        :page-sizes="[10, 20, 50]"
-        @size-change="onSizeChange"
-        @current-change="onCurrentChange"
-    />
+    <ReviewPager :total="total" :current-page="pageNum" :page-size="pageSize"
+                 @size-change="onSizeChange" @current-change="onCurrentChange"/>
 
     <el-dialog v-model="previewVisible" :title="previewRow.title" width="720px" append-to-body>
       <div class="preview-meta">
@@ -306,11 +297,6 @@ defineExpose({load})
 
   .hit-tag {
     margin-left: 6px;
-  }
-
-  .pager {
-    margin-top: 16px;
-    justify-content: flex-end;
   }
 
   .preview-meta {

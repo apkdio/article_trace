@@ -17,6 +17,7 @@ import TopArticlesList from "@/components/TopArticlesList.vue";
 import AuthorCard from "@/components/AuthorCard.vue";
 import ReportButton from "@/components/ReportButton.vue";
 import PublicLayout from "@/components/PublicLayout.vue";
+import AppPagination from "@/components/AppPagination.vue";
 import ArticleInteractButtons from "@/components/ArticleInteractButtons.vue";
 import UserTypeTag from "@/components/UserTypeTag.vue";
 import {searchConditions} from "@/stores/searchConditions.js";
@@ -565,7 +566,7 @@ const pushSearch = (type) => {
                         title="评论功能暂未开放"/>
 
               <div class="comment-pagination" v-if="commentTotal > 0">
-                <el-pagination small background layout="prev, pager, next" :total="commentTotal"
+                <AppPagination small background layout="prev, pager, next" :total="commentTotal"
                                :current-page="commentConditions.pageNum"
                                :page-size="commentConditions.pageSize" @current-change="onCurrentChange"/>
               </div>

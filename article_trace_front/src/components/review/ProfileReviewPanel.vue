@@ -1,12 +1,11 @@
 <script setup>
 import {onMounted, ref} from 'vue'
-import {ElMessage, ElMessageBox} from 'element-plus'
 import {CloseBold, Refresh, Select} from '@element-plus/icons-vue'
 import {listProfileApplies, reviewProfileApply} from '@/api/profile.js'
-import {errorText} from '@/utils/errorText.js'
-import {handleActionError, notifyApiError} from '@/utils/requestError.js'
-import {useActionGuard} from '@/utils/actionGuard.js'
-import {usePagedList} from '@/utils/useRequestSeq.js'
+import {useReviewList} from '@/utils/useReviewList.js'
+import {reviewWho, useReviewActions} from '@/utils/useReviewActions.js'
+import UserCell from '@/components/UserCell.vue'
+import ReviewPager from '@/components/review/ReviewPager.vue'
 import {FILTER_TO_STATUS} from '@/constants/applyStatus.js'
 
 /** 资料类型的中文名；个签要等 T20 建出 user.signature 才会出现 */
@@ -24,65 +23,38 @@ const {
   load,
   onSizeChange,
   onCurrentChange,
-  resetPage,
-} = usePagedList(
-  ({pageNum, pageSize}) => listProfileApplies(FILTER_TO_STATUS[filter.value], pageNum, pageSize),
-  {
-    onBusinessError: (res) => ElMessage.error(errorText(res.message, '获取失败！')),
-    onError: (err) => notifyApiError(err, '数据获取失败！'),
-  }
+  onFilterChange,
+} = useReviewList(
+  ({pageNum, pageSize, filter}) => listProfileApplies(FILTER_TO_STATUS[filter], pageNum, pageSize),
+  {filter, businessErrorFallback: '获取失败！'}
 )
 
 onMounted(load)
 
-const onFilterChange = () => {
-  resetPage()
-  load()
-}
-
-const who = (row) => row.nickname || row.username || ('用户#' + row.userId)
+const who = (row) => reviewWho(row)
 
 const typeText = (row) => TYPE_LABEL[row.type] || '资料'
 
 // 提交锁：慢网下连点不再发第二次审核
-const {busyKey, isBusy, run} = useActionGuard()
+const {busyKey, isBusy, confirm, prompt} = useReviewActions({
+  load,
+  emitHandled: () => emit('handled'),
+})
 
-const approve = (row) => run(`approve:${row.id}`, () => ElMessageBox.confirm(
-      `确定通过「${who(row)}」的${typeText(row)}吗？通过后立即生效，且对方 7 天内不能再改。`,
-      `通过${typeText(row)}`,
-      {type: 'success', confirmButtonText: '通过', cancelButtonText: '取消', center: true}
-  ).then(async () => {
-    const res = await reviewProfileApply(row.id, true, null)
-    if (res.code === 0) {
-      ElMessage.success('已通过！')
-      emit('handled')
-      await load()
-    } else {
-      ElMessage.error(errorText(res.message, '操作失败！'))
-    }
-  }).catch((action) => handleActionError(action)))
+const approve = (row) => confirm(`approve:${row.id}`, {
+  title: `通过${typeText(row)}`,
+  message: `确定通过「${who(row)}」的${typeText(row)}吗？通过后立即生效，且对方 7 天内不能再改。`,
+  type: 'success',
+  confirmButtonText: '通过',
+  successMessage: '已通过！',
+}, () => reviewProfileApply(row.id, true, null))
 
-const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
-      '理由会通过站内信和邮件发给用户，请写清楚。',
-      `拒绝「${who(row)}」的${typeText(row)}`,
-      {
-        confirmButtonText: '提交拒绝',
-        cancelButtonText: '取消',
-        inputType: 'textarea',
-        inputPlaceholder: '例如：昵称里不要留联系方式',
-        inputValidator: (v) => (v && v.trim().length > 0) || '拒绝理由不能为空',
-        center: true,
-      }
-  ).then(async ({value}) => {
-    const res = await reviewProfileApply(row.id, false, value.trim())
-    if (res.code === 0) {
-      ElMessage.success('已拒绝！')
-      emit('handled')
-      await load()
-    } else {
-      ElMessage.error(errorText(res.message, '操作失败！'))
-    }
-  }).catch((action) => handleActionError(action)))
+const reject = (row) => prompt(`reject:${row.id}`, {
+  title: `拒绝「${who(row)}」的${typeText(row)}`,
+  message: '理由会通过站内信和邮件发给用户，请写清楚。',
+  placeholder: '例如：昵称里不要留联系方式',
+  successMessage: '已拒绝！',
+}, (reason) => reviewProfileApply(row.id, false, reason))
 </script>
 
 <template>
@@ -112,10 +84,7 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
 
       <el-table-column label="申请人" width="180">
         <template #default="{ row }">
-          <div class="user-cell">
-            <span class="nick">{{ row.nickname || '未设置昵称' }}</span>
-            <span class="username">@{{ row.username }}</span>
-          </div>
+          <UserCell :nickname="row.nickname" :username="row.username"/>
         </template>
       </el-table-column>
 
@@ -159,17 +128,8 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
       </template>
     </el-table>
 
-    <el-pagination
-        class="pager"
-        background
-        layout="total, sizes, prev, pager, next"
-        :total="total"
-        :current-page="pageNum"
-        :page-size="pageSize"
-        :page-sizes="[10, 20, 50]"
-        @size-change="onSizeChange"
-        @current-change="onCurrentChange"
-    />
+    <ReviewPager :total="total" :current-page="pageNum" :page-size="pageSize"
+                 @size-change="onSizeChange" @current-change="onCurrentChange"/>
   </div>
 </template>
 
@@ -188,22 +148,6 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
   flex-wrap: wrap;
 }
 
-.user-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-
-  .nick {
-    color: var(--at-text-main);
-    font-weight: 500;
-  }
-
-  .username {
-    font-size: 12px;
-    color: var(--at-text-secondary);
-  }
-}
-
 .pending-value {
   font-weight: 500;
   word-break: break-all;
@@ -217,9 +161,5 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
 
 .muted {
   color: var(--at-text-secondary);
-}
-
-.pager {
-  justify-content: flex-end;
 }
 </style>

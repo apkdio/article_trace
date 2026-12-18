@@ -1,17 +1,13 @@
 <script setup>
 import {onMounted, ref} from 'vue'
-import {ElMessage, ElMessageBox} from 'element-plus'
 import {CloseBold, Picture, Refresh, Select} from '@element-plus/icons-vue'
 import {listAvatarApplies, reviewAvatarApply} from '@/api/avatar.js'
 import PageHeader from '@/components/PageHeader.vue'
-import {errorText} from '@/utils/errorText.js'
-import {handleActionError, notifyApiError} from '@/utils/requestError.js'
-import {useActionGuard} from '@/utils/actionGuard.js'
-import {usePagedList} from '@/utils/useRequestSeq.js'
+import UserCell from '@/components/UserCell.vue'
+import ReviewPager from '@/components/review/ReviewPager.vue'
+import {useReviewList} from '@/utils/useReviewList.js'
+import {reviewWho, useReviewActions} from '@/utils/useReviewActions.js'
 import {FILTER_TO_STATUS} from '@/constants/applyStatus.js'
-
-// 提交锁：慢网下连点不再发第二次审核
-const {busyKey, isBusy, run} = useActionGuard()
 
 // 处置完通知外层刷新待办数（菜单角标与左侧列表共用一份计数）
 const emit = defineEmits(['handled'])
@@ -27,60 +23,36 @@ const {
   load,
   onSizeChange,
   onCurrentChange,
-  resetPage,
-} = usePagedList(
-  ({pageNum, pageSize}) => listAvatarApplies(FILTER_TO_STATUS[filter.value], pageNum, pageSize),
-  {
-    onBusinessError: (res) => ElMessage.error(errorText(res.message, '获取失败！')),
-    onError: (err) => notifyApiError(err, '数据获取失败！'),
-  }
+  onFilterChange,
+} = useReviewList(
+  ({pageNum, pageSize, filter}) => listAvatarApplies(FILTER_TO_STATUS[filter], pageNum, pageSize),
+  {filter, businessErrorFallback: '获取失败！'}
 )
 
 onMounted(load)
 
-const onFilterChange = () => {
-  resetPage()
-  load()
-}
+const who = (row) => reviewWho(row)
 
-const who = (row) => row.nickname || row.username || ('用户#' + row.userId)
+// 提交锁：慢网下连点不再发第二次审核
+const {busyKey, isBusy, confirm, prompt} = useReviewActions({
+  load,
+  emitHandled: () => emit('handled'),
+})
 
-const approve = (row) => run(`approve:${row.id}`, () => ElMessageBox.confirm(
-      `确定通过「${who(row)}」的头像吗？通过后立即对其生效，其原头像会被删除。`,
-      '通过头像',
-      {type: 'success', confirmButtonText: '通过', cancelButtonText: '取消', center: true}
-  ).then(async () => {
-    const res = await reviewAvatarApply(row.id, true, null)
-    if (res.code === 0) {
-      ElMessage.success('已通过！')
-      emit('handled')
-      await load()
-    } else {
-      ElMessage.error(errorText(res.message, '操作失败！'))
-    }
-  }).catch((action) => handleActionError(action)))
+const approve = (row) => confirm(`approve:${row.id}`, {
+  title: '通过头像',
+  message: `确定通过「${who(row)}」的头像吗？通过后立即对其生效，其原头像会被删除。`,
+  type: 'success',
+  confirmButtonText: '通过',
+  successMessage: '已通过！',
+}, () => reviewAvatarApply(row.id, true, null))
 
-const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
-      '理由会通过站内信和邮件发给用户，请写清楚。',
-      `拒绝「${who(row)}」的头像`,
-      {
-        confirmButtonText: '提交拒绝',
-        cancelButtonText: '取消',
-        inputType: 'textarea',
-        inputPlaceholder: '例如：图片过于模糊，请换一张清晰的',
-        inputValidator: (v) => (v && v.trim().length > 0) || '拒绝理由不能为空',
-        center: true,
-      }
-  ).then(async ({value}) => {
-    const res = await reviewAvatarApply(row.id, false, value.trim())
-    if (res.code === 0) {
-      ElMessage.success('已拒绝！')
-      emit('handled')
-      await load()
-    } else {
-      ElMessage.error(errorText(res.message, '操作失败！'))
-    }
-  }).catch((action) => handleActionError(action)))
+const reject = (row) => prompt(`reject:${row.id}`, {
+  title: `拒绝「${who(row)}」的头像`,
+  message: '理由会通过站内信和邮件发给用户，请写清楚。',
+  placeholder: '例如：图片过于模糊，请换一张清晰的',
+  successMessage: '已拒绝！',
+}, (reason) => reviewAvatarApply(row.id, false, reason))
 </script>
 
 <template>
@@ -121,10 +93,7 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
 
       <el-table-column label="用户" width="220">
         <template #default="{ row }">
-          <div class="user-cell">
-            <span class="nick">{{ row.nickname || '未设置昵称' }}</span>
-            <span class="username">@{{ row.username }}</span>
-          </div>
+          <UserCell :nickname="row.nickname" :username="row.username"/>
         </template>
       </el-table-column>
 
@@ -162,17 +131,8 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
       </template>
     </el-table>
 
-    <el-pagination
-        class="pager"
-        background
-        layout="total, sizes, prev, pager, next"
-        :total="total"
-        :current-page="pageNum"
-        :page-size="pageSize"
-        :page-sizes="[10, 20, 50]"
-        @size-change="onSizeChange"
-        @current-change="onCurrentChange"
-    />
+    <ReviewPager :total="total" :current-page="pageNum" :page-size="pageSize"
+                 @size-change="onSizeChange" @current-change="onCurrentChange"/>
   </div>
 </template>
 
@@ -200,22 +160,6 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
   cursor: zoom-in;
 }
 
-.user-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-
-  .nick {
-    color: var(--at-text-main);
-    font-weight: 500;
-  }
-
-  .username {
-    font-size: 12px;
-    color: var(--at-text-secondary);
-  }
-}
-
 .reason {
   font-size: 13px;
   color: var(--at-text-regular);
@@ -224,9 +168,5 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.prompt(
 
 .muted {
   color: var(--at-text-secondary);
-}
-
-.pager {
-  justify-content: flex-end;
 }
 </style>

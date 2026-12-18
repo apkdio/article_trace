@@ -45,6 +45,7 @@ import {startVersionWatch} from "@/utils/versionWatch.js";
 import {renderMathIn, renderTex} from "@/utils/mathRender.js";
 import PageHeader from "@/components/PageHeader.vue";
 import ImageCropper from "@/components/ImageCropper.vue";
+import AppPagination from "@/components/AppPagination.vue";
 
 
 const categoriesStore = categoryStore()
@@ -951,7 +952,7 @@ const refreshAfterDelete = async () => {
         </el-table>
 
         <div class="pagination-footer">
-          <el-pagination
+          <AppPagination
               v-model:current-page="pageNum"
               v-model:page-size="pageSize"
               :page-sizes="[5, 10, 15, 20]"

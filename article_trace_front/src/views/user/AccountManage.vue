@@ -12,6 +12,7 @@ import {errorText} from "@/utils/errorText.js";
 import {notifyApiError} from "@/utils/requestError.js";
 import PageHeader from "@/components/PageHeader.vue";
 import UserTypeTag from "@/components/UserTypeTag.vue";
+import AppPagination from "@/components/AppPagination.vue";
 import StatCard from "@/components/StatCard.vue";
 
 const {
@@ -174,7 +175,7 @@ const changeUserType = (id, type) => {
         </el-table>
 
         <div class="pagination-footer">
-          <el-pagination
+          <AppPagination
               v-model:current-page="pageNum"
               v-model:page-size="pageSize"
               :page-sizes="[10, 20, 50]"

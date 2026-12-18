@@ -55,6 +55,9 @@ article_trace_front/
     │   ├── ArticleInteractButtons.vue # 文章点赞 / 收藏胶囊按钮（顶部与文末共用）
     │   ├── LikeIcon.vue            #   点赞手绘 SVG（详情按钮与收藏卡片共用）
     │   ├── UserTypeTag.vue         #   角色标签（站长/作者/读者，支持账号管理配色变体）
+    │   ├── UserCell.vue            #   审核列表用户单元格（昵称 + @登录名）
+    │   ├── AppPagination.vue       #   统一分页封装（透传 Element 分页 props / 事件）
+    │   ├── review/ReviewPager.vue  #   审核面板分页条（统一 10/20/50 与样式）
     │   ├── PageHeader.vue          #   页面标题栏
     │   ├── StatCard.vue            #   统计卡片
     │   ├── TopArticlesList.vue     #   热门文章榜
@@ -83,6 +86,8 @@ article_trace_front/
     │   ├── requestError.js         #   请求错误打标与统一提示（已处理错误不重复弹、超时文案）
     │   ├── session.js              #   401/403 去重标记与本地登出屏障（模块级，刷新即重置）
     │   ├── useRequestSeq.js        #   useRequestSeq / usePagedList：请求竞态守卫与分页状态
+    │   ├── useReviewList.js        #   审核面板列表（分页/竞态/错误提示/筛选回首页）
+    │   ├── useReviewActions.js     #   审核面板处置动作（确认/理由输入/成功提示/刷新）
     │   ├── visibilityWatch.js      #   可见性感知轮询（隐藏跳过、回前台补发、单飞）
     │   ├── loginCheck.js           #   登录页已登录跳转
     │   ├── timeCheck.js            #   时间格式化

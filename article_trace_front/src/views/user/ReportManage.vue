@@ -1,20 +1,17 @@
 <script setup>
 import {onMounted, ref} from 'vue'
-import {ElMessage, ElMessageBox} from 'element-plus'
+import {ElMessage} from 'element-plus'
 import {CloseBold, Delete, Refresh, Select, View} from '@element-plus/icons-vue'
 import {handleReport, listReports} from '@/api/report.js'
 import {assessArticleService, deleteCommentService} from '@/api/article.js'
 import PageHeader from '@/components/PageHeader.vue'
-import {errorText} from '@/utils/errorText.js'
-import {handleActionError, notifyApiError} from '@/utils/requestError.js'
+import UserCell from '@/components/UserCell.vue'
+import ReviewPager from '@/components/review/ReviewPager.vue'
 import router from '@/router/index.js'
-import {useActionGuard} from '@/utils/actionGuard.js'
-import {usePagedList} from '@/utils/useRequestSeq.js'
+import {useReviewList} from '@/utils/useReviewList.js'
+import {reviewWho, useReviewActions} from '@/utils/useReviewActions.js'
 import {FILTER_TO_STATUS} from '@/constants/applyStatus.js'
 import {ARTICLE_STATE} from '@/constants/articleState.js'
-
-// 提交锁：慢网下连点不再重复处置
-const {busyKey, isBusy, run} = useActionGuard()
 
 /** 举报对象类型的中文名 */
 const TARGET_LABEL = {article: '文章', comment: '评论', user: '用户'}
@@ -33,23 +30,19 @@ const {
   load,
   onSizeChange,
   onCurrentChange,
-  resetPage,
-} = usePagedList(
-  ({pageNum, pageSize}) => listReports(FILTER_TO_STATUS[filter.value], pageNum, pageSize),
-  {
-    onBusinessError: (res) => ElMessage.error(errorText(res.message, '获取失败！')),
-    onError: (err) => notifyApiError(err, '数据获取失败！'),
-  }
+  onFilterChange,
+} = useReviewList(
+  ({pageNum, pageSize, filter}) => listReports(FILTER_TO_STATUS[filter], pageNum, pageSize),
+  {filter, businessErrorFallback: '获取失败！'}
 )
 
 onMounted(load)
 
-const onFilterChange = () => {
-  resetPage()
-  load()
-}
-
-const who = (row) => row.reporterNickname || row.reporterUsername || ('用户#' + row.reporterId)
+const who = (row) => reviewWho(row, {
+  nickname: 'reporterNickname',
+  username: 'reporterUsername',
+  id: 'reporterId',
+})
 
 const targetText = (row) => `${TARGET_LABEL[row.targetType] || '内容'}：${row.targetSummary || '—'}`
 
@@ -61,73 +54,47 @@ const openTarget = (row) => {
   window.open(href, '_blank')
 }
 
+// 提交锁：慢网下连点不再重复处置
+const {busyKey, isBusy, confirm, prompt} = useReviewActions({
+  load,
+  emitHandled: () => emit('handled'),
+})
+
 /** 删除被举报的评论——复用评论原有的删除接口，不另造一套处置逻辑 */
-const removeComment = (row) => run(`comment:${row.id}`, () => ElMessageBox.confirm(
-      `确定删除这条评论吗？删除后不可恢复。\n${row.targetSummary || ''}`,
-      '删除评论',
-      {type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', center: true}
-  ).then(async () => {
-    const res = await deleteCommentService(row.targetId, row.targetParentId)
-    if (res.code === 0) {
-      ElMessage.success('评论已删除！')
-      emit('handled')
-      await load()
-    } else {
-      ElMessage.error(errorText(res.message, '删除失败！'))
-    }
-  }).catch((action) => handleActionError(action)))
+const removeComment = (row) => confirm(`comment:${row.id}`, {
+  title: '删除评论',
+  message: `确定删除这条评论吗？删除后不可恢复。\n${row.targetSummary || ''}`,
+  type: 'warning',
+  confirmButtonText: '删除',
+  successMessage: '评论已删除！',
+  failMessage: '删除失败！',
+}, () => deleteCommentService(row.targetId, row.targetParentId))
 
 /** 下架被举报的文章——复用文章审核接口，置为「已驳回」，前台不再可见 */
-const takeDownArticle = (row) => run(`takeDown:${row.id}`, () => ElMessageBox.prompt(
-      `确定下架「${row.targetSummary || ''}」吗？文章会被置为「已驳回」，前台不再可见。驳回理由会展示给作者。`,
-      '下架文章',
-      {
-        type: 'warning', confirmButtonText: '下架', cancelButtonText: '取消',
-        inputType: 'textarea',
-        inputPlaceholder: '例如：经举报核实存在违规内容',
-        inputValidator: (v) => (v && v.trim().length > 0) || '下架理由不能为空',
-        center: true,
-      }
-  ).then(async ({value}) => {
-    const res = await assessArticleService(row.targetId, ARTICLE_STATE.REJECTED, value.trim())
-    if (res.code === 0) {
-      ElMessage.success('文章已下架！')
-      emit('handled')
-      await load()
-    } else {
-      ElMessage.error(errorText(res.message, '操作失败！'))
-    }
-  }).catch((action) => handleActionError(action)))
+const takeDownArticle = (row) => prompt(`takeDown:${row.id}`, {
+  title: '下架文章',
+  message: `确定下架「${row.targetSummary || ''}」吗？文章会被置为「已驳回」，前台不再可见。驳回理由会展示给作者。`,
+  placeholder: '例如：经举报核实存在违规内容',
+  confirmButtonText: '下架',
+  inputValidator: (v) => (v && v.trim().length > 0) || '下架理由不能为空',
+  successMessage: '文章已下架！',
+}, (reason) => assessArticleService(row.targetId, ARTICLE_STATE.REJECTED, reason))
 
-const dispose = (row) => run(`dispose:${row.id}`, () => ElMessageBox.confirm(
-      '认定这条举报成立并标记已处置？\n注意：本操作只改举报记录，违规内容请先用左侧的按钮处理。',
-      '处置举报',
-      {type: 'success', confirmButtonText: '认定违规', cancelButtonText: '取消', center: true}
-  ).then(async () => {
-    const res = await handleReport(row.id, true)
-    if (res.code === 0) {
-      ElMessage.success('已处置！')
-      emit('handled')
-      await load()
-    } else {
-      ElMessage.error(errorText(res.message, '操作失败！'))
-    }
-  }).catch((action) => handleActionError(action)))
+const dispose = (row) => confirm(`dispose:${row.id}`, {
+  title: '处置举报',
+  message: '认定这条举报成立并标记已处置？\n注意：本操作只改举报记录，违规内容请先用左侧的按钮处理。',
+  type: 'success',
+  confirmButtonText: '认定违规',
+  successMessage: '已处置！',
+}, () => handleReport(row.id, true))
 
-const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.confirm(
-      '驳回这条举报（未认定违规）？举报人会收到「举报未成立」的通知。',
-      '驳回举报',
-      {type: 'info', confirmButtonText: '驳回', cancelButtonText: '取消', center: true}
-  ).then(async () => {
-    const res = await handleReport(row.id, false)
-    if (res.code === 0) {
-      ElMessage.success('已驳回！')
-      emit('handled')
-      await load()
-    } else {
-      ElMessage.error(errorText(res.message, '操作失败！'))
-    }
-  }).catch((action) => handleActionError(action)))
+const reject = (row) => confirm(`reject:${row.id}`, {
+  title: '驳回举报',
+  message: '驳回这条举报（未认定违规）？举报人会收到「举报未成立」的通知。',
+  type: 'info',
+  confirmButtonText: '驳回',
+  successMessage: '已驳回！',
+}, () => handleReport(row.id, false))
 </script>
 
 <template>
@@ -153,10 +120,7 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.confirm(
     >
       <el-table-column label="举报人" width="180">
         <template #default="{ row }">
-          <div class="user-cell">
-            <span class="nick">{{ row.reporterNickname || '未设置昵称' }}</span>
-            <span class="username">@{{ row.reporterUsername }}</span>
-          </div>
+          <UserCell :nickname="row.reporterNickname" :username="row.reporterUsername"/>
         </template>
       </el-table-column>
 
@@ -216,17 +180,8 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.confirm(
       </template>
     </el-table>
 
-    <el-pagination
-        class="pager"
-        background
-        layout="total, sizes, prev, pager, next"
-        :total="total"
-        :current-page="pageNum"
-        :page-size="pageSize"
-        :page-sizes="[10, 20, 50]"
-        @size-change="onSizeChange"
-        @current-change="onCurrentChange"
-    />
+    <ReviewPager :total="total" :current-page="pageNum" :page-size="pageSize"
+                 @size-change="onSizeChange" @current-change="onCurrentChange"/>
   </div>
 </template>
 
@@ -241,21 +196,6 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.confirm(
     margin-bottom: 16px;
   }
 
-  .user-cell {
-    display: flex;
-    flex-direction: column;
-
-    .nick {
-      font-weight: 600;
-      color: var(--at-text-main);
-    }
-
-    .username {
-      font-size: 12px;
-      color: var(--at-text-secondary);
-    }
-  }
-
   .target,
   .reason {
     word-break: break-all;
@@ -263,11 +203,6 @@ const reject = (row) => run(`reject:${row.id}`, () => ElMessageBox.confirm(
 
   .muted {
     color: var(--at-text-secondary);
-  }
-
-  .pager {
-    margin-top: 16px;
-    justify-content: flex-end;
   }
 }
 </style>
