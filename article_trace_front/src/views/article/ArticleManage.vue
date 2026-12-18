@@ -1028,7 +1028,7 @@ const refreshAfterDelete = async () => {
 .article-manage-container {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 0;
   animation: fadeIn 0.5s ease-out;
 }
 
@@ -1252,6 +1252,11 @@ const refreshAfterDelete = async () => {
   --el-table-tr-bg-color: var(--at-bg-card);
   --el-table-row-hover-bg-color: var(--at-row-hover);
   --el-table-border-color: var(--at-divider-warm);
+
+  .el-table__header-wrapper {
+    border-radius: 8px;
+    overflow: hidden;
+  }
 
   .el-table__header th {
     background-color: var(--at-bg-stat);
