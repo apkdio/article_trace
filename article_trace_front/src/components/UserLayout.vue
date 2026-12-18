@@ -1,8 +1,7 @@
 <script setup>
 import {ref, computed, onMounted, onBeforeUnmount} from 'vue'
 import {useRoute} from 'vue-router'
-import {CaretBottom, DArrowLeft, HomeFilled, SwitchButton, Sunny, Moon} from '@element-plus/icons-vue'
-import avatar from '@/assets/defaultLogo.jpg'
+import {DArrowLeft, Sunny, Moon} from '@element-plus/icons-vue'
 import {checkTime} from '@/utils/timeCheck.js'
 import {userInfoStore} from '@/stores/userInfo.js'
 import {themeStore} from '@/stores/theme.js'
@@ -10,6 +9,7 @@ import router from '@/router/index.js'
 import {logout as doLogout} from '@/utils/auth.js'
 import UserTypeTag from '@/components/UserTypeTag.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
+import UserMenu from '@/components/UserMenu.vue'
 
 defineProps({
     defaultActive: {type: String, default: ''},
@@ -101,7 +101,7 @@ const logout = (command) => {
                 <div class="header-welcome">
                     <span class="greet">{{ timeCheck }}</span>
                     <span class="user-name">{{ userInfoStore().nickname ? userInfoStore().nickname : defaultNickname }}</span>
-                    <UserTypeTag :type="userInfoStore().type"/>
+                    <UserTypeTag class="header-role-tag" :type="userInfoStore().type"/>
                 </div>
                 <div class="last-time-container">
                     <p class="label">上次登录时间</p>
@@ -116,20 +116,8 @@ const logout = (command) => {
                 </el-tooltip>
                 <!-- 铃铛与通知抽屉由组件统一提供，外观沿用默认的图标样式 -->
                 <NotificationBell class="header-notify"/>
-                <el-dropdown placement="bottom-end" @command="logout">
-                    <span class="el-dropdown__box">
-                        <el-avatar :src="userInfoStore().userPicThumbSrc || avatar"/>
-                        <el-icon class="arrow">
-                            <CaretBottom/>
-                        </el-icon>
-                    </span>
-                    <template #dropdown>
-                        <el-dropdown-menu>
-                            <el-dropdown-item command="back" :icon="HomeFilled">返回</el-dropdown-item>
-                            <el-dropdown-item command="logout" :icon="SwitchButton">退出登录</el-dropdown-item>
-                        </el-dropdown-menu>
-                    </template>
-                </el-dropdown>
+                <UserMenu :show-welcome="false" :show-profile="false" show-back :avatar-size="40"
+                          @command="logout"/>
             </el-header>
 
             <el-main>
@@ -425,6 +413,10 @@ const logout = (command) => {
     }
 }
 
+:deep(.header-role-tag) {
+    margin-left: 6px;
+}
+
 // 铃铛样式已移入 NotificationBell，这里只负责在本布局里的间距
 .header-theme-toggle {
     margin-right: 14px;
@@ -484,7 +476,7 @@ const logout = (command) => {
                     white-space: nowrap;
                 }
 
-                .el-tag {
+                :deep(.el-tag) {
                     display: none;
                 }
             }
@@ -493,7 +485,7 @@ const logout = (command) => {
                 display: none;
             }
 
-            .el-dropdown__box {
+            :deep(.el-dropdown__box) {
                 padding: 0;
 
                 .arrow {

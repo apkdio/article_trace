@@ -4,6 +4,8 @@ import {Search, Refresh, User, View, Calendar, Star, Reading, Delete} from '@ele
 import router from "@/router/index.js"
 import cover from "@/assets/defaultCover.jpg"
 import PageHeader from "@/components/PageHeader.vue"
+import SearchTypeInput from "@/components/SearchTypeInput.vue"
+import LikeIcon from "@/components/LikeIcon.vue"
 import {getMyFavoritesService, unfavoriteArticleService} from "@/api/interaction.js"
 import {formatDate} from "@/utils/date.js"
 import {errorText} from "@/utils/errorText.js"
@@ -109,14 +111,9 @@ onMounted(load)
 
     <div class="favorites-toolbar">
       <div class="toolbar-left">
-        <div class="search-input-composite">
-          <div class="search-type-segmented">
-            <span :class="{active: String(searchType) !== '1'}" @click="searchType = 0">标题</span>
-            <span :class="{active: String(searchType) === '1'}" @click="searchType = 1">作者</span>
-          </div>
-          <el-input v-model="search" placeholder="搜索我收藏的文章..." :prefix-icon="Search"
-                    class="custom-search" clearable @keyup.enter="handleSearch" @clear="handleSearch"/>
-        </div>
+        <SearchTypeInput class="favorites-search" v-model:search="search" v-model:search-type="searchType"
+                         placeholder="搜索我收藏的文章..." clearable
+                         @search="handleSearch" @clear="handleSearch"/>
         <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
         <el-button :icon="Refresh" @click="resetSearch">重置</el-button>
       </div>
@@ -148,13 +145,7 @@ onMounted(load)
                   <div class="card-stats">
                     <span class="stat-item" title="阅读"><el-icon><View/></el-icon>{{ item.views || 0 }}</span>
                     <span class="stat-item" title="点赞">
-                      <el-icon>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M7 10v12H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1h3z"/>
-                          <path d="M7 10l4.2-6.6a1.6 1.6 0 0 1 2.9.9V9h4.6a2 2 0 0 1 2 2.4l-1.3 7.6A2 2 0 0 1 17.4 21H7"/>
-                        </svg>
-                      </el-icon>{{ item.likeCount ?? 0 }}
+                      <el-icon><LikeIcon/></el-icon>{{ item.likeCount ?? 0 }}
                     </span>
                     <span class="stat-item" title="收藏"><el-icon><Star/></el-icon>{{ item.favoriteCount ?? 0 }}</span>
                   </div>
@@ -233,62 +224,11 @@ onMounted(load)
       }
     }
 
-    .search-input-composite {
-      display: flex;
-      align-items: center;
-      background: var(--at-bg-card);
-      border: 1px solid var(--at-border-warm);
-      border-radius: 20px;
-      padding: 3px 10px 3px 4px;
-      height: 36px;
+    .favorites-search {
       flex: 1;
       min-width: 220px;
       max-width: 360px;
-      transition: all 0.2s;
-
-      &:focus-within {
-        border-color: var(--at-celadon);
-        box-shadow: var(--at-focus-ring);
-      }
-    }
-
-    .search-type-segmented {
-      display: inline-flex;
-      background: var(--at-segmented-bg);
-      border-radius: 16px;
-      padding: 2px;
-      margin-right: 4px;
-      flex-shrink: 0;
-
-      span {
-        font-size: 12px;
-        padding: 3px 10px;
-        border-radius: 14px;
-        color: var(--at-text-regular);
-        cursor: pointer;
-        user-select: none;
-        transition: all 0.18s;
-        line-height: 1.25;
-
-        &.active {
-          background: var(--at-bg-card);
-          color: var(--at-celadon);
-          font-weight: 600;
-          box-shadow: var(--at-segmented-shadow);
-        }
-      }
-    }
-
-    .custom-search {
-      flex: 1;
-      min-width: 0;
-
-      :deep(.el-input__wrapper) {
-        border-radius: 20px;
-        background-color: transparent !important;
-        box-shadow: none !important;
-        padding: 0 6px;
-      }
+      background: var(--at-bg-card);
     }
   }
 
@@ -508,7 +448,7 @@ onMounted(load)
     .favorites-toolbar {
       padding: 10px 12px;
 
-      .search-input-composite {
+      .favorites-search {
         width: 100%;
         max-width: none;
       }

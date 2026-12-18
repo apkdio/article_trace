@@ -1,12 +1,7 @@
 <script setup>
 import {ref, onMounted, onUnmounted, computed, nextTick, watch, h} from 'vue'
-import {
-  Search, SwitchButton, CaretBottom, User, Timer, Calendar,
-  ChatLineRound, Delete, Bell, Sunny, Moon, ArrowDown, ArrowRight,
-  Star, StarFilled
-} from '@element-plus/icons-vue'
+import {User, Timer, Calendar, ChatLineRound, Delete, ArrowDown, ArrowRight} from '@element-plus/icons-vue'
 import {userInfoStore} from "@/stores/userInfo.js";
-import {themeStore} from "@/stores/theme.js";
 import avatar from "@/assets/defaultLogo.jpg";
 import {
   addCommentService,
@@ -19,10 +14,11 @@ import {publicDataStore} from "@/stores/publicData.js";
 import router from "@/router/index.js";
 import {formatDate} from "@/utils/date.js";
 import TopArticlesList from "@/components/TopArticlesList.vue";
-import NotificationBell from "@/components/NotificationBell.vue";
 import AuthorCard from "@/components/AuthorCard.vue";
 import ReportButton from "@/components/ReportButton.vue";
-import {goPersonalCenter, logout as doLogout} from "@/utils/auth.js";
+import PublicLayout from "@/components/PublicLayout.vue";
+import ArticleInteractButtons from "@/components/ArticleInteractButtons.vue";
+import UserTypeTag from "@/components/UserTypeTag.vue";
 import {searchConditions} from "@/stores/searchConditions.js";
 import {getSiteFeatures} from "@/api/site.js";
 import {renderMathIn} from "@/utils/mathRender.js";
@@ -36,7 +32,7 @@ import {
   unlikeArticleService
 } from "@/api/interaction.js";
 import {useActionGuard} from "@/utils/actionGuard.js";
-import {ROLE, ROLE_LABELS, ROLE_TAG_TYPES} from "@/constants/role.js";
+import {ROLE} from "@/constants/role.js";
 import {COMMENT_MAX_LENGTH} from "@/constants/limits.js";
 
 const props = defineProps(["id"])
@@ -388,13 +384,6 @@ const getTopArticles = async () => {
   }
 }
 
-const switchCommand = (command) => {
-  if (command === "profile") goPersonalCenter()
-  else if (command === "logout") {
-    doLogout()
-  }
-}
-
 // ---- 点赞 / 收藏：先改界面再发请求，失败回滚；请求在飞时按钮置灰 + loading ----
 const openLoginGuide = (action) => {
   const target = {name: 'Login', query: {redirect: router.currentRoute.value.fullPath}}
@@ -489,71 +478,9 @@ const pushSearch = (type) => {
     <!-- 阅读进度：按正文区间算，本文读完到 100% -->
     <div v-if="!loading && readingProgress > 0" class="reading-progress"
          :style="{width: (readingProgress * 100) + '%'}"></div>
-    <el-header class="custom-header">
-      <div class="logo-area" v-if="logoEnabled" @click="router.push({name: 'PublicHome'})">
-        <div class="logo-img"></div>
-      </div>
-      <div class="spacer-div"></div>
-      <div class="search-section">
-        <div class="search-input-composite">
-          <div class="search-type-segmented">
-            <span :class="{ active: String(searchCondition.searchType) !== '1' }"
-                  @click="searchCondition.searchType = 0">标题</span>
-            <span :class="{ active: String(searchCondition.searchType) === '1' }"
-                  @click="searchCondition.searchType = 1">作者</span>
-          </div>
-          <el-input v-model="searchCondition.search" placeholder="搜索感兴趣的内容..." :prefix-icon="Search"
-                    class="custom-search" @keyup.enter="pushSearch(0)"/>
-        </div>
-        <el-button :icon="Search" circle @click="pushSearch(0)"/>
-        <el-tooltip
-            class="box-item"
-            effect="light"
-            :content="themeStore().isDark ? '切换亮色模式' : '切换暗黑模式'"
-            placement="bottom"
-        >
-          <el-button :icon="themeStore().isDark ? Sunny : Moon" circle @click="themeStore().toggleTheme"/>
-        </el-tooltip>
-        <!-- 站内通知：与门户页一致，放在按钮组里、复用圆形按钮样式（未登录不显示）-->
-        <el-tooltip
-            v-if="isLogin && userInfoStore().sessionReady"
-            class="box-item"
-            effect="light"
-            content="通知"
-            placement="bottom"
-        >
-          <NotificationBell v-slot="{ open }">
-            <el-button :icon="Bell" circle @click="open"/>
-          </NotificationBell>
-        </el-tooltip>
-      </div>
-      <div class="spacer-div"></div>
-      <div class="user-area-wrapper">
-        <div class="user-action">
-          <el-button v-if="!isLogin" type="primary" plain round @click="router.push({name: 'Login'})">登录</el-button>
-          <el-dropdown v-else placement="bottom-end" @command="switchCommand">
-            <span class="el-dropdown__box">
-              <span class="welcome-text">欢迎回来！
-                <span class="username">{{ userInfoStore().nickname || "匿名用户" }}</span>
-                <el-tag size="small" v-if="ROLE_LABELS[userInfoStore().type]" round
-                        :type="ROLE_TAG_TYPES[userInfoStore().type]"
-                        style="margin-bottom: 2px" disable-transitions>{{ ROLE_LABELS[userInfoStore().type] }}</el-tag>
-              </span>
-              <el-avatar :size="36" :src="userInfoStore().userPicThumbSrc || avatar"/>
-              <el-icon class="arrow"><CaretBottom/></el-icon>
-            </span>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="profile" :icon="User">个人中心</el-dropdown-item>
-                <el-dropdown-item command="logout" :icon="SwitchButton">退出登录</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
-      </div>
-    </el-header>
-
-    <el-container class="outer-container">
+    <PublicLayout v-model:search="searchCondition.search" v-model:search-type="searchCondition.searchType"
+                  :logo-enabled="logoEnabled" :site-name="siteName"
+                  @search="pushSearch(0)">
       <el-container class="main-wrapper">
         <el-main class="article-container" v-loading="loading">
           <div class="content-card-wrapper" v-if="articleInfo">
@@ -581,31 +508,11 @@ const pushSearch = (type) => {
                 </div>
                 <div class="header-actions">
                   <div class="interact-actions">
-                    <el-button class="interact-btn like-btn" :class="{active: articleInfo.liked}" round
-                               :loading="busyKey === 'like'" :disabled="busyKey != null"
-                               @click="toggleLike">
-                      <template #icon>
-                        <el-icon class="interact-icon">
-                          <svg viewBox="0 0 24 24" :fill="articleInfo.liked ? 'currentColor' : 'none'" stroke="currentColor"
-                               :stroke-width="articleInfo.liked ? 1.2 : 1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M7 10v12H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1h3z"/>
-                            <path d="M7 10l4.2-6.6a1.6 1.6 0 0 1 2.9.9V9h4.6a2 2 0 0 1 2 2.4l-1.3 7.6A2 2 0 0 1 17.4 21H7"/>
-                          </svg>
-                        </el-icon>
-                      </template>
-                      {{ articleInfo.liked ? '已赞' : '点赞' }} {{ articleInfo.likeCount ?? 0 }}
-                    </el-button>
-                    <el-button class="interact-btn fav-btn" :class="{active: articleInfo.favorited}" round
-                               :loading="busyKey === 'favorite'" :disabled="busyKey != null"
-                               @click="toggleFavorite">
-                      <template #icon>
-                        <el-icon class="interact-icon">
-                          <StarFilled v-if="articleInfo.favorited"/>
-                          <Star v-else/>
-                        </el-icon>
-                      </template>
-                      {{ articleInfo.favorited ? '已收藏' : '收藏' }} {{ articleInfo.favoriteCount ?? 0 }}
-                    </el-button>
+                    <ArticleInteractButtons :liked="articleInfo.liked" :like-count="articleInfo.likeCount"
+                                            :favorited="articleInfo.favorited"
+                                            :favorite-count="articleInfo.favoriteCount"
+                                            :busy-key="busyKey"
+                                            @like="toggleLike" @favorite="toggleFavorite"/>
                   </div>
                   <div class="header-report">
                     <ReportButton target-type="article" :target-id="props.id" :owner-id="articleInfo.createUser"
@@ -625,31 +532,11 @@ const pushSearch = (type) => {
             <div class="article-end-interact">
               <span class="end-interact-tip">如果觉得这篇文章有收获，不妨留个印记</span>
               <div class="end-interact-btns">
-                <el-button class="interact-btn like-btn is-large" :class="{active: articleInfo.liked}" round
-                           :loading="busyKey === 'like'" :disabled="busyKey != null"
-                           @click="toggleLike">
-                  <template #icon>
-                    <el-icon class="interact-icon">
-                      <svg viewBox="0 0 24 24" :fill="articleInfo.liked ? 'currentColor' : 'none'" stroke="currentColor"
-                           :stroke-width="articleInfo.liked ? 1.2 : 1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M7 10v12H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1h3z"/>
-                        <path d="M7 10l4.2-6.6a1.6 1.6 0 0 1 2.9.9V9h4.6a2 2 0 0 1 2 2.4l-1.3 7.6A2 2 0 0 1 17.4 21H7"/>
-                      </svg>
-                    </el-icon>
-                  </template>
-                  {{ articleInfo.liked ? '已赞' : '点赞' }} {{ articleInfo.likeCount ?? 0 }}
-                </el-button>
-                <el-button class="interact-btn fav-btn is-large" :class="{active: articleInfo.favorited}" round
-                           :loading="busyKey === 'favorite'" :disabled="busyKey != null"
-                           @click="toggleFavorite">
-                  <template #icon>
-                    <el-icon class="interact-icon">
-                      <StarFilled v-if="articleInfo.favorited"/>
-                      <Star v-else/>
-                    </el-icon>
-                  </template>
-                  {{ articleInfo.favorited ? '已收藏' : '收藏' }} {{ articleInfo.favoriteCount ?? 0 }}
-                </el-button>
+                <ArticleInteractButtons large :liked="articleInfo.liked" :like-count="articleInfo.likeCount"
+                                        :favorited="articleInfo.favorited"
+                                        :favorite-count="articleInfo.favoriteCount"
+                                        :busy-key="busyKey"
+                                        @like="toggleLike" @favorite="toggleFavorite"/>
               </div>
             </div>
 
@@ -735,8 +622,8 @@ const pushSearch = (type) => {
           <AuthorCard :info="writerInfo" :loading="writerLoading" default-name="文迹作者" contact-prefix="联系作者："
                       header-bg="linear-gradient(135deg, #35736e 0%, #2c4c5e 100%)">
             <template #role>
-              <el-tag size="small" v-if="writerInfo.type === ROLE.MASTER" type="danger" disable-transitions>{{ ROLE_LABELS[ROLE.MASTER] }}</el-tag>
-              <el-tag size="small" v-else type="warning" disable-transitions>{{ ROLE_LABELS[ROLE.AUTHOR] }}</el-tag>
+              <UserTypeTag v-if="writerInfo.type === ROLE.MASTER" :type="writerInfo.type" tag-type="danger"/>
+              <UserTypeTag v-else :type="writerInfo.type" tag-type="warning"/>
             </template>
             <template #actions>
               <ReportButton target-type="user" :target-id="writerInfo.id" :owner-id="writerInfo.id"
@@ -747,9 +634,7 @@ const pushSearch = (type) => {
           <TopArticlesList :articles="topArticles" :loading="topArticleLoading"/>
         </el-aside>
       </el-container>
-
-      <el-footer class="custom-footer">© {{ new Date().getFullYear() }} {{ siteName }} · MIT License</el-footer>
-    </el-container>
+    </PublicLayout>
   </div>
 </template>
 
@@ -768,128 +653,6 @@ const pushSearch = (type) => {
     background: linear-gradient(90deg, var(--at-celadon, #35736e), var(--at-celadon-dark, #1f5c5a));
     z-index: 200;
     transition: width 0.12s linear;
-  }
-
-  .outer-container {
-    margin: 0 auto;
-    padding: 0 20px;
-    max-width: 1450px;
-  }
-
-  // Header 样式补全
-  .custom-header {
-    background: var(--at-bg-header);
-    height: 80px !important;
-    display: flex;
-    align-items: center;
-    border-bottom: 1px solid var(--at-border-warm);
-    box-shadow: 0 2px 12px rgba(44, 42, 38, 0.04);
-    z-index: 100;
-    position: fixed;
-    width: 100%;
-
-    .logo-area {
-      display: flex;
-      align-items: center;
-      height: 100%;
-      cursor: pointer;
-
-      .logo-img {
-        width: 120px;
-        height: 100%;
-        background: url('@/assets/logo.png') no-repeat center / 120px auto;
-        margin-bottom: 5px;
-      }
-    }
-
-    .spacer-div {
-      flex: 1;
-    }
-
-    .search-input-composite {
-      display: flex;
-      align-items: center;
-      background: var(--at-bg-tint);
-      border: 1px solid var(--at-border-warm);
-      border-radius: 20px;
-      padding: 3px 10px 3px 4px;
-      height: 36px;
-      width: 350px;
-      transition: all 0.2s;
-
-      &:focus-within {
-        background: var(--at-bg-card);
-        border-color: var(--at-celadon);
-        box-shadow: 0 0 0 2px rgba(43, 122, 120, 0.12);
-      }
-    }
-
-    .search-type-segmented {
-      display: inline-flex;
-      background: rgba(44, 42, 38, 0.055);
-      border-radius: 16px;
-      padding: 2px;
-      margin-right: 4px;
-      flex-shrink: 0;
-
-      span {
-        font-size: 12px;
-        padding: 3px 10px;
-        border-radius: 14px;
-        color: var(--at-text-regular);
-        cursor: pointer;
-        user-select: none;
-        transition: all 0.18s;
-        line-height: 1.25;
-
-        &.active {
-          background: var(--at-bg-card);
-          color: var(--at-celadon);
-          font-weight: 600;
-          box-shadow: 0 1px 2px rgba(44, 42, 38, 0.08);
-        }
-      }
-    }
-
-    .custom-search {
-      flex: 1;
-
-      :deep(.el-input__wrapper) {
-        border-radius: 20px;
-        background-color: transparent !important;
-        box-shadow: none !important;
-        padding: 0 6px;
-      }
-    }
-
-    .search-section {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-shrink: 0;
-    }
-
-    .user-area-wrapper {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      min-width: 260px;
-      flex-shrink: 0;
-
-      .welcome-text {
-        font-size: 15px;
-        text-align: right;
-        color: var(--at-text-regular);
-        white-space: nowrap;
-
-        .username {
-          color: var(--at-text-main);
-          font-weight: 600;
-          padding: 0 5px 0 2px;
-          text-align: center;
-        }
-      }
-    }
   }
 
   .main-wrapper {
@@ -960,49 +723,6 @@ const pushSearch = (type) => {
           display: flex;
           align-items: center;
           gap: 8px;
-        }
-      }
-
-      /* 顶部 meta 栏与文末收尾栏共用同一套赞 / 藏胶囊按钮样式 */
-      .interact-btn {
-        height: 28px;
-        padding: 0 12px;
-        font-size: 12.5px;
-        color: var(--at-text-regular);
-        background: var(--at-bg-card);
-        border-color: var(--at-border-warm);
-        transition: color 0.18s, border-color 0.18s, background-color 0.18s;
-
-        & + .interact-btn {
-          margin-left: 0;
-        }
-
-        &.is-large {
-          height: 36px;
-          padding: 0 20px;
-          font-size: 13.5px;
-        }
-
-        &:hover:not(.is-disabled) {
-          color: var(--at-celadon);
-          border-color: var(--at-celadon);
-          background: var(--at-bg-card);
-        }
-
-        &.active:not(.is-loading) .interact-icon {
-          animation: interact-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-
-        &.active.like-btn:not(.is-disabled) {
-          color: var(--at-celadon);
-          border-color: var(--at-celadon);
-          background: var(--at-celadon-tag-bg);
-        }
-
-        &.active.fav-btn:not(.is-disabled) {
-          color: var(--at-fav-active-color);
-          border-color: var(--at-fav-active-color);
-          background: var(--at-fav-active-bg);
         }
       }
 
@@ -1331,78 +1051,11 @@ const pushSearch = (type) => {
     }
   }
 
-  .custom-footer {
-    text-align: center;
-    color: var(--at-text-secondary);
-    font-size: 13px;
-    padding: 30px 0;
-  }
 }
-
-
 
 // ========== 移动端适配 (宽度 ≤ 768px) ==========
 @media (max-width: 768px) {
   .front-layout {
-    .custom-header {
-      height: auto !important;
-      min-height: 70px;
-      padding: 10px 12px;
-      flex-wrap: wrap;
-      margin-bottom: 0;
-
-      .logo-area {
-        flex-shrink: 0;
-        min-width: 80px;
-        margin-right: auto;
-
-        .logo-img {
-          width: 60px;
-          height: 30px;
-          background: url('@/assets/logo.png') no-repeat center / cover;
-        }
-      }
-
-      .spacer-div {
-        display: none;
-      }
-
-      .search-section {
-        order: 3;
-        width: 100%;
-        margin-top: 12px;
-        gap: 8px;
-
-        .search-input-composite {
-          flex: 1;
-          width: auto;
-        }
-
-        .el-button {
-          padding: 8px;
-        }
-      }
-
-      .user-area-wrapper {
-        min-width: auto;
-        flex-shrink: 1;
-        gap: 8px;
-
-        .welcome-text {
-          display: inline-flex;
-          align-items: center;
-          font-size: 13px;
-
-          .username {
-            max-width: 80px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            vertical-align: bottom;
-          }
-        }
-      }
-    }
-
     .main-wrapper {
       margin-top: 130px; // 减小头部固定间距
       flex-direction: column; // 右侧边栏下移
@@ -1492,21 +1145,6 @@ const pushSearch = (type) => {
       }
     }
 
-    .custom-footer {
-      padding: 20px 0;
-    }
-  }
-}
-
-@keyframes interact-pop {
-  0% {
-    transform: scale(1);
-  }
-  45% {
-    transform: scale(1.24);
-  }
-  100% {
-    transform: scale(1);
   }
 }
 </style>

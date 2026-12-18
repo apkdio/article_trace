@@ -1,29 +1,22 @@
 <script setup>
 import {computed, onMounted, ref} from 'vue'
-import {Search, View, SwitchButton, CaretBottom, User, Refresh, Timer, Bell, Sunny, Moon} from '@element-plus/icons-vue'
+import {View, User, Timer} from '@element-plus/icons-vue'
 import {userInfoStore} from "@/stores/userInfo.js";
-import {themeStore} from "@/stores/theme.js";
-import avatar from "@/assets/defaultLogo.jpg";
 import cover from "@/assets/defaultCover.jpg"
 import {getPublicArticlesService} from "@/api/article.js";
 import {publicDataStore} from "@/stores/publicData.js";
-import router from "@/router/index.js";
-import {goPersonalCenter, logout as doLogout} from "@/utils/auth.js";
 import {searchConditions} from "@/stores/searchConditions.js";
 import AgentChat from "@/components/AgentChat.vue";
-import NotificationBell from "@/components/NotificationBell.vue";
+import PublicLayout from "@/components/PublicLayout.vue";
 import {formatDate} from "@/utils/date.js";
 import TopArticlesList from "@/components/TopArticlesList.vue";
 import AuthorCard from "@/components/AuthorCard.vue";
 import {getSiteFeatures} from "@/api/site.js";
-import {ROLE_LABELS, ROLE_TAG_TYPES} from "@/constants/role.js";
 import {notifyApiError} from "@/utils/requestError.js";
 import {useRequestSeq} from "@/utils/useRequestSeq.js";
 
 const loading = ref(true)
 const topArticleLoading = ref(true)
-// 登录态跟随统一 store，401/登出清理后自动收起用户区
-const isLogin = computed(() => Boolean(userInfoStore().id))
 const pageSize = ref(10)
 const pageNum = ref(1)
 const total = ref()
@@ -142,16 +135,6 @@ const onCurrentChange = (num) => {
   }, 100)
 }
 
-const switchCommand = (command) => {
-  switch (command) {
-    case "profile":
-      goPersonalCenter()
-      break;
-    case "logout":
-      doLogout()
-      break;
-  }
-}
 const clearInf = () => {
   searchCondition.value = {
     categoryId: null,
@@ -206,95 +189,9 @@ const searchArticleInWriter = (nickName) => {
 </script>
 <template>
   <div class="front-layout">
-    <el-header class="custom-header">
-      <div class="logo-area" v-if="logoEnabled" @click="router.push({name: 'PublicHome'})">
-        <div class="logo-img"></div>
-      </div>
-      <div class="spacer-div"></div>
-      <div class="search-section">
-        <div class="search-input-composite">
-          <div class="search-type-segmented">
-            <span :class="{ active: String(searchCondition.searchType) !== '1' }"
-                  @click="searchCondition.searchType = 0">标题</span>
-            <span :class="{ active: String(searchCondition.searchType) === '1' }"
-                  @click="searchCondition.searchType = 1">作者</span>
-          </div>
-          <el-input
-              v-model="searchCondition.search"
-              placeholder="搜索感兴趣的内容..."
-              :prefix-icon="Search"
-              class="custom-search"
-              @keyup.enter="searchArticles"
-          />
-        </div>
-        <el-tooltip
-            class="box-item"
-            effect="light"
-            content="搜索"
-            placement="bottom"
-        >
-          <el-button :icon="Search" circle @click="searchArticles"/>
-        </el-tooltip>
-        <el-tooltip
-            class="box-item"
-            effect="light"
-            content="重置"
-            placement="bottom"
-        >
-          <el-button :icon="Refresh" circle @click="clearInf"/>
-        </el-tooltip>
-        <el-tooltip
-            class="box-item"
-            effect="light"
-            :content="themeStore().isDark ? '切换亮色模式' : '切换暗黑模式'"
-            placement="bottom"
-        >
-          <el-button :icon="themeStore().isDark ? Sunny : Moon" circle @click="themeStore().toggleTheme"/>
-        </el-tooltip>
-        <!--
-          站内通知：放在按钮组里、复用圆形按钮样式。
-          不放在用户名旁边，是为了避免昵称过长时把铃铛挤错位。
-        -->
-        <el-tooltip
-            v-if="isLogin && userInfoStore().sessionReady"
-            class="box-item"
-            effect="light"
-            content="通知"
-            placement="bottom"
-        >
-          <NotificationBell v-slot="{ open }">
-            <el-button :icon="Bell" circle @click="open"/>
-          </NotificationBell>
-        </el-tooltip>
-      </div>
-
-      <div class="spacer-div"></div>
-
-      <div class="user-area-wrapper">
-        <div class="user-action">
-          <el-button v-if="!isLogin" type="primary" plain round @click="router.push({name: 'Login'})">登录</el-button>
-          <el-dropdown placement="bottom-end" v-if="isLogin" @command="switchCommand">
-            <span class="el-dropdown__box">
-              <span class="welcome-text">欢迎回来！
-                <span class="username">{{ userInfoStore().nickname ? userInfoStore().nickname : "匿名用户" }}</span>
-                <el-tag size="small" v-if="ROLE_LABELS[userInfoStore().type]" round style="margin-bottom: 2px"
-                        :type="ROLE_TAG_TYPES[userInfoStore().type]"
-                        disable-transitions>{{ ROLE_LABELS[userInfoStore().type] }}</el-tag>
-              </span>
-              <el-avatar :size="36" :src="userInfoStore().userPicThumbSrc || avatar"/>
-              <el-icon class="arrow"><CaretBottom/></el-icon>
-            </span>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="profile" :icon="User">个人中心</el-dropdown-item>
-                <el-dropdown-item command="logout" :icon="SwitchButton">退出登录</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
-      </div>
-    </el-header>
-    <el-container class="outer-container">
+    <PublicLayout v-model:search="searchCondition.search" v-model:search-type="searchCondition.searchType"
+                  :logo-enabled="logoEnabled" :site-name="siteName" show-reset
+                  @search="searchArticles" @reset="clearInf">
       <el-container class="main-wrapper">
         <el-main class="article-container" v-loading="loading" element-loading-text="正在加载文章...">
           <div class="content-card-wrapper">
@@ -359,11 +256,7 @@ const searchArticleInWriter = (nickName) => {
           <TopArticlesList :articles="topArticles" :loading="topArticleLoading"/>
         </el-aside>
       </el-container>
-
-      <el-footer class="custom-footer">
-        © {{ new Date().getFullYear() }} {{ siteName }} · MIT License
-      </el-footer>
-    </el-container>
+    </PublicLayout>
     <!-- 放在 .front-layout 里面：组件必须是单根，否则页面级 <transition> 不生效 -->
     <AgentChat/>
   </div>
@@ -373,126 +266,6 @@ const searchArticleInWriter = (nickName) => {
 .front-layout {
   min-height: 100vh;
   background-color: var(--at-bg-page);
-
-  .outer-container {
-    margin: 0 auto;
-    padding: 0 20px;
-    max-width: 1450px;
-  }
-
-  // Header 样式
-  .custom-header {
-    background: var(--at-bg-header);
-    height: 80px !important;
-    display: flex;
-    align-items: center;
-    box-sizing: border-box;
-    border-bottom: 1px solid var(--at-border-warm);
-    box-shadow: 0 2px 12px rgba(44, 42, 38, 0.04);
-    margin-bottom: 20px;
-    z-index: 100;
-    position: fixed;
-    width: 100%;
-
-    .logo-area {
-      display: flex;
-      height: 100%;
-
-      &:hover {
-        cursor: pointer
-      }
-
-      .logo-img {
-        width: 120px;
-        background: url('@/assets/logo.png') no-repeat center / 120px auto;
-        margin-bottom: 5px;
-      }
-
-      .logo-text {
-        font-size: 20px;
-        font-weight: bold;
-        color: var(--at-celadon);
-      }
-    }
-
-    .spacer-div {
-      flex: 1;
-    }
-
-    .welcome-text {
-      font-size: 15px;
-      text-align: right;
-      color: var(--at-text-regular);
-      white-space: nowrap;
-    }
-
-    .search-input-composite {
-      display: flex;
-      align-items: center;
-      background: var(--at-bg-tint);
-      border: 1px solid var(--at-border-warm);
-      border-radius: 20px;
-      padding: 3px 10px 3px 4px;
-      height: 36px;
-      width: 350px;
-      transition: all 0.2s;
-
-      &:focus-within {
-        background: var(--at-bg-card);
-        border-color: var(--at-celadon);
-        box-shadow: 0 0 0 2px rgba(43, 122, 120, 0.12);
-      }
-    }
-
-    .search-type-segmented {
-      display: inline-flex;
-      background: rgba(44, 42, 38, 0.055);
-      border-radius: 16px;
-      padding: 2px;
-      margin-right: 4px;
-      flex-shrink: 0;
-
-      span {
-        font-size: 12px;
-        padding: 3px 10px;
-        border-radius: 14px;
-        color: var(--at-text-regular);
-        cursor: pointer;
-        user-select: none;
-        transition: all 0.18s;
-        line-height: 1.25;
-
-        &.active {
-          background: var(--at-bg-card);
-          color: var(--at-celadon);
-          font-weight: 600;
-          box-shadow: 0 1px 2px rgba(44, 42, 38, 0.08);
-        }
-      }
-    }
-
-    .custom-search {
-      flex: 1;
-
-      :deep(.el-input__wrapper) {
-        border-radius: 20px;
-        background-color: transparent !important;
-        box-shadow: none !important;
-        padding: 0 6px;
-      }
-    }
-
-    .user-profile {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-
-      .welcome-text {
-        font-size: 14px;
-        color: var(--at-text-regular);
-      }
-    }
-  }
 
   .main-wrapper {
     margin-top: 100px;
@@ -609,51 +382,7 @@ const searchArticleInWriter = (nickName) => {
     display: flex;
     gap: 20px;
     flex-direction: column;
-
-
   }
-
-  .username {
-    color: var(--at-text-main);
-    text-align: center;
-    font-weight: 600;
-    padding: 0 5px 0 2px;
-  }
-
-  .custom-footer {
-    text-align: center;
-    color: var(--at-text-secondary);
-    font-size: 13px;
-    padding-top: 10px;
-    padding-bottom: 5px;
-  }
-
-  .el-footer {
-    --el-footer-height: null;
-  }
-}
-
-.search-section {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0; /* 禁止搜索框被挤窄 */
-}
-
-.user-area-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  min-width: 260px; /* 重要：给它一个足够的最小宽度，涵盖欢迎语+头像的宽度 */
-  flex-shrink: 0; /* 禁止容器被压缩 */
-}
-
-
-
-.user-action {
-  display: flex;
-  align-items: center;
-  width: auto; /* 去掉之前的固定 70px，由 wrapper 统一控制 */
 }
 
 .category-info {
@@ -663,65 +392,10 @@ const searchArticleInWriter = (nickName) => {
   margin-bottom: 6px;
   border-bottom: 1px solid var(--at-divider-warm);
 }
+
 // ========== 移动端适配 (宽度 ≤ 768px) ==========
 @media (max-width: 768px) {
   .front-layout {
-    .custom-header {
-      height: auto !important;           // 取消固定高度
-      min-height: 70px;
-      padding: 10px 12px;
-      flex-wrap: wrap;                  // 允许换行
-      margin-bottom: 0;                 // 取消底部间距（因为下面有主容器的margin-top）
-
-      .logo-area {
-        margin-right: auto;
-        .logo-img {
-          width: 60px;
-          height: 30px;
-          background: url('@/assets/logo.png') no-repeat center / cover;
-        }
-      }
-
-      .spacer-div {
-        display: none;                  // 隐藏占位符
-      }
-
-      .search-section {
-        order: 3;                       // 把搜索区域放到最下面
-        width: 100%;
-        margin-top: 12px;
-        gap: 8px;
-
-        .search-input-composite {
-          flex: 1;
-          width: auto;
-        }
-
-        .el-button {
-          padding: 8px;                // 缩小按钮内边距
-        }
-      }
-
-      .user-area-wrapper {
-        min-width: auto;
-        flex-shrink: 1;
-        gap: 8px;
-
-        .welcome-text {
-          display: inline-flex;
-          align-items: center;
-          font-size: 13px;
-          .username {
-            display: inline-block;
-            max-width: 80px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            vertical-align: bottom;
-          }
-        }
-      }
-    }
-
     .main-wrapper {
       margin-top: 130px;                // 减小顶部间距（原为100px）
       flex-direction: column;
@@ -793,14 +467,7 @@ const searchArticleInWriter = (nickName) => {
       .right-sidebar {
         width: 100%;
         gap: 16px;
-
-
       }
-    }
-
-    .custom-footer {
-      font-size: 12px;
-      padding: 20px 0 10px;
     }
   }
 }

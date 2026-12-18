@@ -48,7 +48,13 @@ article_trace_front/
     │   └── *.jpg / *.png           #   封面/Logo/背景图
     ├── components/                 # 公共组件
     │   ├── UserLayout.vue          #   用户中心布局（侧边栏 + header）
-    │   ├── UserTypeTag.vue         #   角色标签（站长/作者/读者）
+    │   ├── PublicLayout.vue        #   公共页外壳（Header + 居中内容容器 + 页脚）
+    │   ├── PublicHeader.vue        #   公共页顶栏（Logo / 搜索 / 重置 / 主题 / 铃铛 / 用户菜单）
+    │   ├── UserMenu.vue            #   用户下拉菜单（公共页与后台布局共用）
+    │   ├── SearchTypeInput.vue     #   标题/作者分段搜索输入框（首页 / 详情 / 收藏共用）
+    │   ├── ArticleInteractButtons.vue # 文章点赞 / 收藏胶囊按钮（顶部与文末共用）
+    │   ├── LikeIcon.vue            #   点赞手绘 SVG（详情按钮与收藏卡片共用）
+    │   ├── UserTypeTag.vue         #   角色标签（站长/作者/读者，支持账号管理配色变体）
     │   ├── PageHeader.vue          #   页面标题栏
     │   ├── StatCard.vue            #   统计卡片
     │   ├── TopArticlesList.vue     #   热门文章榜

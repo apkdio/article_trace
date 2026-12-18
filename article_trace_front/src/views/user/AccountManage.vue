@@ -11,6 +11,7 @@ import {confirmDeleteAccount, promptMasterPassword} from "@/utils/confirm.js";
 import {errorText} from "@/utils/errorText.js";
 import {notifyApiError} from "@/utils/requestError.js";
 import PageHeader from "@/components/PageHeader.vue";
+import UserTypeTag from "@/components/UserTypeTag.vue";
 import StatCard from "@/components/StatCard.vue";
 
 const {
@@ -109,10 +110,11 @@ const changeUserType = (id, type) => {
 
           <el-table-column label="权限角色" width="120">
             <template #default="{ row }">
-              <el-tag v-if="row.type === ROLE.MASTER" effect="dark" type="danger" border-radius="4" disable-transitions>{{ ROLE_LABELS[ROLE.MASTER] }}
-              </el-tag>
-              <el-tag v-else-if="row.type === ROLE.AUTHOR" effect="light" type="primary" disable-transitions>{{ ROLE_LABELS[ROLE.AUTHOR] }}</el-tag>
-              <el-tag v-else type="info" plain disable-transitions>{{ ROLE_LABELS[ROLE.READER] }}</el-tag>
+              <UserTypeTag v-if="row.type === ROLE.MASTER" :type="row.type" effect="dark"
+                           tag-type="danger" style="border-radius: 4px"/>
+              <UserTypeTag v-else-if="row.type === ROLE.AUTHOR" :type="row.type" effect="light"
+                           tag-type="primary"/>
+              <UserTypeTag v-else :type="row.type" plain/>
             </template>
           </el-table-column>
 
