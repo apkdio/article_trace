@@ -1,0 +1,62 @@
+article_trace_front/src/views/public/MyFavorites.vue
+  s_ab74ea15e793d1::t_f0df7dbf303b1c 181
+  s_ab74ea15e793d1::t_2cc1a508e3fec0 9
+article_trace_front/src/views/article/ArticleManage.vue
+  s_ab74ea15e793d1::t_e2091f3f65e18e 48
+  s_ab74ea15e793d1::t_bfc9f2c981d6c4 955
+article_trace_front/src/views/public/articleInfo.vue
+  s_ab74ea15e793d1::t_34fdc6d220bcf0 569
+  s_ab74ea15e793d1::t_acc0fb2337a637 20
+article_trace_front/src/views/user/ReportManage.vue
+  s_ab74ea15e793d1::t_e4e8bf9a223279 3,8-9,11-12,33-36,41-45,57-62,64-71,74-97,123,183-184
+article_trace_front/README.md
+  s_ab74ea15e793d1::t_bc9dbfdb5292be 89-90
+  s_ab74ea15e793d1::t_ac9533c4c8ce4b 58-60
+article_trace_front/src/components/NotificationBell.vue
+  s_ab74ea15e793d1::t_d28002c6c801e7 12
+  s_ab74ea15e793d1::t_818eecd9cf8a68 215
+article_trace_front/src/components/review/ProfileReviewPanel.vue
+  s_ab74ea15e793d1::t_74db03b03aad36 5-8,26-29,34,39-57,87,131-132
+article_trace_front/src/components/AppPagination.vue
+  s_ab74ea15e793d1::t_435050e9023c39 26-27
+  s_ab74ea15e793d1::t_ce9d47357b4805 1-12,14-25,28-31
+  s_ab74ea15e793d1::t_63bebf40ad26de 13
+article_trace_front/src/components/UserCell.vue
+  s_ab74ea15e793d1::t_8ab65d7ed75da7 1-31
+article_trace_front/src/views/user/AccountManage.vue
+  s_ab74ea15e793d1::t_226d46e7ec2857 178
+  s_ab74ea15e793d1::t_2f361996609a2d 15
+article_trace_front/src/views/public/publicHome.vue
+  s_ab74ea15e793d1::t_0df2c915e29293 237
+  s_ab74ea15e793d1::t_786c37f570b4eb 11
+article_trace_front/src/components/review/AuthorApplyPanel.vue
+  s_ab74ea15e793d1::t_6c994e6fc7f176 5-8,28,30,35,38-56,71,93-94
+article_trace_front/src/components/review/ArticleReviewPanel.vue
+  s_ab74ea15e793d1::t_8c25fc33b2ed45 17,19
+  s_ab74ea15e793d1::t_c83d8dc7bf0d49 47,56
+  s_ab74ea15e793d1::t_1695f05500cfab 265-266
+article_trace_front/src/components/review/ReviewPager.vue
+  s_ab74ea15e793d1::t_20881f7ab627b3 1-31
+article_trace_front/src/views/user/AvatarReview.vue
+  s_ab74ea15e793d1::t_09e94a33cc314a 6-9,26-29,34,36-55,96,134-135
+article_trace_front/src/utils/useReviewList.js
+  s_ab74ea15e793d1::t_56db8f33fee413 1-28
+article_trace_front/src/utils/useReviewActions.js
+  s_ab74ea15e793d1::t_a88e54fa1a49f0 1-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "d54f46d39086935f67f9500532cf4716cece3d2d",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
