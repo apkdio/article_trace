@@ -1,0 +1,119 @@
+article_trace_front/src/views/user/ReportManage.vue
+  s_ab74ea15e793d1::t_7ae0a089af6ed2 143-144
+  s_ab74ea15e793d1::t_5e63358357b947 13
+  s_ab74ea15e793d1::t_55ffc6b95f9651 159
+article_trace_front/src/components/ImageCropper.vue
+  s_ab74ea15e793d1::t_cabd3cc0684d75 4
+  s_ab74ea15e793d1::t_1f39bb020b0949 591
+  s_ab74ea15e793d1::t_b9eaf0248c425e 607
+  s_ab74ea15e793d1::t_64f1174e1f9dc9 76
+  s_ab74ea15e793d1::t_ba414bc3da1796 203
+  s_ab74ea15e793d1::t_d719a8815ded15 33
+article_trace_front/src/views/public/articleInfo.vue
+  s_ab74ea15e793d1::t_dfc052d1e1640e 566
+  s_ab74ea15e793d1::t_0c5eef490be324 596
+  s_ab74ea15e793d1::t_1aab2117f063fc 622
+article_trace_front/README.md
+  s_ab74ea15e793d1::t_3303bc024a4ce5 184
+article_trace_front/src/views/user/home.vue
+  s_ab74ea15e793d1::t_2c4bf817120fec 466
+  s_ab74ea15e793d1::t_c3d1ad6150cdb7 230
+  s_ab74ea15e793d1::t_7e9ba07c833aa2 265
+  s_ab74ea15e793d1::t_e000becd7592e2 7
+  s_ab74ea15e793d1::t_a395ab10525f92 452
+article_trace_front/src/views/article/ArticleManage.vue
+  s_ab74ea15e793d1::t_59526dd2e59551 36
+  s_ab74ea15e793d1::t_09c943448d1799 756
+  s_ab74ea15e793d1::t_17762c9744c69d 1222
+  s_ab74ea15e793d1::t_203b51b2b014ca 1117,1120-1121,1125-1126
+  s_ab74ea15e793d1::t_0c13bdd413b6f5 21
+article_trace_front/src/views/public/login.vue
+  s_ab74ea15e793d1::t_17f41b2cfb1ba1 914-915
+article_trace_front/src/components/PublicHeader.vue
+  s_ab74ea15e793d1::t_248d653b06187a 75
+article_trace_front/src/views/user/AvatarReview.vue
+  s_ab74ea15e793d1::t_1384da1c93bfe3 159
+article_trace_front/src/components/StatCard.vue
+  s_ab74ea15e793d1::t_3b83e4b27bc6f6 35
+  s_ab74ea15e793d1::t_6ba69c320e6d49 48-49,53-54,63-64
+article_trace_front/src/utils/auth.js
+  s_ab74ea15e793d1::t_92fc89e9cc2e83 10-19
+article_trace_front/src/components/NotificationBell.vue
+  s_ab74ea15e793d1::t_e2438f7e8af7f7 300
+article_trace_front/src/views/article/ArticleCategory.vue
+  s_ab74ea15e793d1::t_ebed6edeb1dd87 13
+  s_ab74ea15e793d1::t_d00aef5a1158cb 297,302
+article_trace_front/src/assets/main.scss
+  s_ab74ea15e793d1::t_acc75af2cfe5e3 188-190
+  s_ab74ea15e793d1::t_8026fc14498e95 108-121
+  s_ab74ea15e793d1::t_39be14ac2fe16a 49-62
+  s_ab74ea15e793d1::t_0eef100b91ccc2 217-219,222-223,229-258
+article_trace_front/src/views/user/AccountManage.vue
+  s_ab74ea15e793d1::t_5ddace5d97c8f3 214-215
+  s_ab74ea15e793d1::t_b5bee6d2b93130 5-6
+article_trace_front/src/utils/bodyImages.js
+  s_ab74ea15e793d1::t_8ee9f251e7afce 133
+  s_ab74ea15e793d1::t_e07c66a07562b7 157-170
+article_trace_front/src/views/error.vue
+  s_ab74ea15e793d1::t_e37a58e1661752 92,96
+  s_ab74ea15e793d1::t_4579e0a8472ae0 105
+  s_ab74ea15e793d1::t_d3d2bbd890f5b1 62
+article_trace_front/src/components/TopArticlesList.vue
+  s_ab74ea15e793d1::t_916f07d934d8c4 50
+  s_ab74ea15e793d1::t_18622bdf62ae13 36
+article_trace_front/src/components/editor/TipTapEditor.vue
+  s_ab74ea15e793d1::t_cc9e4104c5b2a9 553,652
+  s_ab74ea15e793d1::t_afb2c33dc848d2 586,648,670
+article_trace_front/src/views/public/AuthorApply.vue
+  s_ab74ea15e793d1::t_e77c9eb9602a16 8
+  s_ab74ea15e793d1::t_97bad3659c7d17 95
+  s_ab74ea15e793d1::t_46163dea9cf2c9 74
+  s_ab74ea15e793d1::t_6599e6ea751f9c 84
+article_trace_front/src/views/user/ReviewCenter.vue
+  s_ab74ea15e793d1::t_abcfe21992e5b5 150
+article_trace_front/src/components/UserLayout.vue
+  s_ab74ea15e793d1::t_33ce8d1d9110f2 202
+article_trace_front/src/components/article/ArticlePreviewDrawer.vue
+  s_ab74ea15e793d1::t_ce92f7cf1b593b 518,520
+  s_ab74ea15e793d1::t_ee356bd3c3d206 307
+article_trace_front/src/components/article/FormulaDialog.vue
+  s_ab74ea15e793d1::t_b4f24cda8950b3 65
+  s_ab74ea15e793d1::t_94defeb7775f58 75
+article_trace_front/src/components/AuthorCard.vue
+  s_ab74ea15e793d1::t_74c2e5f3ab9fd2 49
+article_trace_front/src/views/user/UserLogo.vue
+  s_ab74ea15e793d1::t_bed98b6918fa97 419-420
+  s_ab74ea15e793d1::t_bdc25c3399ce15 12,14
+  s_ab74ea15e793d1::t_85e455f45033d6 32-33
+  s_ab74ea15e793d1::t_1764d0103d4207 132,138
+article_trace_front/src/components/AgentChat.vue
+  s_ab74ea15e793d1::t_3412033603d68a 322
+  s_ab74ea15e793d1::t_cd236444d5f0d1 484,489,494
+  s_ab74ea15e793d1::t_2b8f970deefe8e 466
+  s_ab74ea15e793d1::t_c0428b762d1feb 447,456
+  s_ab74ea15e793d1::t_a1c2f63c7d5cdc 508
+  s_ab74ea15e793d1::t_71eb86216621ab 429,432,437
+  s_ab74ea15e793d1::t_04e9342b1997d3 342,348
+  s_ab74ea15e793d1::t_ee6a538f9b8370 319
+  s_ab74ea15e793d1::t_b795333366986f 415
+article_trace_front/src/components/article/ArticleCommentSection.vue
+  s_ab74ea15e793d1::t_e32102e745c167 130
+article_trace_front/src/views/public/publicHome.vue
+  s_ab74ea15e793d1::t_465078dc02fa73 287
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "f1162e638e374e9e0534bebd005402ecb386764f",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
