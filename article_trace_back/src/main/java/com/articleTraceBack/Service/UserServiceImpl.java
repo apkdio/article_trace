@@ -16,6 +16,7 @@ import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.constant.RedisKeys;
 import com.articleTraceBack.pojo.ProfileApply;
 import com.articleTraceBack.pojo.User;
+import com.articleTraceBack.pojo.WriterInfo;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import io.micrometer.common.util.StringUtils;
@@ -74,23 +75,11 @@ public class UserServiceImpl implements UserService {
         if (user == null) {
             return null;
         }
-        if (!StringUtils.isBlank(user.getUserPic())) {
-            user.setUserPicSrc(rustFsUtil.getPciUrl(user.getUserPic()));
-            user.setUserPicThumbSrc(rustFsUtil.getThumbUrl(user.getUserPic()));
-        } else {
-            user.setUserPicSrc("");
-            user.setUserPicThumbSrc("");
-        }
+        fillPicUrls(user);
         return user;
     }
 
-    @Override
-    public User findUserByNickName(String nickName) {
-        // nickname 无唯一索引，重复时取首条，避免 selectOne 抛 TooManyResultsException
-        User user = userMapper.selectOne(new QueryWrapper<User>().eq("nickname", nickName).last("limit 1"));
-        if (user == null) {
-            return null;
-        }
+    private void fillPicUrls(User user) {
         if (!StringUtils.isBlank(user.getUserPic())) {
             user.setUserPicSrc(rustFsUtil.getPciUrl(user.getUserPic()));
             user.setUserPicThumbSrc(rustFsUtil.getThumbUrl(user.getUserPic()));
@@ -98,7 +87,6 @@ public class UserServiceImpl implements UserService {
             user.setUserPicSrc("");
             user.setUserPicThumbSrc("");
         }
-        return user;
     }
 
     @Override
@@ -300,6 +288,27 @@ public class UserServiceImpl implements UserService {
     @Override
     public int countPublishedArticles(int uid) {
         return articleService.findAllArticlesWithConditions(uid, null, ArticleState.PUBLISHED, null);
+    }
+
+    @Override
+    public WriterInfo findWriterInfoByUsername(String username) {
+        if (StringUtils.isBlank(username)) {
+            return null;
+        }
+        User user = findUserByName(username);
+        if (user == null) {
+            return null;
+        }
+        WriterInfo writer = new WriterInfo();
+        writer.setId(user.getId());
+        writer.setType(user.getType());
+        writer.setWriterPicSrc(user.getUserPicSrc());
+        writer.setWriterPicThumbSrc(user.getUserPicThumbSrc());
+        writer.setPublishCount(countPublishedArticles(user.getId()));
+        writer.setNickName(user.getNickname());
+        writer.setSignature(user.getSignature());
+        writer.setEmail(user.getEmail());
+        return writer;
     }
 
     @Override

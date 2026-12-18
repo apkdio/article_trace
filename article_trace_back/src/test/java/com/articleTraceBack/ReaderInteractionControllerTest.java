@@ -36,6 +36,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -332,6 +333,8 @@ public class ReaderInteractionControllerTest {
         assertEquals(0L, anonymous.getFavoriteCount());
         assertEquals(false, anonymous.getLiked());
         assertEquals(false, anonymous.getFavorited());
+        assertNotNull(anonymous.getWriterInfo(), "详情内联作者资料，前端不再单独请求作者接口");
+        assertEquals(author, anonymous.getWriterInfo().getId());
 
         loginAs(reader, ROLE_READER);
         articleController.like(a.getId());
@@ -341,8 +344,12 @@ public class ReaderInteractionControllerTest {
         assertEquals(1L, mine.getFavoriteCount());
         assertEquals(true, mine.getLiked());
         assertEquals(true, mine.getFavorited());
-        assertEquals(author, objectMapper.valueToTree(mine).get("createUser").asInt(),
-                "详情响应带创建人 id 供前端归属判断");
+        var mineJson = objectMapper.valueToTree(mine);
+        assertFalse(mineJson.has("createUser"), "详情响应不再外露创建人 id");
+        assertFalse(mineJson.has("createUserName"), "详情响应不再外露创建人昵称");
+        assertFalse(mineJson.has("authorUsername"), "内部作者登录名不参与 JSON 输出");
+        assertEquals(author, mineJson.get("writerInfo").get("id").asInt(),
+                "详情通过 writerInfo 提供作者 id");
 
         loginAs(other, ROLE_READER);
         Article others = articleController.getArticleById(a.getId()).getData();

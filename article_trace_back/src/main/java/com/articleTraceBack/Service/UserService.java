@@ -2,13 +2,11 @@ package com.articleTraceBack.Service;
 
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.pojo.User;
+import com.articleTraceBack.pojo.WriterInfo;
 
 
 public interface UserService {
     User findUserByName(String name);
-
-    /** 按昵称查作者（公开页用）；昵称可重复，取首条 */
-    User findUserByNickName(String nickName);
 
     /** 注册；写库失败抛 {@code BusinessException}（唯一键冲突由调用方按 DuplicateKeyException 处理） */
     void userRegister(User user);
@@ -62,6 +60,9 @@ public interface UserService {
     void changeType(int userId, int type);
 
     User findUserById(int userId);
+
+    /** 按登录名组装公开作者卡资料；username 为空或用户不存在返回 null */
+    WriterInfo findWriterInfoByUsername(String username);
 
     /** 按邮箱查用户（找回密码用） */
     User findUserByEmail(String email);

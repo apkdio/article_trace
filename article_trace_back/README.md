@@ -806,7 +806,6 @@ notification:
 | POST | `/user/register` | 注册（校验邮箱验证码 + 邮箱唯一）|
 | POST | `/user/login` | 登录（失败 3 次后需携带图形验证码；10 次锁定 5 分钟）|
 | GET | `/user/loginCheck` | 登录态校验 |
-| GET | `/user/writerInfo` | 作者信息（公开）；按昵称查头像、签名、发文数等 |
 | GET | `/user/masterInfo` | 站长信息（公开） |
 | GET | `/user/userInfo` | 获取个人信息 |
 | GET | `/user/favorites` | 我的收藏分页（需登录，所有角色共用）；按收藏时间倒序，`search / searchType`（0 标题 / 1 作者）可选，只返回已发布文章，每条带 `favoriteTime / likeCount / favoriteCount`（不返回 `liked / favorited`） |
@@ -838,7 +837,7 @@ notification:
 | GET | `/article/history/{id}` | 时光机：本人文章的已发布版本列表（`contentVersion / title / savedAt / current`） |
 | GET | `/article/history/{id}/{v}` | 时光机：取某一版正文（只读） |
 | GET | `/article/public/list` | 公开文章分页（分类/搜索/作者）；带关键词时混合召回，agent 不可用则标题匹配，响应 `mode` 标明 |
-| GET | `/article/public/{id}` | 公开文章详情（附带 `likeCount / favoriteCount / liked / favorited`，未登录 `liked / favorited` 固定 `false`）|
+| GET | `/article/public/{id}` | 公开文章详情（附带 `likeCount / favoriteCount / liked / favorited`，未登录 `liked / favorited` 固定 `false`；内联 `writerInfo` 作者卡资料，不返回 `createUser / createUserName / authorUsername`）|
 | GET | `/article/public/hot` | 热门文章 Top10 |
 | PATCH | `/article/public/{articleId}/views` | 增加浏览量 |
 | GET | `/article/{articleId}/comments` | 评论分页（公开） |
@@ -851,7 +850,7 @@ notification:
 
 > 时光机两个接口**只认作者本人**（`create_user == 当前用户`），站长看别人的文章同样 403；**只读**，没有恢复/写入接口。
 >
-> 公开阅读与互动：`/article/public/**`、评论列表与 `/user/writerInfo`、`/user/masterInfo` 标 `@AllowAnonymous`；评论发布 / 删除与点赞 / 收藏默认需要登录（未登录 401）。公开接口**不回 `username`（登录名）**——昵称 / 个签 / 头像 / 邮箱（联系用）够公开页用了，
+> 公开阅读与互动：`/article/public/**`、评论列表与 `/user/masterInfo` 标 `@AllowAnonymous`；评论发布 / 删除与点赞 / 收藏默认需要登录（未登录 401）。公开接口**不回 `username`（登录名）**——昵称 / 个签 / 头像 / 邮箱（联系用）够公开页用了，
 > 登录名与密码是一对，公开等于把爆破目标送出去。`email` 是有意保留的联系方式。
 
 ### 分类 `/category`

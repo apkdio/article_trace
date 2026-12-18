@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.*;
@@ -76,11 +77,23 @@ public class Article {
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;//更新时间
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     @TableField(exist = false)
-    private String createUserName;// 链接创建用户的名称
+    private String createUserName;// 链接创建用户的昵称
+
+    /** 仅详情内部拼 writerInfo 用的作者登录名；不入库、不参与 JSON 输出 */
+    @JsonIgnore
+    @TableField(exist = false)
+    private String authorUsername;
 
     @TableField(exist = false)
     private String categoryName;//链接文章种类名
+
+    /** 作者卡资料：仅公开详情内联返回；列表接口不填充，不输出 */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @TableField(exist = false)
+    private WriterInfo writerInfo;
 
     @TableField(exist = false)
     private String coverImgSrc;
@@ -111,6 +124,12 @@ public class Article {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     @TableField(exist = false)
     private Boolean favorited;
+
+    /** 详情响应只保留 writerInfo 表达作者，内部创建人字段不外露。 */
+    public void hideAuthorFields() {
+        this.createUser = null;
+        this.createUserName = null;
+    }
 
     /** 清掉只该给审核方看的字段（如 {@code sensitiveWords}），面向非站长的响应必须先过这里。 */
     public static void hideSensitiveDetail(List<Article> articles) {

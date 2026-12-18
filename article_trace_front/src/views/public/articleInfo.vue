@@ -6,8 +6,7 @@ import {
   addCommentService,
   addViewService, deleteCommentService,
   getArticleDetail,
-  getCommentsService,
-  getWriterInfoService
+  getCommentsService
 } from "@/api/article.js";
 import {publicDataStore} from "@/stores/publicData.js";
 import router from "@/router/index.js";
@@ -55,7 +54,7 @@ const writerLoading = ref(true)
 const isLogin = computed(() => Boolean(userInfoStore().id))
 const publicData = publicDataStore()
 const topArticles = computed(() => publicData.hotArticles)
-// 切文章/重新加载文章时递增，用来作废旧文章的在途请求（互动/正文/作者/评论）
+// 切文章/重新加载文章时递增，用来作废旧文章的在途请求（互动/正文/评论）
 let articleEpoch = 0
 // 同一篇文章内评论分页/增删也会重发，用序号保证只落下最后一次评论响应
 const {next: nextCommentSeq, isLatest: isLatestComment} = useRequestSeq()
@@ -196,7 +195,7 @@ const commentModel = ref({
 })
 onMounted(() => {
   addViewService(props.id)
-  // 正文、作者、热榜、评论各自加载、各自撤遮罩，谁也不等谁
+  // 正文、热榜、评论各自加载；作者资料随文章详情一起返回
   getData()
   getTopArticles()
   getComments()
@@ -236,20 +235,16 @@ watch(() => props.id, (id) => {
 const getData = async () => {
   const articleId = props.id
   const epoch = articleEpoch
-  let writerRequested = false
   try {
     const data = await getArticleDetail(articleId)
     if (epoch !== articleEpoch || props.id !== articleId) return
     if (data.code === 0) {
       articleInfo.value = data.data
+      writerInfo.value = data.data.writerInfo || {}
+      writerLoading.value = false
       document.title = data.data.title ? data.data.title : "无标题"
       // 正文到手先撤主区遮罩，公式/目录延后一帧装饰，不阻塞首屏
       loading.value = false
-      const writerName = data.data.createUserName
-      if (writerName) {
-        writerRequested = true
-        loadWriter(writerName, epoch)
-      }
       await nextTick()
       if (epoch !== articleEpoch || props.id !== articleId) return
       requestAnimationFrame(() => {
@@ -266,27 +261,8 @@ const getData = async () => {
   } finally {
     if (epoch === articleEpoch && props.id === articleId) {
       loading.value = false
-      if (!writerRequested) writerLoading.value = false
+      writerLoading.value = false
     }
-  }
-}
-
-const loadWriter = async (username, epoch = articleEpoch) => {
-  if (epoch !== articleEpoch) return
-  if (!username) {
-    writerLoading.value = false
-    return
-  }
-  try {
-    const writerData = await getWriterInfoService(username)
-    if (epoch !== articleEpoch) return
-    if (writerData.code === 0) {
-      writerInfo.value = writerData.data
-    }
-  } catch (e) {
-    // 作者信息失败不影响正文阅读
-  } finally {
-    if (epoch === articleEpoch) writerLoading.value = false
   }
 }
 
@@ -465,7 +441,7 @@ const pushSearch = (type) => {
     searchConditions().searchCondition.search = searchCondition.value.search
     searchConditions().searchCondition.searchType = searchCondition.value.searchType
   } else if (type === 1) {
-    searchConditions().searchCondition.nickName = articleInfo.value.createUserName || "unknown"
+    searchConditions().searchCondition.nickName = writerInfo.value.nickName || "unknown"
   } else if (type === 2) {
     searchConditions().searchCondition.categoryId = articleInfo.value.categoryId || -1
   }
@@ -498,7 +474,7 @@ const pushSearch = (type) => {
                   </span>
                   <span v-else class="category-chip is-uncategorized" @click="pushSearch(2)">未分类</span>
                   <span class="item-nickname" @click="pushSearch(1)"><el-icon><User/></el-icon> {{
-                      articleInfo.createUserName
+                      writerInfo.nickName || '文迹作者'
                     }}</span>
                   <!-- 与首页统一：读者看到的是发布时间，不是最后改动时间 -->
                   <span class="item"><el-icon><Calendar/></el-icon> {{
@@ -515,7 +491,7 @@ const pushSearch = (type) => {
                                             @like="toggleLike" @favorite="toggleFavorite"/>
                   </div>
                   <div class="header-report">
-                    <ReportButton target-type="article" :target-id="props.id" :owner-id="articleInfo.createUser"
+                    <ReportButton target-type="article" :target-id="props.id" :owner-id="writerInfo.id"
                                   label="举报文章"/>
                   </div>
                 </div>
@@ -548,7 +524,7 @@ const pushSearch = (type) => {
                 :enabled="commentEnabled"
                 :can-comment="canComment"
                 :is-login="isLogin"
-                :owner-id="articleInfo.createUser"
+                :owner-id="writerInfo.id"
                 :page-num="commentConditions.pageNum"
                 :page-size="commentConditions.pageSize"
                 :busy-key="busyKey"

@@ -49,7 +49,7 @@ public interface ArticleMapper extends BaseMapper<Article> {
     int findAllArticlesWithConditions(@Param("uid") int uid, @Param("categoryId") Integer categoryId,
                                       @Param("state") Integer state, @Param("search") String search);
 
-    @Select("select a.*,c.category_name as categoryName,u.nickname as createUserName " +
+    @Select("select a.*,c.category_name as categoryName,u.username as authorUsername " +
             "from article a " +
             "left join user u on u.id = a.create_user " +
             "left join category c on a.category_id = c.id " +

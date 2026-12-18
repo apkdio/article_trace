@@ -292,39 +292,15 @@ public class UserController {
         return Result.success(user);
     }
 
-    /** 作者信息（头像、发文数等，公开） */
-    @AllowAnonymous
-    @GetMapping("/writerInfo")
-    public Result<WriterInfo> getWriterInfo(@RequestParam String nickName) {
-        User user = userService.findUserByNickName(nickName);
-        if (user == null) {
-            throw new BusinessException("用户不存在！");
-        }
-        return Result.success(toWriterInfo(user));
-    }
-
     /** 站长信息（公开） */
     @AllowAnonymous
     @GetMapping("/masterInfo")
     public Result<WriterInfo> getMasterInfo() {
-        User user = userService.findUserByName(defaultUser);
-        if (user == null) {
+        WriterInfo writer = userService.findWriterInfoByUsername(defaultUser);
+        if (writer == null) {
             throw new BusinessException("站长账号不存在！");
         }
-        return Result.success(toWriterInfo(user));
-    }
-
-    private WriterInfo toWriterInfo(User user) {
-        WriterInfo writer = new WriterInfo();
-        writer.setId(user.getId());
-        writer.setType(user.getType());
-        writer.setWriterPicSrc(user.getUserPicSrc());
-        writer.setWriterPicThumbSrc(user.getUserPicThumbSrc());
-        writer.setPublishCount(userService.countPublishedArticles(user.getId()));
-        writer.setNickName(user.getNickname());
-        writer.setSignature(user.getSignature());
-        writer.setEmail(user.getEmail());
-        return writer;
+        return Result.success(writer);
     }
 
     /** 我的收藏分页（需登录；仅已发布文章，按收藏时间倒序；所有角色共用） */

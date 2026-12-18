@@ -447,6 +447,8 @@ public class ArticleController {
         article.setViews(article.getViews() != null ? article.getViews() : 0L);
         CurrentUser.Session me = CurrentUser.optional();
         articleService.fillDetailStats(article, me == null ? null : me.id());
+        article.setWriterInfo(userService.findWriterInfoByUsername(article.getAuthorUsername()));
+        article.hideAuthorFields();
         return Result.success(article);
     }
 

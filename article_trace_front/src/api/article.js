@@ -92,9 +92,6 @@ export function getTopArticlesService() {
     return request.get("/article/public/hot")
 }
 
-export function getWriterInfoService(nickName) {
-    return request.get("/user/writerInfo", {params: {nickName: nickName}})
-}
 export function getMasterInfoService() {
     return request.get("/user/masterInfo")
 }
