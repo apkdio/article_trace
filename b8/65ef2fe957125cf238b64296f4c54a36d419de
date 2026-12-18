@@ -1,0 +1,41 @@
+article_trace_front/src/views/public/articleInfo.vue
+  s_ab74ea15e793d1::t_3cfd4ba8861d38 455
+article_trace_front/src/stores/category.js
+  s_ab74ea15e793d1::t_a69f55873eacb8 4
+article_trace_front/src/views/user/AccountManage.vue
+  s_ab74ea15e793d1::t_962b0202f161a3 115,117,119
+article_trace_front/src/stores/publicData.js
+  s_ab74ea15e793d1::t_c9de16c8122a97 24
+  s_ab74ea15e793d1::t_707a9043e61fe6 4
+article_trace_front/src/views/user/AvatarReview.vue
+  s_ab74ea15e793d1::t_79896ce0245a22 145-149
+article_trace_front/src/components/review/ProfileReviewPanel.vue
+  s_ab74ea15e793d1::t_e195e324768034 141-145
+article_trace_front/src/components/UserTypeTag.vue
+  s_ab74ea15e793d1::t_377244e4021608 19
+article_trace_front/src/components/PublicLayout.vue
+  s_ab74ea15e793d1::t_89bd23bb6d6f56 24-27
+  s_ab74ea15e793d1::t_33ae6ef99e9adf 12
+  s_ab74ea15e793d1::t_8a4327531faae0 40-42,46
+article_trace_front/src/utils/requestError.js
+  s_ab74ea15e793d1::t_2366b66d5641c2 14-21,29
+article_trace_front/src/api/site.js
+  s_ab74ea15e793d1::t_f76bc27d23a042 10
+  s_ab74ea15e793d1::t_c4c93c987bb4a0 28,31-34,38,49-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "b865ef2fe957125cf238b64296f4c54a36d419de",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
