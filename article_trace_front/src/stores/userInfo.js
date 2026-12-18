@@ -123,6 +123,7 @@ export const userInfoStore
         /** 登录成功但资料尚未拉回：清掉匿名探测缓存与旧在途请求，让后续引导立即重试 */
         function beginLogin() {
             clearLogoutPending()
+            window.dispatchEvent(new CustomEvent('auth:session-cleared'))
             fetchSeq += 1
             inflight = null
             inflightSkipAuthHandler = false
@@ -253,7 +254,10 @@ export const userInfoStore
             logoSeq += 1
             logoInFlight = false
             const accountSwitched = id.value != null && id.value !== data.id
-            if (accountSwitched) sessionStore().clear()
+            if (accountSwitched) {
+                sessionStore().clear()
+                window.dispatchEvent(new CustomEvent('auth:session-cleared'))
+            }
             clearLogoutPending()
             applyUserInfo(data, {includeStats: true})
             const now = Date.now()
@@ -281,6 +285,7 @@ export const userInfoStore
             sessionReady.value = true
             clearUserInfo()
             sessionStore().clear()
+            window.dispatchEvent(new CustomEvent('auth:session-cleared'))
             if (resetHandled) resetAuthHandled()
         }
 

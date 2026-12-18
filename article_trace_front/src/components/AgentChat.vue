@@ -1,7 +1,7 @@
 <script setup>
 import {nextTick, ref} from 'vue'
 import {ChatDotRound, Clock, Close, Delete, Plus} from '@element-plus/icons-vue'
-import {askAgentStream, deleteSession, getAgentHealth, getSessionMessages, listSessions} from "@/api/agent.js";
+import {askAgentStream, deleteSession, getAgentHealth, getSessionMessages, isAgentHealthUsable, listSessions} from "@/api/agent.js";
 import {errorText} from "@/utils/errorText.js";
 import {notifyApiError} from "@/utils/requestError.js";
 
@@ -25,14 +25,13 @@ const loadingHistory = ref(false)
 const agentEnabled = ref(null)
 let healthPromise = null
 
-// 首次展开聊天窗时才探测；失败按未启用处理，不弹错误
+// 首次展开聊天窗时探测；不可用/失败不缓存，下次展开继续重试
 function ensureAgentHealth() {
-    if (agentEnabled.value !== null || healthPromise) return
+    if (healthPromise || agentEnabled.value === true) return healthPromise
+    agentEnabled.value = null
     healthPromise = getAgentHealth()
         .then((res) => {
-            agentEnabled.value = res?.code === 0
-                && res?.data?.enabled === true
-                && res?.data?.ok === true
+            agentEnabled.value = isAgentHealthUsable(res)
         })
         .catch(() => {
             agentEnabled.value = false
@@ -40,6 +39,7 @@ function ensureAgentHealth() {
         .finally(() => {
             healthPromise = null
         })
+    return healthPromise
 }
 
 function toggle() {
@@ -53,7 +53,7 @@ function toggle() {
 
 async function send() {
     const query = input.value.trim()
-    if (!query || streaming.value) return
+    if (!query || streaming.value || agentEnabled.value !== true) return
     showHistory.value = false
 
     messages.value.push({role: 'user', content: query})
@@ -221,7 +221,7 @@ function formatSessionTime(ts) {
                         <span class="chat-title">文迹 AI 助手</span>
                         <span class="chat-subtitle">基于站内文章的知识问答</span>
                     </div>
-                    <div v-if="agentEnabled !== false" class="header-actions">
+                    <div v-if="agentEnabled === true" class="header-actions">
                         <el-tooltip content="新建会话" placement="bottom">
                             <el-icon class="action-btn" @click="newSession">
                                 <Plus/>
@@ -241,6 +241,14 @@ function formatSessionTime(ts) {
                         <ChatDotRound/>
                     </el-icon>
                     <p>暂未启用 AI 功能</p>
+                </div>
+
+                <!-- 首次探测中：先别放行输入，避免健康接口还没回来就发 /agent/ask -->
+                <div v-else-if="agentEnabled === null" class="chat-disabled">
+                    <el-icon :size="40">
+                        <ChatDotRound/>
+                    </el-icon>
+                    <p>正在检测 AI 功能...</p>
                 </div>
 
                 <!-- 历史会话列表 -->
@@ -286,7 +294,7 @@ function formatSessionTime(ts) {
                     </div>
                 </div>
 
-                <div v-if="agentEnabled !== false && !showHistory" class="chat-input">
+                <div v-if="agentEnabled === true && !showHistory" class="chat-input">
                     <el-input
                         v-model="input"
                         placeholder="问我关于文章的问题..."

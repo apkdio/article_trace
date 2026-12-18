@@ -78,11 +78,18 @@ export async function askAgentStream(params, callbacks) {
 let healthCache = null
 const HEALTH_TIMEOUT = 5000
 
+/** 只有 enabled 且 agent 上报 ok 才算可用（搜索能用、问答没模型时不能放行） */
+export function isAgentHealthUsable(result) {
+    return result?.code === 0
+        && result?.data?.enabled === true
+        && result?.data?.ok === true;
+}
+
 /**
  * 探测 agent 是否启用（供 UI 降级）。
  *
  * 直接用 fetch：未登录 / 后端异常时不应触发全局 401 登出流程。
- * 成功结果在会话内缓存；失败不缓存，下次打开聊天再试。
+ * 仅缓存可用的成功结果；不可用/失败不缓存，下次打开聊天再试。
  * 返回后端 Result：{ code, message, data: { enabled, ok, ... } }
  */
 export async function getAgentHealth({force = false} = {}) {
@@ -95,6 +102,10 @@ export async function getAgentHealth({force = false} = {}) {
             throw new Error('HTTP ' + resp.status);
         }
         const result = await resp.json();
+        if (!isAgentHealthUsable(result)) {
+            healthCache = null;
+            return result;
+        }
         healthCache = result;
         return result;
     } finally {

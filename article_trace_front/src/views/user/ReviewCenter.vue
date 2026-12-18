@@ -40,11 +40,11 @@ const loadSummary = async ({force = false, maxAge = 0} = {}) => {
 }
 const refreshSummary = () => loadSummary({force: true})
 
-onMounted(() => loadSummary({maxAge: 30_000}))
+// 进入审核中心 / 切 tab 时拉最新计数；并发单飞会复用进行中的请求
+onMounted(() => loadSummary())
 
-// 切换类型且缓存过期才重拉，避免每次切 tab 都发一次相同计数请求
 watch(activeType, () => {
-  loadSummary({maxAge: 30_000})
+  loadSummary()
 })
 </script>
 

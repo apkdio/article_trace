@@ -36,8 +36,8 @@ const centerItems = computed(() => [
 ])
 
 onMounted(() => {
-    // 与审核中心共用缓存：刚拉过则复用，超过 30 秒再刷新
-    if (userInfoStore().type === ROLE.MASTER) reviewSummary.refresh({maxAge: 30_000})
+    // 进入后台拉最新待办；与审核中心共用同一 store，并发请求由 store 单飞合并
+    if (userInfoStore().type === ROLE.MASTER) reviewSummary.refresh()
 })
 </script>
 

@@ -51,6 +51,7 @@ export function useReviewActions({load, emitHandled}) {
         const {
             title,
             message,
+            type = '',
             placeholder,
             confirmButtonText = '提交拒绝',
             inputValidator = requiredReason,
@@ -58,6 +59,7 @@ export function useReviewActions({load, emitHandled}) {
             failMessage = '操作失败！',
         } = options
         return run(key, () => ElMessageBox.prompt(message, title, {
+            type,
             confirmButtonText,
             cancelButtonText: '取消',
             inputType: 'textarea',

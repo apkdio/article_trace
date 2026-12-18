@@ -73,6 +73,7 @@ const removeComment = (row) => confirm(`comment:${row.id}`, {
 /** 下架被举报的文章——复用文章审核接口，置为「已驳回」，前台不再可见 */
 const takeDownArticle = (row) => prompt(`takeDown:${row.id}`, {
   title: '下架文章',
+  type: 'warning',
   message: `确定下架「${row.targetSummary || ''}」吗？文章会被置为「已驳回」，前台不再可见。驳回理由会展示给作者。`,
   placeholder: '例如：经举报核实存在违规内容',
   confirmButtonText: '下架',
