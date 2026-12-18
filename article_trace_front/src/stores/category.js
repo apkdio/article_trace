@@ -1,7 +1,7 @@
 import {defineStore} from "pinia";
 import {ref} from "vue";
 import {getAllCategories} from "@/api/category.js";
-import {errorText} from "@/utils/errorText.js";
+import {createBusinessError} from "@/utils/requestError.js";
 
 const CACHE_TTL = 60_000
 
@@ -23,7 +23,7 @@ export const categoryStore = defineStore("categories", () => {
         const current = getAllCategories().then((result) => {
             if (token !== seq) return list.value
             if (result.code !== 0) {
-                throw new Error(errorText(result.message, "数据获取失败！"))
+                throw createBusinessError(result.message, "数据获取失败！")
             }
             list.value = result.data || []
             loadedAt = Date.now()

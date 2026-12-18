@@ -11,6 +11,14 @@ export function isApiErrorHandled(err) {
     return Boolean(err && err.handled)
 }
 
+/** 把非 0 业务结果包装成带可展示文案的 Error，避免经过 requestError 时只剩 fallback */
+export function createBusinessError(message, fallback = '操作失败！') {
+    const text = errorText(message, fallback)
+    const err = new Error(text)
+    err.businessMessage = text
+    return err
+}
+
 /** 把请求异常转成一条用户提示；已由拦截器处理的 401/403/413 直接跳过 */
 export function notifyApiError(err, fallback = '服务器响应失败！') {
     if (isApiErrorHandled(err)) return
@@ -18,7 +26,7 @@ export function notifyApiError(err, fallback = '服务器响应失败！') {
     const timedOut = err?.code === 'ECONNABORTED' || /timeout/i.test(err?.message || '')
     const message = timedOut
         ? '请求超时，请稍后重试'
-        : errorText(err?.response?.data?.message, fallback)
+        : errorText(err?.response?.data?.message ?? err?.businessMessage, fallback)
     ElMessage.error(message)
 }
 

@@ -1,7 +1,7 @@
 import {defineStore} from "pinia";
 import {ref} from "vue";
 import {getMasterInfoService, getTopArticlesService} from "@/api/article.js";
-import {errorText} from "@/utils/errorText.js";
+import {createBusinessError} from "@/utils/requestError.js";
 
 const CACHE_TTL = 60_000
 
@@ -21,7 +21,7 @@ function createCachedResource(fetcher, initialValue) {
         const current = fetcher().then((result) => {
             if (token !== seq) return data.value
             if (result.code !== 0) {
-                throw new Error(errorText(result.message, "服务器响应失败！"))
+                throw createBusinessError(result.message, "服务器响应失败！")
             }
             data.value = result.data ?? initialValue
             loadedAt = Date.now()

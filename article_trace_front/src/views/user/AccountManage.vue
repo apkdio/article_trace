@@ -112,11 +112,11 @@ const changeUserType = (id, type) => {
 
           <el-table-column label="权限角色" width="120">
             <template #default="{ row }">
-              <UserTypeTag v-if="row.type === ROLE.MASTER" :type="row.type" effect="dark"
+              <UserTypeTag v-if="row.type === ROLE.MASTER" :type="row.type" size="default" effect="dark"
                            tag-type="danger" style="border-radius: 4px"/>
-              <UserTypeTag v-else-if="row.type === ROLE.AUTHOR" :type="row.type" effect="light"
+              <UserTypeTag v-else-if="row.type === ROLE.AUTHOR" :type="row.type" size="default" effect="light"
                            tag-type="primary"/>
-              <UserTypeTag v-else :type="row.type" plain/>
+              <UserTypeTag v-else :type="row.type" size="default" effect="plain"/>
             </template>
           </el-table-column>
 

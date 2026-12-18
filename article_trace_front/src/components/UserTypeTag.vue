@@ -7,7 +7,6 @@ defineProps({
     tagType: {type: String, default: ''},
     effect: {type: String, default: ''},
     round: {type: Boolean, default: false},
-    plain: {type: Boolean, default: false},
     label: {type: String, default: ''},
 })
 
@@ -17,7 +16,7 @@ const tagTypeOf = (type) => ROLE_TAG_TYPES[type] || ROLE_TAG_TYPES[ROLE.READER]
 
 <template>
     <el-tag :size="size" :type="tagType || tagTypeOf(type)" :effect="effect || undefined"
-            :round="round" :plain="plain" disable-transitions class="user-type-tag">
+            :round="round" disable-transitions class="user-type-tag">
         {{ label || labelOf(type) }}
     </el-tag>
 </template>

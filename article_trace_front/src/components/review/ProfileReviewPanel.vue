@@ -138,6 +138,11 @@ const reject = (row) => prompt(`reject:${row.id}`, {
   display: flex;
   flex-direction: column;
   gap: 16px;
+
+  /* 容器 gap 已负责表格到分页的间距，分页自己不再叠一层 margin */
+  :deep(.review-pager) {
+    margin-top: 0;
+  }
 }
 
 .toolbar {

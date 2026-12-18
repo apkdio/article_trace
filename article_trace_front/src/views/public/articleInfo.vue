@@ -452,7 +452,7 @@ const pushSearch = (type) => {
     <div v-if="!loading && readingProgress > 0" class="reading-progress"
          :style="{width: (readingProgress * 100) + '%'}"></div>
     <PublicLayout v-model:search="searchCondition.search" v-model:search-type="searchCondition.searchType"
-                  :logo-enabled="logoEnabled" :site-name="siteName"
+                  :logo-enabled="logoEnabled" :site-name="siteName" footer-padding="30px 0"
                   @search="pushSearch(0)">
       <el-container class="main-wrapper">
         <el-main class="article-container" v-loading="loading">

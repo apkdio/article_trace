@@ -7,6 +7,7 @@ const FETCH_TIMEOUT = 5000
 let cached = null
 let cachedAt = 0
 let inflight = null
+let seq = 0
 
 /** 探测失败或字段缺失时的兜底：当作全开 */
 const ALL_ON = {
@@ -24,17 +25,17 @@ async function fetchFeatures() {
         const resp = await fetch('/api/site/features', {signal: controller.signal})
         if (!resp.ok) {
             // 不缓存失败结果：下次进页面还能再试一次
-            return ALL_ON
+            return {features: ALL_ON, cacheable: false}
         }
         const body = await resp.json()
-        const features = (body && body.code === 0 && body.data) ? {...ALL_ON, ...body.data} : ALL_ON
-        cached = features
-        cachedAt = Date.now()
-        return features
+        if (!(body && body.code === 0 && body.data)) {
+            return {features: ALL_ON, cacheable: false}
+        }
+        return {features: {...ALL_ON, ...body.data}, cacheable: true}
     } catch (e) {
         // 探测不了就按全开处理：宁可多显示一个入口（后端还会拒），
         // 也不要因为一次网络抖动把本地开发的功能全藏起来
-        return ALL_ON
+        return {features: ALL_ON, cacheable: false}
     } finally {
         clearTimeout(timer)
     }
@@ -45,7 +46,15 @@ export function getSiteFeatures({force = false} = {}) {
         return Promise.resolve(cached)
     }
     if (!force && inflight) return inflight
-    const current = fetchFeatures().finally(() => {
+    const token = ++seq
+    const current = fetchFeatures().then(({features, cacheable}) => {
+        // 强制刷新时旧请求可能晚到，只有最新那次成功响应允许写缓存
+        if (cacheable && token === seq) {
+            cached = features
+            cachedAt = Date.now()
+        }
+        return features
+    }).finally(() => {
         if (inflight === current) inflight = null
     })
     inflight = current

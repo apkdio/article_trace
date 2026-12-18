@@ -9,6 +9,7 @@ defineProps({
     showReset: {type: Boolean, default: false},
     placeholder: {type: String, default: '搜索感兴趣的内容...'},
     siteName: {type: String, default: '文迹'},
+    footerPadding: {type: String, default: ''},
 })
 const emit = defineEmits(['search', 'reset'])
 </script>
@@ -20,7 +21,10 @@ const emit = defineEmits(['search', 'reset'])
                       @search="emit('search')" @reset="emit('reset')"/>
         <el-container class="outer-container">
             <slot/>
-            <el-footer class="custom-footer">© {{ new Date().getFullYear() }} {{ siteName }} · MIT License</el-footer>
+            <el-footer class="custom-footer"
+                        :style="footerPadding ? {'--at-footer-padding': footerPadding} : undefined">
+                © {{ new Date().getFullYear() }} {{ siteName }} · MIT License
+            </el-footer>
         </el-container>
     </div>
 </template>
@@ -33,11 +37,13 @@ const emit = defineEmits(['search', 'reset'])
 }
 
 .custom-footer {
+    /* Element 默认 60px 固定高度；页脚内容只有一行，改为随内容自适应 */
+    --el-footer-height: auto;
+    height: auto;
     text-align: center;
     color: var(--at-text-secondary);
     font-size: 13px;
-    padding-top: 10px;
-    padding-bottom: 5px;
+    padding: var(--at-footer-padding, 10px 0 5px);
 }
 
 @media (max-width: 768px) {
