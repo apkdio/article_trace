@@ -1,0 +1,32 @@
+README.md
+  s_ab74ea15e793d1::t_d9211bfa2e64e0 63-65
+scripts/method_finder.py
+  s_ab74ea15e793d1::t_94d57478cfb3ef 564
+  s_ab74ea15e793d1::t_8faa5555c8efc4 788-800
+  s_ab74ea15e793d1::t_85d6d5472a401e 964
+  s_ab74ea15e793d1::t_805620640315f3 101-102
+  s_ab74ea15e793d1::t_93ac3ffa418b61 433-438
+  s_ab74ea15e793d1::t_452bf024729f5d 482-507,515
+  s_ab74ea15e793d1::t_712f80dafef94c 621-624
+  s_ab74ea15e793d1::t_aa6836f473ca66 956-957,966-972
+  s_ab74ea15e793d1::t_8634091ccbabe4 901
+  s_ab74ea15e793d1::t_b5e5e0cfee3e17 561-563,565,568-585,615-620,625-639
+  s_ab74ea15e793d1::t_79b64550a3d970 1-100,103-399,409-432,439-481,508-514,516-560,566-567,586-614,640-719,721,730-787,801-900,902-955,958-963,965,973-1080
+  s_ab74ea15e793d1::t_1ea00c5194d8ea 720,722-729
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "23510fc7c2fedc1dab558d24fe27d7e3decc514d",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
