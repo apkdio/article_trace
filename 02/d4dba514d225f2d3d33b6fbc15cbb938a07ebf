@@ -1,0 +1,42 @@
+article_trace_back/src/test/java/com/articleTraceBack/NotificationMailTemplateTest.java
+  s_ab74ea15e793d1::t_2d3886862c68bb 131
+  s_ab74ea15e793d1::t_5709ddcc8334d7 4
+article_trace_back/src/test/java/com/articleTraceBack/ReportServiceTest.java
+  s_ab74ea15e793d1::t_cabc2c43f6ffcc 4
+  s_ab74ea15e793d1::t_e8147b01d7496c 156
+article_trace_back/src/main/java/com/articleTraceBack/Service/NotificationServiceImpl.java
+  s_ab74ea15e793d1::t_83bbba92f080db 4
+  s_ab74ea15e793d1::t_f0879c77f9b071 166,179
+  s_ab74ea15e793d1::t_67fa5868124e10 177,180
+  s_ab74ea15e793d1::t_c5c748120dc0a3 181
+article_trace_back/src/main/java/com/articleTraceBack/Service/NotificationService.java
+  s_ab74ea15e793d1::t_9f4b07c931d2e5 41-42
+  s_ab74ea15e793d1::t_28d65a1fed5589 3
+article_trace_back/src/test/java/com/articleTraceBack/AvatarApplyServiceTest.java
+  s_ab74ea15e793d1::t_849820380f6767 4
+article_trace_back/src/main/java/com/articleTraceBack/constant/NotificationType.java
+  s_ab74ea15e793d1::t_2dd5151828f062 1-11
+article_trace_back/src/main/java/com/articleTraceBack/constant/NotifyScene.java
+  s_ab74ea15e793d1::t_b9c1a82e49434f 12-21,23-24
+  s_ab74ea15e793d1::t_d42742e1adf602 29-30
+  s_ab74ea15e793d1::t_8f53d2e6dd2028 22,25-28
+article_trace_back/src/test/java/com/articleTraceBack/NotificationServiceTest.java
+  s_ab74ea15e793d1::t_07da4d35f439fd 4
+  s_ab74ea15e793d1::t_b117e2aebc6c02 79,81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "02d4dba514d225f2d3d33b6fbc15cbb938a07ebf",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "Qianwei Wan （万千纬） <wanqw@trip.com>"
+    }
+  }
+}
