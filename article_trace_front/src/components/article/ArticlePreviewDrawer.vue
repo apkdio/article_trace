@@ -306,10 +306,6 @@ const onHistoryNodeLeave = (e) => {
             border-color: var(--at-celadon);
             box-shadow: var(--at-shadow-card);
         }
-
-        .history-ver-tag {
-            color: var(--at-celadon);
-        }
     }
 }
 
@@ -357,13 +353,6 @@ const onHistoryNodeLeave = (e) => {
     align-items: center;
     justify-content: space-between;
     gap: 6px;
-}
-
-.history-ver-tag {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--at-text-regular);
 }
 
 .history-node-title {

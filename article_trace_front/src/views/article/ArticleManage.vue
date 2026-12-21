@@ -1110,23 +1110,6 @@ const refreshAfterDelete = async () => {
   }
 }
 
-.status-badge {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  border: 1px solid var(--at-border-warm);
-
-  &.is-active {
-    background: var(--at-status-active-bg);
-    color: var(--at-status-active-color);
-  }
-
-  &.is-draft {
-    background: var(--at-status-draft-bg);
-    color: var(--at-status-draft-color);
-  }
-}
-
 .action-cell {
   display: flex;
   gap: 8px;
