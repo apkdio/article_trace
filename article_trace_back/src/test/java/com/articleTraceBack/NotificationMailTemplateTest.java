@@ -1,6 +1,7 @@
 package com.articleTraceBack;
 
 import com.articleTraceBack.Service.MailService;
+import com.articleTraceBack.constant.NotificationType;
 import com.articleTraceBack.Service.NotificationService;
 import com.articleTraceBack.mapper.NotificationMapper;
 import com.articleTraceBack.mapper.UserMapper;
@@ -127,7 +128,7 @@ public class NotificationMailTemplateTest {
         nw.eq("receiver_id", testUserId);
         Notification saved = notificationMapper.selectOne(nw);
         assertTrue(saved != null, "站内信应已入库");
-        assertTrue(Notification.TYPE_AUDIT.equals(saved.getType()),
+        assertTrue(NotificationType.AUDIT.equals(saved.getType()),
                 "avatar-* 场景应归入审核类型，实际=" + saved.getType());
     }
 }

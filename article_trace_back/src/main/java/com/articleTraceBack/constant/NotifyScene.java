@@ -1,7 +1,5 @@
 package com.articleTraceBack.constant;
 
-import com.articleTraceBack.pojo.Notification;
-
 import java.util.Arrays;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -11,25 +9,25 @@ import java.util.stream.Collectors;
  * 业务侧只用这里的枚举常量发通知；调用方未显式传模板时，按场景约定自动带上邮件模板。
  */
 public enum NotifyScene {
-    AUTHOR_APPLY_SUBMITTED("author-apply-submitted", Notification.TYPE_AUDIT, "both", null),
-    AUTHOR_APPLY_APPROVED("author-apply-approved", Notification.TYPE_AUDIT, "inbox", null),
-    AUTHOR_APPLY_REJECTED("author-apply-rejected", Notification.TYPE_AUDIT, "inbox", null),
-    ARTICLE_REMIND("article-remind", Notification.TYPE_AUDIT, "mail", null),
-    AUTHOR_APPLY_REMIND("author-apply-remind", Notification.TYPE_AUDIT, "mail", null),
-    AVATAR_SUBMITTED("avatar-submitted", Notification.TYPE_AUDIT, "both", null),
-    AVATAR_APPROVED("avatar-approved", Notification.TYPE_AUDIT, "inbox", null),
-    AVATAR_REJECTED("avatar-rejected", Notification.TYPE_AUDIT, "both", "avatar-rejected"),
-    AVATAR_REMIND("avatar-remind", Notification.TYPE_AUDIT, "mail", null),
-    PROFILE_REMIND("profile-remind", Notification.TYPE_AUDIT, "mail", null),
-    REPORT_REMIND("report-remind", Notification.TYPE_REPORT, "mail", null),
-    PROFILE_APPROVED("profile-approved", Notification.TYPE_AUDIT, "inbox", null),
-    PROFILE_REJECTED("profile-rejected", Notification.TYPE_AUDIT, "both", "profile-rejected"),
-    REPORT_SUBMITTED("report-submitted", Notification.TYPE_REPORT, "both", null),
-    REPORT_HANDLED("report-handled", Notification.TYPE_REPORT, "inbox", null),
-    REPORT_REJECTED("report-rejected", Notification.TYPE_REPORT, "inbox", null),
-    REPORT_NOTICE("report-notice", Notification.TYPE_REPORT, "inbox", null),
-    EMAIL_CODE("email-code", Notification.TYPE_SYSTEM, "mail", "email-code"),
-    SESSION_EXPIRE("session-expire", Notification.TYPE_SYSTEM, "inbox", null);
+    AUTHOR_APPLY_SUBMITTED("author-apply-submitted", NotificationType.AUDIT, "both", null),
+    AUTHOR_APPLY_APPROVED("author-apply-approved", NotificationType.AUDIT, "inbox", null),
+    AUTHOR_APPLY_REJECTED("author-apply-rejected", NotificationType.AUDIT, "inbox", null),
+    ARTICLE_REMIND("article-remind", NotificationType.AUDIT, "mail", null),
+    AUTHOR_APPLY_REMIND("author-apply-remind", NotificationType.AUDIT, "mail", null),
+    AVATAR_SUBMITTED("avatar-submitted", NotificationType.AUDIT, "both", null),
+    AVATAR_APPROVED("avatar-approved", NotificationType.AUDIT, "inbox", null),
+    AVATAR_REJECTED("avatar-rejected", NotificationType.AUDIT, "both", "avatar-rejected"),
+    AVATAR_REMIND("avatar-remind", NotificationType.AUDIT, "mail", null),
+    PROFILE_REMIND("profile-remind", NotificationType.AUDIT, "mail", null),
+    REPORT_REMIND("report-remind", NotificationType.REPORT, "mail", null),
+    PROFILE_APPROVED("profile-approved", NotificationType.AUDIT, "inbox", null),
+    PROFILE_REJECTED("profile-rejected", NotificationType.AUDIT, "both", "profile-rejected"),
+    REPORT_SUBMITTED("report-submitted", NotificationType.REPORT, "both", null),
+    REPORT_HANDLED("report-handled", NotificationType.REPORT, "inbox", null),
+    REPORT_REJECTED("report-rejected", NotificationType.REPORT, "inbox", null),
+    REPORT_NOTICE("report-notice", NotificationType.REPORT, "inbox", null),
+    EMAIL_CODE("email-code", NotificationType.SYSTEM, "mail", "email-code"),
+    SESSION_EXPIRE("session-expire", NotificationType.SYSTEM, "inbox", null);
 
     private static final Map<String, NotifyScene> BY_KEY = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(NotifyScene::key, scene -> scene));

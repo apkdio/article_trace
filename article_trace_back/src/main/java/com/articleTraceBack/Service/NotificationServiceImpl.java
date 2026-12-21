@@ -1,6 +1,7 @@
 package com.articleTraceBack.Service;
 
 import com.articleTraceBack.config.NotificationProperties;
+import com.articleTraceBack.constant.NotificationType;
 import com.articleTraceBack.constant.NotifyScene;
 import com.articleTraceBack.Utils.EmailTemplateUtil;
 import com.articleTraceBack.mapper.NotificationMapper;
@@ -162,7 +163,7 @@ public class NotificationServiceImpl implements NotificationService {
     /** 场景 → 站内信类型：查 {@link NotifyScene}，未知场景归系统 */
     private String resolveType(String scene) {
         NotifyScene notifyScene = NotifyScene.fromKey(scene);
-        return notifyScene == null ? Notification.TYPE_SYSTEM : notifyScene.inboxType();
+        return notifyScene == null ? NotificationType.SYSTEM : notifyScene.inboxType();
     }
 
     /** 把前端的类型筛选参数归一化：非法/空/全部 一律返回 null（查全部） */
@@ -173,11 +174,11 @@ public class NotificationServiceImpl implements NotificationService {
         String normalized = type.trim().toLowerCase(Locale.ROOT);
         // apply / avatar 是合并前的旧类型，一并归到 audit，旧记录仍能按「审核」筛出来
         if ("apply".equals(normalized) || "avatar".equals(normalized)) {
-            return Notification.TYPE_AUDIT;
+            return NotificationType.AUDIT;
         }
-        if (Notification.TYPE_SYSTEM.equals(normalized)
-                || Notification.TYPE_AUDIT.equals(normalized)
-                || Notification.TYPE_REPORT.equals(normalized)) {
+        if (NotificationType.SYSTEM.equals(normalized)
+                || NotificationType.AUDIT.equals(normalized)
+                || NotificationType.REPORT.equals(normalized)) {
             return normalized;
         }
         return null;

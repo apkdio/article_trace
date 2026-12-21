@@ -1,5 +1,6 @@
 package com.articleTraceBack.Service;
 
+import com.articleTraceBack.constant.NotificationType;
 import com.articleTraceBack.pojo.Notification;
 import com.articleTraceBack.pojo.PageBean;
 
@@ -37,8 +38,8 @@ public interface NotificationService {
     /**
      * 我的站内信分页（按发送时间倒序）。
      *
-     * @param type 类型筛选，见 {@link Notification#TYPE_SYSTEM} / {@link Notification#TYPE_AUDIT}
-     *             / {@link Notification#TYPE_REPORT}；null 查全部
+     * @param type 类型筛选，见 {@link NotificationType#SYSTEM} / {@link NotificationType#AUDIT}
+     *             / {@link NotificationType#REPORT}；null 查全部
      */
     PageBean<Notification> listByReceiver(int receiverId, String type, int pageNum, int pageSize);
 

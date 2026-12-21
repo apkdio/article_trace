@@ -1,6 +1,7 @@
 package com.articleTraceBack;
 
 import com.articleTraceBack.Service.ReportService;
+import com.articleTraceBack.constant.NotificationType;
 import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.mapper.CommentMapper;
 import com.articleTraceBack.mapper.NotificationMapper;
@@ -152,7 +153,7 @@ public class ReportServiceTest {
 
         // 提交后站长收到待审通知，且独立归入 report 类型（前端可按类型筛）
         QueryWrapper<Notification> masterNw = new QueryWrapper<>();
-        masterNw.eq("type", Notification.TYPE_REPORT).like("content", reporterName);
+        masterNw.eq("type", NotificationType.REPORT).like("content", reporterName);
         assertTrue(notificationMapper.selectCount(masterNw) >= 1, "提交后站长应收到举报通知");
 
         assertTrue(reportService.pendingCount() >= 1);
