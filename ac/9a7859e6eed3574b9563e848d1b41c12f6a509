@@ -1,0 +1,23 @@
+article_trace_back/src/main/java/com/articleTraceBack/Service/ArticleServiceImpl.java
+  s_ab74ea15e793d1::t_bd40b98b7c10ff 428
+  s_ab74ea15e793d1::t_53b28d60a3c40e 322
+  s_ab74ea15e793d1::t_5cc132bd7a4c13 281
+  s_ab74ea15e793d1::t_5dd31dc3ebd355 492-510
+  s_ab74ea15e793d1::t_93e450900bade7 616
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "ac9a7859e6eed3574b9563e848d1b41c12f6a509",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "Qianwei Wan （万千纬） <wanqw@trip.com>"
+    }
+  }
+}
