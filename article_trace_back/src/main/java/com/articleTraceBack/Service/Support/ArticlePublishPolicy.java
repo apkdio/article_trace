@@ -2,12 +2,11 @@ package com.articleTraceBack.Service.Support;
 
 import com.articleTraceBack.Utils.CurrentUser;
 
-import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 作者/站长的发布意图与角色 → 目标状态。请求体里的 {@code state} 只当意图用，不当结果。
- *
+ * <p>
  * 原先住在 {@code ArticleController} 里（判断要用登录态、写入要走 multipart），但这就是条业务规则：
  * 作者提交一律落待审，只有站长能直接发布。挪出来之后 Controller 只负责取角色、传参、把非法值变成报错。
  */

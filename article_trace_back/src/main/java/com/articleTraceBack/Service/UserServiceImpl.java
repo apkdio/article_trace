@@ -220,7 +220,7 @@ public class UserServiceImpl implements UserService {
             if (verdict.kind() == ProfileGuard.Verdict.Kind.CONTENT) {
                 String awaiting = user.getSignature();
                 user.setSignature(current.getSignature());
-                if (pendingNote.length() > 0) {
+                if (!pendingNote.isEmpty()) {
                     pendingNote.append("；");
                 }
                 pendingNote.append(profileApplyService.submit(user.getId(), ProfileApply.TYPE_SIGNATURE,
@@ -232,7 +232,7 @@ public class UserServiceImpl implements UserService {
         if (!update(user, 0)) {
             return new ProfileUpdateResult(ProfileUpdateResult.Kind.REJECTED, "修改失败！请重试！", "error");
         }
-        if (pendingNote.length() > 0) {
+        if (!pendingNote.isEmpty()) {
             return new ProfileUpdateResult(ProfileUpdateResult.Kind.PENDING, pendingNote.toString(), "pending");
         }
         stringRedisTemplate.opsForValue().set(lockKey, "1", RedisKeys.PROFILE_NICKNAME_LOCK_DAYS, TimeUnit.DAYS);

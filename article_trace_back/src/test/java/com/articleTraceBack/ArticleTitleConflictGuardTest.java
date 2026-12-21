@@ -1,13 +1,11 @@
 package com.articleTraceBack;
 
 import com.articleTraceBack.Controller.ArticleController;
-import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.Utils.RustFsUtil;
 import com.articleTraceBack.Utils.ThreadLocalUtil;
 import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.pojo.Article;
-import com.articleTraceBack.pojo.Result;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

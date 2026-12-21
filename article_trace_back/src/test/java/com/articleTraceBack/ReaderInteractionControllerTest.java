@@ -16,7 +16,6 @@ import com.articleTraceBack.mapper.UserMapper;
 import com.articleTraceBack.pojo.Article;
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.pojo.Result;
-import com.articleTraceBack.pojo.User;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

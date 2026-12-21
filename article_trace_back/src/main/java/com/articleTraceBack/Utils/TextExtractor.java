@@ -10,7 +10,7 @@ public class TextExtractor {
     }
     /**
      * 公式段：与前端展示端同一套分隔符（见 article_trace_front/src/utils/mathRender.js）。
-     *
+     * <p>
      * 只认 {@code $$..$$}、{@code \[..\]}、{@code \(..\)}，**不认单独的 {@code $..$}**——
      * 那会把「价格 $5 到 $10」这种正文一起吃掉。
      */

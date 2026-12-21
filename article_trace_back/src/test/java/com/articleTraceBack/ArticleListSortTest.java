@@ -105,7 +105,7 @@ public class ArticleListSortTest {
             List<Article> fallback = page(uid, null);
             assertEquals(newId, fallback.get(0).getId(), "默认排序仍是「最后改动」倒序，新建的排最前");
         } finally {
-            articleMapper.deleteBatchIds(List.of(oldId, midId, newId));
+            articleMapper.deleteByIds(List.of(oldId, midId, newId));
         }
     }
 
@@ -124,7 +124,7 @@ public class ArticleListSortTest {
             assertTrue(ids.indexOf(oldId) < ids.indexOf(newId),
                     "站长列表 timeOrder=1 时应先出旧文章，实际 ids=" + ids + ", old=" + oldId + ", new=" + newId);
         } finally {
-            articleMapper.deleteBatchIds(List.of(oldId, newId));
+            articleMapper.deleteByIds(List.of(oldId, newId));
         }
     }
 }

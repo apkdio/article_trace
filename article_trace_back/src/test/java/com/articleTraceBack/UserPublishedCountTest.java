@@ -1,6 +1,5 @@
 package com.articleTraceBack;
 
-import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.Service.UserService;
 import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.pojo.Article;

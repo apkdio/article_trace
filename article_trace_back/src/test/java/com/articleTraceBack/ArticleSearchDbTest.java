@@ -84,7 +84,7 @@ public class ArticleSearchDbTest {
             assertEquals(1, page.getTotal(), "只应命中已发布的那篇");
             assertEquals(List.of(publishedId), page.getItems().stream().map(Article::getId).toList());
         } finally {
-            articleMapper.deleteBatchIds(List.of(publishedId, draftId));
+            articleMapper.deleteByIds(List.of(publishedId, draftId));
         }
     }
 
@@ -125,9 +125,9 @@ public class ArticleSearchDbTest {
             assertEquals(2, page.getTotal());
             assertEquals(List.of(newerId, olderId),
                     page.getItems().stream().map(Article::getId).toList(), "顺序应与召回一致");
-            assertEquals("召回片段", page.getItems().get(0).getContent(), "摘要直接用召回片段");
+            assertEquals("召回片段", page.getItems().getFirst().getContent(), "摘要直接用召回片段");
         } finally {
-            articleMapper.deleteBatchIds(List.of(olderId, newerId));
+            articleMapper.deleteByIds(List.of(olderId, newerId));
         }
     }
 }

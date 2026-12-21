@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 单用户态的门禁：开关关掉时接口必须直接拒（个人备案要求）。
- *
+ * <p>
  * 直接调 Controller 方法而不是走 HTTP —— 门禁就在方法最前面，这样断言的是门禁本身，
  * 顺带绕开 {@code @Validated}（不经 Spring MVC 不会触发参数校验，所以空 body 也能走到判断）。
  * 发码接口「注册场景」那条门禁排在图形验证码之后，没有有效验证码到不了那一步，因此这里不覆盖。

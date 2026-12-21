@@ -1,6 +1,5 @@
 package com.articleTraceBack.Service.Support;
 
-import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.Utils.AhoCorasickUtil;
 import com.articleTraceBack.pojo.Article;
 
@@ -11,7 +10,7 @@ import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 违禁词与目标状态的判定规则：**草稿不扫**，只有送审 / 发布命中才转待审，命中后按结果打标。
- *
+ * <p>
  * 这三件事原先散在 {@code ArticleController} 上（判断要用登录态、写入要走 multipart），但它们本身与 HTTP 无关，
  * 放在 controller 里既让那一层不干净、又得靠「把方法声明成包可见」才测得动，所以挪到 service 层下的 Support。
  */

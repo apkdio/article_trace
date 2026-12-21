@@ -1,7 +1,6 @@
 package com.articleTraceBack;
 
 import com.articleTraceBack.Controller.ArticleController;
-import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.Utils.GlobalExceptionHandler;
 import com.articleTraceBack.Utils.PageUtil;

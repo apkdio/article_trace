@@ -13,7 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.articleTraceBack.constant.ArticleState;
 
 /** 审核通过（2→1）后应当清掉「命中违禁词」标记，但保留命中的词供排查。 */

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 只读表格块（`<div class="ql-table-embed"><table>…`）要能整块过白名单。
- *
+ * <p>
  * 这是存量文章里表格的存法（旧编辑器只支持整块嵌入）；白名单一旦削掉表格标签，
  * 老文章一保存表格就没了——所以这条盯的是「存量格式不漏」这个前提。
  *

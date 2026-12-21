@@ -1,6 +1,5 @@
 package com.articleTraceBack;
 
-import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.pojo.Article;
 import com.articleTraceBack.scheduledTask.SyncRedisToDbTask;

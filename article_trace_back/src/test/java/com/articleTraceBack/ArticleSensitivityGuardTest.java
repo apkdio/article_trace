@@ -1,6 +1,5 @@
 package com.articleTraceBack;
 
-import com.articleTraceBack.Service.ArticleService;
 import com.articleTraceBack.Service.Support.ArticleSensitivityGuard;
 import com.articleTraceBack.Utils.AhoCorasickUtil;
 import com.articleTraceBack.pojo.Article;
@@ -16,7 +15,7 @@ import com.articleTraceBack.constant.ArticleState;
 
 /**
  * 违禁词与目标状态的判定规则：**草稿不扫**，只有送审 / 发布命中才转待审，命中后按结果打标。
- *
+ * <p>
  * 规则本身与 HTTP 无关（要用登录态、要走 multipart 的是调用方），住在
  * {@code Service/Support/ArticleSensitivityGuard}，这里只测规则。
  *
