@@ -153,10 +153,9 @@ public class ArticleServiceImpl implements ArticleService {
             fileName = ArticleContentKeys.key(contentBase, contentSlot);
         }
 
-        String oldContentName = currentContentKey;
         String oldImgName = snapshot == null ? null : snapshot.coverKey();
         // 覆盖草稿槽时对象名不变：写库失败也不能删它，否则库会指向一个已被删掉的对象
-        boolean overwroteDraft = Objects.equals(fileName, oldContentName);
+        boolean overwroteDraft = Objects.equals(fileName, currentContentKey);
 
         // ---- 封面：有文件就上传新图，没有文件则只接受「清空」或「保持原值」----
         String newCoverKey = null;
@@ -585,7 +584,7 @@ public class ArticleServiceImpl implements ArticleService {
                 continue;
             }
             String snippet = entry.getValue().getSnippet();
-            row.setContent(snippet == null ? "" : snippet.trim());
+            row.setContent(snippet.trim());
             ordered.add(row);
         }
         // 摘要直接用召回片段，不再读对象存储；封面仍走预签名
@@ -644,28 +643,27 @@ public class ArticleServiceImpl implements ArticleService {
     @Override
     public boolean canTransfer(int from, int to, int roleType) {
         boolean master = (roleType == CurrentUser.ROLE_MASTER);
-        switch (to) {
-            case ArticleState.DRAFT:
+        return switch (to) {
+            case ArticleState.DRAFT ->
                 // 任何已存在的状态都可以回到草稿（下架 / 撤回 / 放弃）
-                return from == ArticleState.DRAFT || from == ArticleState.PUBLISHED
-                        || from == ArticleState.PENDING || from == ArticleState.REJECTED;
-            case ArticleState.PENDING:
+                    from == ArticleState.DRAFT || from == ArticleState.PUBLISHED
+                            || from == ArticleState.PENDING || from == ArticleState.REJECTED;
+            case ArticleState.PENDING ->
                 // 送审：草稿首投、已发布改后重送、已驳回改后重投
-                return from == ArticleState.DRAFT || from == ArticleState.PUBLISHED
-                        || from == ArticleState.REJECTED || from == ArticleState.PENDING;
-            case ArticleState.PUBLISHED:
+                    from == ArticleState.DRAFT || from == ArticleState.PUBLISHED
+                            || from == ArticleState.REJECTED || from == ArticleState.PENDING;
+            case ArticleState.PUBLISHED ->
                 // 仅站长：审核通过（2→1）、直接发布自己的草稿（0→1），
                 // 以及「已发布文章改完仍保持已发布」（1→1）。没有最后这条，站长想改个错字
                 // 就只能先下架再发布，中间文章是离线的。
                 // 注意：文章命中违禁词时，目标状态在 Controller 里已被改成待审，根本走不到这一支。
-                return master && (from == ArticleState.PENDING || from == ArticleState.DRAFT
-                        || from == ArticleState.PUBLISHED);
-            case ArticleState.REJECTED:
+                    master && (from == ArticleState.PENDING || from == ArticleState.DRAFT
+                            || from == ArticleState.PUBLISHED);
+            case ArticleState.REJECTED ->
                 // 仅站长：驳回待审（2→3），或追回已误审发布的文章（1→3）
-                return master && (from == ArticleState.PENDING || from == ArticleState.PUBLISHED);
-            default:
-                return false;
-        }
+                    master && (from == ArticleState.PENDING || from == ArticleState.PUBLISHED);
+            default -> false;
+        };
     }
 
     @Override
@@ -793,7 +791,8 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     /** 按字符数截断（列宽 200），避免超长理由在写库时抛 Data too long */
-    private String truncate(String text, int maxLength) {        if (text == null || text.length() <= maxLength) {
+    private String truncate(String text, int maxLength) {
+        if (text == null || text.length() <= maxLength) {
             return text;
         }
         return text.substring(0, maxLength);
@@ -882,7 +881,7 @@ public class ArticleServiceImpl implements ArticleService {
             return null;
         }
         try {
-            return OBJECT_MAPPER.readValue(cached, new TypeReference<List<Article>>() {
+            return OBJECT_MAPPER.readValue(cached, new TypeReference<>() {
             });
         } catch (Exception e) {
             log.warn("hot articles cache unreadable, fallback to db: key={}", cacheKey, e);
