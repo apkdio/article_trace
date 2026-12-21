@@ -278,15 +278,7 @@ public class ArticleServiceImpl implements ArticleService {
         PageBean<Article> pageBean = new PageBean<>();
         int offset = PageUtil.offset(pageNum, pageSize);
         List<Article> allArticles = articleMapper.allArticles(uid, pageNum, pageSize, categoryId, state, offset, search, timeOrder);
-        for (Article article : allArticles) {
-            article.setContent(readCleanContent(ArticleContentKeys.key(article)));
-            if (!Objects.equals(article.getCoverImg(), "")) {
-                article.setCoverImgSrc(rustFsUtil.getPciUrl(article.getCoverImg()));
-                article.setCoverThumbSrc(rustFsUtil.getThumbUrl(article.getCoverImg()));
-            } else {
-                article.setCoverImg("");
-            }
-        }
+        fillFullContentAndCover(allArticles);
         // 这是作者看自己的列表，命中词不能给
         Article.hideSensitiveDetail(allArticles);
         pageBean.setItems(allArticles);
@@ -327,13 +319,7 @@ public class ArticleServiceImpl implements ArticleService {
         // 该实体既服务详情页也服务内部校验，但调用方都不需要「命中违禁词」这两个字段，
         // 一律清掉——详情接口对所有人开放，不能从这里反推词库
         Article.hideSensitiveDetail(List.of(article));
-        article.setContent(readCleanContent(ArticleContentKeys.key(article)));
-        if (!Objects.equals(article.getCoverImg(), "")) {
-            article.setCoverImgSrc(rustFsUtil.getPciUrl(article.getCoverImg()));
-            article.setCoverThumbSrc(rustFsUtil.getThumbUrl(article.getCoverImg()));
-        } else {
-            article.setCoverImg("");
-        }
+        fillFullContentAndCover(List.of(article));
         return article;
     }
 
@@ -439,12 +425,7 @@ public class ArticleServiceImpl implements ArticleService {
         int offset = PageUtil.offset(pageNum, pageSize);
         List<Article> items = interactionMapper.findMyFavorites(userId, keyword, type, offset, pageSize);
         for (Article article : items) {
-            if (article.getCoverImg() != null && !article.getCoverImg().isEmpty()) {
-                article.setCoverImgSrc(rustFsUtil.getPciUrl(article.getCoverImg()));
-                article.setCoverThumbSrc(rustFsUtil.getThumbUrl(article.getCoverImg()));
-            } else {
-                article.setCoverImg("");
-            }
+            fillCoverUrls(article);
             if (article.getViews() == null) {
                 article.setViews(0L);
             }
@@ -506,6 +487,25 @@ public class ArticleServiceImpl implements ArticleService {
     /** 从对象存储取正文并做白名单清洗，用于覆盖修复前遗留的历史数据（正文会经 {@code v-html} 直接渲染）。 */
     private String readCleanContent(String fileKey) {
         return RichTextCleaner.cleanToSafeHtml(rustFsUtil.getContent(fileKey));
+    }
+
+    /** 批量回填完整正文与封面；详情传单元素列表即可复用同一实现。 */
+    private void fillFullContentAndCover(List<Article> articles) {
+        for (Article article : articles) {
+            article.setContent(readCleanContent(ArticleContentKeys.key(article)));
+            fillCoverUrls(article);
+        }
+    }
+
+    /** 封面为空时统一置空串；预签名与缩略图地址在此统一生成。 */
+    private void fillCoverUrls(Article article) {
+        String cover = article.getCoverImg();
+        if (cover != null && !cover.isEmpty()) {
+            article.setCoverImgSrc(rustFsUtil.getPciUrl(cover));
+            article.setCoverThumbSrc(rustFsUtil.getThumbUrl(cover));
+        } else {
+            article.setCoverImg("");
+        }
     }
 
     @Override
@@ -613,12 +613,7 @@ public class ArticleServiceImpl implements ArticleService {
                         (rustFsUtil.getContent(ArticleContentKeys.key(article)), 100);
                 article.setContent(summary.truncated() ? summary.text() + "..." : summary.text());
             }
-            if (article.getCoverImg() != null && !article.getCoverImg().isEmpty()) {
-                article.setCoverImgSrc(rustFsUtil.getPciUrl(article.getCoverImg()));
-                article.setCoverThumbSrc(rustFsUtil.getThumbUrl(article.getCoverImg()));
-            } else {
-                article.setCoverImg("");
-            }
+            fillCoverUrls(article);
             Long v = article.getViews();
             article.setViews(v != null ? v : 0L);
         }
@@ -641,15 +636,7 @@ public class ArticleServiceImpl implements ArticleService {
         int offset = PageUtil.offset(pageNum, pageSize);
         List<Article> allArticles = articleMapper.findAllArticlesInMaster
                 (pageNum, pageSize, categoryId, state, userId, offset, search, searchType, nickName, timeOrder);
-        for (Article article : allArticles) {
-            article.setContent(readCleanContent(ArticleContentKeys.key(article)));
-            if (!Objects.equals(article.getCoverImg(), "")) {
-                article.setCoverImgSrc(rustFsUtil.getPciUrl(article.getCoverImg()));
-                article.setCoverThumbSrc(rustFsUtil.getThumbUrl(article.getCoverImg()));
-            } else {
-                article.setCoverImg("");
-            }
-        }
+        fillFullContentAndCover(allArticles);
         pageBean.setItems(allArticles);
         return pageBean;
     }
