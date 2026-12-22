@@ -1,5 +1,4 @@
 <script setup>
-import axios from "axios";
 import {onMounted, ref} from "vue";
 import {Calendar, CollectionTag, Document, Message, Postcard, User} from "@element-plus/icons-vue";
 import {userInfoStore} from "@/stores/userInfo.js";
@@ -7,6 +6,7 @@ import router from "@/router/index.js";
 import {checkType} from "@/utils/auth.js";
 import {ROLE, STAFF_ROLES} from "@/constants/role.js";
 import {notifyApiError} from "@/utils/requestError.js";
+import {getHitokoto} from "@/api/hitokoto.js";
 
 const userLoading = ref(true);
 const statsLoading = ref(true);
@@ -17,11 +17,9 @@ const hitokoto = ref({
   from: ""
 })
 
-const getHitokoto = async () => {
+const loadHitokoto = async () => {
   try {
-    // 3 秒超时：axios 默认永不超时。这段只是装饰性文案，失败或慢都不该拖住整页遮罩
-    const {data} = await axios.get('https://v1.hitokoto.cn', {timeout: 3000});
-    hitokoto.value = data;
+    hitokoto.value = await getHitokoto();
   } catch (error) {
     hitokoto.value = {
       hitokoto: "与其感慨路难行，不如现在就出发。",
@@ -72,7 +70,7 @@ onMounted(() => {
   }
   loadUserInfo()
   loadCategories()
-  getHitokoto()
+  loadHitokoto()
 })
 </script>
 
