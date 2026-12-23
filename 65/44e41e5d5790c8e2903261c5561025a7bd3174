@@ -1,0 +1,19 @@
+article_trace_front/public/robots.txt
+  s_f674c89650c49b::t_fb14c2e7c81f87 1-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.56-trip",
+  "base_commit_sha": "6544e41e5d5790c8e2903261c5561025a7bd3174",
+  "prompts": {},
+  "sessions": {
+    "s_f674c89650c49b": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_8f9zqjg97k78",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": null
+    }
+  }
+}
