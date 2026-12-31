@@ -1,0 +1,56 @@
+article_trace_back/src/test/java/com/articleTraceBack/RustFsUtilTest.java
+  s_ab74ea15e793d1::t_fff94b279487c4 23
+  s_ab74ea15e793d1::t_df8aa25c280ffb 110,114-125
+article_trace_back/src/main/java/com/articleTraceBack/constant/RedisKeys.java
+  s_ab74ea15e793d1::t_4740399e34b09e 102-105
+  s_ab74ea15e793d1::t_0cb2867e07fd08 48-50
+article_trace_back/src/main/java/com/articleTraceBack/scheduledTask/AgentSyncTask.java
+  s_ab74ea15e793d1::t_2cc79021fd4084 263-266,270,272,274,283-289,308,312
+  s_ab74ea15e793d1::t_85f492bdcde1da 173-179
+  s_ab74ea15e793d1::t_7e1f5b3535059b 231-233,235
+article_trace_back/src/main/java/com/articleTraceBack/Utils/RustFsUtil.java
+  s_ab74ea15e793d1::t_76561c6b94776e 283-295,303-306,311,500,514-515
+article_trace_back/src/main/java/com/articleTraceBack/Service/ArticleServiceImpl.java
+  s_ab74ea15e793d1::t_d735294e7cdaf6 743-755
+  s_ab74ea15e793d1::t_dbf8110b72cbf7 32
+  s_ab74ea15e793d1::t_a572b601ee2b47 69
+  s_ab74ea15e793d1::t_245b13d28dc38b 89-90,98
+  s_ab74ea15e793d1::t_e7c48f1f9d016a 125-137
+  s_ab74ea15e793d1::t_dd578083a05d03 286-313
+article_trace_back/src/test/java/com/articleTraceBack/AgentGhostCleanupTest.java
+  s_ab74ea15e793d1::t_7a18169990b426 83,115
+article_trace_back/src/main/java/com/articleTraceBack/Service/Support/ArticleWriteLock.java
+  s_ab74ea15e793d1::t_f7d92bd58727cc 1-51
+article_trace_back/src/test/java/com/articleTraceBack/AgentSyncRetryTest.java
+  s_ab74ea15e793d1::t_f9d642a77775bc 99
+  s_ab74ea15e793d1::t_3a881e4094ae9a 10
+  s_ab74ea15e793d1::t_6eb0b51f4b142e 29
+  s_ab74ea15e793d1::t_f4da631b113de8 114-154
+  s_ab74ea15e793d1::t_ceab0ee5b16867 34
+article_trace_back/src/test/java/com/articleTraceBack/ArticleWriteLockTest.java
+  s_ab74ea15e793d1::t_42bdc9a6cc88d0 1-36,43-45
+  s_ab74ea15e793d1::t_c15734e58f43bf 37-42
+article_trace_back/src/test/java/com/articleTraceBack/ArticleEditAndCacheSafetyTest.java
+  s_ab74ea15e793d1::t_8e00daf13db866 256
+article_trace_back/src/test/java/com/articleTraceBack/ArticleVersionCasTest.java
+  s_ab74ea15e793d1::t_af88a41c89c709 21,27-29
+  s_ab74ea15e793d1::t_4dfb51f89de244 6
+  s_ab74ea15e793d1::t_0d98aa81ec3fcb 51-53
+  s_ab74ea15e793d1::t_02638fca3671d1 138,146,150-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.4.57-trip",
+  "base_commit_sha": "898ae1fe8738fe5e3dcedd58d87ceeba97fda068",
+  "prompts": {},
+  "sessions": {
+    "s_ab74ea15e793d1": {
+      "agent_id": {
+        "tool": "chengxiaobang",
+        "id": "s_3fjnag03revr",
+        "model": "DeepSeek-V4.1-Flash"
+      },
+      "human_author": "apkdio <apkdio@163.com>"
+    }
+  }
+}
