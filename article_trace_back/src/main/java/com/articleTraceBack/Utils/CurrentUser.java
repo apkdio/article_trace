@@ -31,10 +31,6 @@ public final class CurrentUser {
         public boolean isAuthor() {
             return type == ROLE_AUTHOR;
         }
-
-        public boolean isReader() {
-            return type == ROLE_READER;
-        }
     }
 
     public static Session require() {

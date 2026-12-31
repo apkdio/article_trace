@@ -21,11 +21,6 @@ public class TextExtractor {
     public record Summary(String text, boolean truncated) {
     }
 
-    /** 纯文本摘要（只要文本、不关心是否截断时的入口） */
-    public static String extractor(String html, int maxLength) {
-        return summarize(html, maxLength).text();
-    }
-
     /** 提取纯文本摘要：去标签、**去公式段**（LaTeX 原文在列表卡上是噪声）、按码点长度截断 */
     public static Summary summarize(String html, int maxLength) {
         if (html == null || html.isEmpty() || maxLength <= 0) {

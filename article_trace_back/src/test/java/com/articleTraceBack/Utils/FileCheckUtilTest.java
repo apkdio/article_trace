@@ -21,7 +21,6 @@ public class FileCheckUtilTest {
 
     private static final byte[] PNG = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3};
     private static final byte[] JPEG = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3};
-    private static final byte[] GIF = "GIF89a".getBytes(StandardCharsets.US_ASCII);
     /** SVG 文本（伪装成 image/gif + .gif 扩展名） */
     private static final byte[] SVG = "<svg xmlns='http://www.w3.org/2000/svg'></svg>".getBytes(StandardCharsets.UTF_8);
 

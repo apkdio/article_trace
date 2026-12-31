@@ -14,40 +14,44 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class TextExtractorTest {
 
+    private static String extract(String html, int maxLength) {
+        return TextExtractor.summarize(html, maxLength).text();
+    }
+
     @Test
     public void testStripsTagsAndKeepsText() {
-        assertEquals("你好 世界", TextExtractor.extractor("<p>你好</p><p><strong>世界</strong></p>", 100),
+        assertEquals("你好 世界", extract("<p>你好</p><p><strong>世界</strong></p>", 100),
                 "标签去掉、段落间留一个空格");
     }
 
     @Test
     public void testDropsMathSegments() {
-        assertEquals("解得 结束", TextExtractor.extractor("<p>解得 \\(x=2\\) 结束</p>", 100),
+        assertEquals("解得 结束", extract("<p>解得 \\(x=2\\) 结束</p>", 100),
                 "行内公式 \\\\(..\\\\) 去掉");
-        assertEquals("推导如下", TextExtractor.extractor("<p>推导如下 $$\\int_0^1 x\\,dx$$</p>", 100),
+        assertEquals("推导如下", extract("<p>推导如下 $$\\int_0^1 x\\,dx$$</p>", 100),
                 "块级公式 $$..$$ 去掉");
-        assertEquals("块级", TextExtractor.extractor("<p>块级 \\[a+b\\]</p>", 100),
+        assertEquals("块级", extract("<p>块级 \\[a+b\\]</p>", 100),
                 "块级公式 \\\\[..\\\\] 去掉");
     }
 
     @Test
     public void testKeepsCurrencyLikeDollarText() {
-        assertEquals("价格 $5 到 $10", TextExtractor.extractor("<p>价格 $5 到 $10</p>", 100),
+        assertEquals("价格 $5 到 $10", extract("<p>价格 $5 到 $10</p>", 100),
                 "单独的 $..$ 不是公式（与展示端同口径），必须原样保留");
     }
 
     @Test
     public void testTruncates() {
-        assertEquals("abcdef", TextExtractor.extractor("<p>abcdefghij</p>", 6), "超长按字符数截断");
-        assertEquals("", TextExtractor.extractor(null, 10), "空输入返回空串");
-        assertEquals("", TextExtractor.extractor("<p>abc</p>", 0), "maxLength 非正数返回空串");
+        assertEquals("abcdef", extract("<p>abcdefghij</p>", 6), "超长按字符数截断");
+        assertEquals("", extract(null, 10), "空输入返回空串");
+        assertEquals("", extract("<p>abc</p>", 0), "maxLength 非正数返回空串");
     }
 
     /** P1-10：截断不能落在代理对中间——emoji 是两个 char，substring 会把它截成乱码 */
     @Test
     public void testTruncatesByCodePoint() {
         // 😀 是代理对（2 个 char）：按码点截 3 个字符应保留完整的 😀
-        String summary = TextExtractor.extractor("<p>😀😀😀哈哈哈哈</p>", 3);
+        String summary = extract("<p>😀😀😀哈哈哈哈</p>", 3);
         assertEquals("😀😀😀", summary, "截断边界落在代理对前后时要按码点取舍");
         // 截断后不得出现半个代理对（会渲染成问号方块）
         for (char c : summary.toCharArray()) {

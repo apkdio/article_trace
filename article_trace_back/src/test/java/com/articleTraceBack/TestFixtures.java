@@ -5,6 +5,7 @@ import com.articleTraceBack.mapper.UserMapper;
 import com.articleTraceBack.pojo.Category;
 import com.articleTraceBack.pojo.User;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -55,18 +56,25 @@ public class TestFixtures {
      * @param type 0 站长 / 1 作者 / 2 读者
      */
     public int ensureUser(int type) {
-        String tag = tag();
-        User u = new User();
-        u.setUsername(PREFIX + tag);                  // 16 字符，限 20
-        u.setPassword("test-placeholder");
-        u.setNickname("zt-" + tag);                   // 11 字符，限 15（PREFIX 太长，换短前缀）
-        u.setEmail(PREFIX + tag + "@test.invalid");   // 29 字符，限 128
-        u.setType(type);
-        u.setUserPicSrc("");
-        u.setUserPicThumbSrc("");
-        u.setCreateTime(LocalDateTime.now());
-        userMapper.insert(u);
-        return u.getId();
+        for (int attempt = 0; attempt < 5; attempt++) {
+            String tag = tag();
+            User u = new User();
+            u.setUsername(PREFIX + tag);                  // 16 字符，限 20
+            u.setPassword("test-placeholder");
+            u.setNickname("zt-" + tag);                   // 11 字符，限 15（PREFIX 太长，换短前缀）
+            u.setEmail(PREFIX + tag + "@test.invalid");   // 29 字符，限 128
+            u.setType(type);
+            u.setUserPicSrc("");
+            u.setUserPicThumbSrc("");
+            u.setCreateTime(LocalDateTime.now());
+            try {
+                userMapper.insert(u);
+                return u.getId();
+            } catch (DuplicateKeyException ignored) {
+                // 与历史测试残留数据撞 tag：换一个 tag 重试
+            }
+        }
+        throw new IllegalStateException("无法生成唯一的测试用户");
     }
 
     /**

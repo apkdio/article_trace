@@ -57,8 +57,7 @@ public class CurrentUserTest {
         assertTrue(master.isMaster());
         assertFalse(master.isAuthor());
         assertTrue(author.isAuthor());
-        assertFalse(author.isReader());
-        assertTrue(reader.isReader());
+        assertFalse(reader.isAuthor());
         assertFalse(reader.isMaster());
     }
 
