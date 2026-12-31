@@ -3,6 +3,7 @@ package com.articleTraceBack;
 import com.articleTraceBack.Utils.ArticleContentKeys;
 
 import com.articleTraceBack.Service.ArticleService;
+import com.articleTraceBack.Service.Support.ArticleWriteLock;
 import com.articleTraceBack.exception.ArticleConcurrentEditException;
 import com.articleTraceBack.exception.BusinessException;
 import com.articleTraceBack.Utils.RustFsUtil;
@@ -17,11 +18,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import com.articleTraceBack.constant.ArticleState;
 
 /**
@@ -42,6 +47,9 @@ public class ArticleVersionCasTest {
 
     @Autowired
     private TestFixtures fixtures;
+
+    @Autowired
+    private ArticleWriteLock articleWriteLock;
 
     @MockitoBean
     private RustFsUtil rustFsUtil;
@@ -123,11 +131,11 @@ public class ArticleVersionCasTest {
         int categoryId = fixtures.ensureCategory(userId);
         int id = insertArticle(userId, categoryId, ArticleState.DRAFT);
         given(rustFsUtil.upload(any(), anyString(), anyString())).willReturn(true);
-        given(rustFsUtil.delete(anyString(), anyString())).willReturn(true);
 
         ArticleSnapshot aSnapshot = snapshotOf(id);          // A 进入接口时的读数
         save(id, userId, ArticleState.DRAFT, "B 的正文");
         Article afterB = articleMapper.selectById(id);
+        clearInvocations(rustFsUtil);
 
         Article aEdit = editWithStaleSnapshot(id, userId, ArticleState.DRAFT, "A 的正文");
         aEdit.setVersion(999L);                              // 请求体里的版本不得参与写入
@@ -135,9 +143,32 @@ public class ArticleVersionCasTest {
                 () -> articleService.articleAddOrUpdate(aEdit, 1, null, "zz-test-ver", aSnapshot),
                 "基于旧快照的保存必须落空");
 
+        verify(rustFsUtil, never()).upload(any(), anyString(), anyString());
         Article afterA = articleMapper.selectById(id);
         assertEquals(ArticleContentKeys.key(afterB), ArticleContentKeys.key(afterA), "A 不能覆盖 B 的正文");
         assertEquals(afterB.getVersion(), afterA.getVersion(), "落空的写入不推高版本");
+        String token = articleWriteLock.tryAcquire(id);
+        assertNotNull(token, "旧快照拒绝后必须释放写锁");
+        articleWriteLock.release(id, token);
+    }
+
+    /** 写锁被占用时，审核不能进入，状态保持不变 */
+    @Test
+    public void reviewRejectsWhileWriteLockHeld() {
+        int userId = fixtures.ensureUser(AUTHOR);
+        int categoryId = fixtures.ensureCategory(userId);
+        int id = insertArticle(userId, categoryId, ArticleState.PENDING);
+        ArticleSnapshot snapshot = snapshotOf(id);
+        String token = articleWriteLock.tryAcquire(id);
+        assertNotNull(token);
+        try {
+            assertThrows(ArticleConcurrentEditException.class,
+                    () -> articleService.updateState(id, ArticleState.PUBLISHED, null, snapshot),
+                    "写锁被占用时审核必须拒绝进入");
+            assertEquals(ArticleState.PENDING, articleMapper.selectById(id).getState());
+        } finally {
+            articleWriteLock.release(id, token);
+        }
     }
 
     /** ABA：2→3→2 之后，用最初那一版审核仍然必须落空 */

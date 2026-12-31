@@ -246,9 +246,6 @@ public class ArticleEditAndCacheSafetyTest {
                 .eq("id", id).set("state", ArticleState.PENDING)
                 .setSql("version = version + 1"));
 
-        given(rustFsUtil.upload(any(), anyString(), anyString())).willReturn(true);
-        given(rustFsUtil.delete(anyString(), anyString())).willReturn(true);
-
         Article edit = new Article();
         edit.setId(id);
         edit.setCreateUser(userId);
@@ -256,7 +253,7 @@ public class ArticleEditAndCacheSafetyTest {
         edit.setContent("新正文");
         edit.setState(ArticleState.PUBLISHED);
 
-        // 快照里的版本还是读取时的 0：库里已被审核推成 1，版本 CAS 应落空并抛「刚被改过」
+        // 快照里的版本还是读取时的 0：库里已被审核推成 1，锁内版本预检应在上传前直接拒绝
         assertThrows(ArticleConcurrentEditException.class,
                 () -> articleService.articleAddOrUpdate(edit, 1, null, "zz-test-edit", stale),
                 "状态在读取后被审核改过，保存必须落空而不是覆盖");

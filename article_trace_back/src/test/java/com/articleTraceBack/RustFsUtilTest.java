@@ -20,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -106,7 +107,22 @@ public class RustFsUtilTest {
     public void failedReadIsNotCached() {
         when(ops.get(anyString())).thenReturn(null);
         assertEquals("", util.getContent("k2"), "读不到就返回空串（现状行为不变）");
+        assertNull(util.getContentOrNull("k2"), "严格读取必须把读失败和空正文区分开");
         verify(ops, never()).set(startsWith("content-body:"), anyString(), anyLong(), any(TimeUnit.class));
+    }
+
+    @Test
+    public void trulyEmptyContentIsNotNull() {
+        when(ops.get("content-body:k4")).thenReturn(null);
+        S3Client fake = mock(S3Client.class);
+        String json = "{\"content\":\"\"}";
+        ResponseInputStream<GetObjectResponse> body = new ResponseInputStream<>(GetObjectResponse.builder().build(),
+                AbortableInputStream.create(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))));
+        doReturn(body).when(fake).getObject(any(GetObjectRequest.class), any(ResponseTransformer.class));
+        ReflectionTestUtils.setField(util, "s3Client", fake);
+
+        assertEquals("", util.getContentOrNull("k4"), "空正文是合法结果，不应被当成读失败或哨兵文案");
+        verify(ops).set("content-body:k4", "", 24L, TimeUnit.HOURS);
     }
 
     @Test

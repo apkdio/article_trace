@@ -7,6 +7,7 @@ import com.articleTraceBack.mapper.ArticleMapper;
 import com.articleTraceBack.pojo.Article;
 import com.articleTraceBack.rpc.ArticleAgentClient;
 import com.articleTraceBack.rpc.gen.BatchIngestReply;
+import com.articleTraceBack.rpc.gen.ListIdsReply;
 import com.articleTraceBack.scheduledTask.AgentSyncTask;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,10 +26,12 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import com.articleTraceBack.constant.ArticleState;
@@ -93,7 +96,7 @@ public class AgentSyncRetryTest {
             }
             return rows;
         });
-        given(rustFsUtil.getContent(anyString())).willReturn("正文");
+        given(rustFsUtil.getContentOrNull(anyString())).willReturn("正文");
         given(agentClient.batchIngestArticles(anyList()))
                 .willReturn(BatchIngestReply.newBuilder().setOk(true).build())
                 .willReturn(BatchIngestReply.newBuilder().setOk(false).setMessage("timeout").build());
@@ -107,5 +110,46 @@ public class AgentSyncRetryTest {
             cleared.add(String.valueOf(v));
         }
         assertEquals(Set.of("1", "2"), cleared, "只有第一批（成功）移出队列，第二批保留重试");
+    }
+
+    @Test
+    public void readFailureSkipsArticleAndKeepsItQueued() {
+        given(redis.opsForSet()).willReturn(ops);
+        given(ops.members("agent:ingest:pending")).willReturn(new LinkedHashSet<>(List.of("1", "2")));
+        given(ops.members("agent:delete:pending")).willReturn(Set.of());
+        Article first = article(1);
+        first.setContentBase("zz-test-sync-1");
+        Article second = article(2);
+        second.setContentBase("zz-test-sync-2");
+        given(articleMapper.selectByIds(anyList())).willReturn(List.of(first, second));
+        given(rustFsUtil.getContentOrNull("zz-test-sync-1_v1.json")).willReturn(null);
+        given(rustFsUtil.getContentOrNull("zz-test-sync-2_v1.json")).willReturn("正文");
+        given(agentClient.batchIngestArticles(anyList()))
+                .willReturn(BatchIngestReply.newBuilder().setOk(true).build());
+
+        task.syncPendingUpdates();
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<com.articleTraceBack.rpc.gen.Article>> sent = ArgumentCaptor.forClass(List.class);
+        verify(agentClient).batchIngestArticles(sent.capture());
+        assertEquals(List.of(2), sent.getValue().stream().map(a -> (int) a.getId()).toList(),
+                "读失败的文章不能发给 agent，避免空正文覆盖索引");
+        ArgumentCaptor<Object> removed = ArgumentCaptor.forClass(Object.class);
+        verify(ops).remove(eq("agent:ingest:pending"), removed.capture());
+        assertEquals("2", String.valueOf(removed.getValue()), "读失败的 id 必须留在队列重试");
+    }
+
+    @Test
+    public void fullSyncRequeuesReadFailures() {
+        given(redis.opsForSet()).willReturn(ops);
+        given(articleMapper.selectObjs(any())).willReturn(List.of(1));
+        given(articleMapper.selectByIds(anyList())).willReturn(List.of(article(1)));
+        given(rustFsUtil.getContentOrNull(anyString())).willReturn(null);
+        given(agentClient.listIds()).willReturn(ListIdsReply.newBuilder().setOk(true).build());
+
+        task.fullSync();
+
+        verify(agentClient, never()).batchIngestArticles(anyList());
+        verify(ops).add(eq("agent:ingest:pending"), eq("1"));
     }
 }

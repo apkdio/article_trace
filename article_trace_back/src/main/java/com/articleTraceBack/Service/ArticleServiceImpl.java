@@ -29,6 +29,7 @@ import com.articleTraceBack.pojo.ArticleSnapshot;
 import com.articleTraceBack.pojo.Comment;
 import com.articleTraceBack.pojo.PageBean;
 import com.articleTraceBack.Service.Support.AgentRecall;
+import com.articleTraceBack.Service.Support.ArticleWriteLock;
 import com.articleTraceBack.rpc.gen.MatchedArticle;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
@@ -65,6 +66,7 @@ public class ArticleServiceImpl implements ArticleService {
     private final RustFsUtil rustFsUtil;
     private final SensitiveWordHolder sensitiveWordHolder;
     private final AgentRecall agentRecall;
+    private final ArticleWriteLock articleWriteLock;
     @Qualifier("stringRedisTemplateArticle")
     private final StringRedisTemplate stringRedisTemplateArticle;
     @Value("${spring.data.redis.viewKey:" + RedisKeys.VIEW_KEY_DEFAULT + "}")
@@ -84,7 +86,8 @@ public class ArticleServiceImpl implements ArticleService {
     public ArticleServiceImpl(ArticleMapper articleMapper, ArticleInteractionMapper interactionMapper,
                               CommentMapper commentMapper, RustFsUtil rustFsUtil,
                               @Qualifier("stringRedisTemplateArticle") StringRedisTemplate stringRedisTemplateArticle,
-                              SensitiveWordHolder sensitiveWordHolder, AgentRecall agentRecall) {
+                              SensitiveWordHolder sensitiveWordHolder, AgentRecall agentRecall,
+                              ArticleWriteLock articleWriteLock) {
         this.sensitiveWordHolder = sensitiveWordHolder;
         this.articleMapper = articleMapper;
         this.interactionMapper = interactionMapper;
@@ -92,6 +95,7 @@ public class ArticleServiceImpl implements ArticleService {
         this.rustFsUtil = rustFsUtil;
         this.stringRedisTemplateArticle = stringRedisTemplateArticle;
         this.agentRecall = agentRecall;
+        this.articleWriteLock = articleWriteLock;
     }
     @Override
     public List<AhoCorasickUtil.Match> containsSensitive(String content) {
@@ -118,6 +122,19 @@ public class ArticleServiceImpl implements ArticleService {
             throw new BusinessException("error", "保存参数缺失，请刷新后重试");
         }
 
+        String lockToken = type == 1 ? acquireArticleWriteLock(article, snapshot) : null;
+        try {
+            persistArticle(article, type, cover, username, snapshot);
+        } finally {
+            if (lockToken != null) {
+                articleWriteLock.release(article.getId(), lockToken);
+            }
+        }
+    }
+
+    /** 写对象存储与数据库；更新路径由调用方先持有文章写锁并校验快照版本。 */
+    private void persistArticle(Article article, int type, MultipartFile cover, String username,
+                                ArticleSnapshot snapshot) {
         // 0为新增，1为更新
         Map<String, Object> content = new HashMap<>();
         content.put("content", article.getContent());
@@ -131,11 +148,11 @@ public class ArticleServiceImpl implements ArticleService {
         String contentBase;
         String fileName;
         // 本次写入的版本槽：新增从 v1 起；更新时已发布落下一版，未发布沿用草稿槽
-        int contentSlot;
+        int contentSlot = 0;
         if (type == 0) {
             contentBase = timeStamp + "-" + article.getCreateUser() + "-"
                     + UUID.randomUUID().toString().substring(0, 8);
-            contentSlot = 1;
+            contentSlot = -1;
             fileName = ArticleContentKeys.key(contentBase, contentSlot);
             article.setContentBase(contentBase);
             if (Objects.equals(article.getState(), ArticleState.PUBLISHED)) {
@@ -148,8 +165,10 @@ public class ArticleServiceImpl implements ArticleService {
             contentBase = ArticleContentKeys.baseOf(currentContentKey);
             int currentVersion = ArticleContentKeys.versionOf(currentContentKey);
             // 已发布的当前对象是发布版，保存落进下一版；未发布的当前对象就是草稿槽，原地覆盖
-            contentSlot = Objects.equals(snapshot.state(), ArticleState.PUBLISHED)
-                    ? currentVersion + 1 : currentVersion;
+            if (snapshot != null) {
+                contentSlot = Objects.equals(snapshot.state(), ArticleState.PUBLISHED)
+                        ? currentVersion + 1 : currentVersion;
+            }
             fileName = ArticleContentKeys.key(contentBase, contentSlot);
         }
 
@@ -201,7 +220,9 @@ public class ArticleServiceImpl implements ArticleService {
                 // 版本号是唯一的并发判据：保存、审核都自增，任何「基于旧快照」的写入都会落空。
                 // 对象名与状态不再单独参与——它们各自都有不单调的情况（正文被审核动不了、状态可回到原值）
                 UpdateWrapper<Article> cas = new UpdateWrapper<>();
-                cas.eq("id", article.getId()).eq("version", snapshot.version());
+                if (snapshot != null) {
+                    cas.eq("id", article.getId()).eq("version", snapshot.version());
+                }
                 cas.setSql("version = version + 1");
                 if (Objects.equals(article.getState(), ArticleState.PUBLISHED)) {
                     // 保存即发布（站长直接发布草稿 / 保留已发布状态改稿）：草稿槽升级为发布版本
@@ -259,6 +280,34 @@ public class ArticleServiceImpl implements ArticleService {
             markIngestPending(article.getId());
         } else {
             markDeletePending(article.getId());
+        }
+    }
+
+    /**
+     * 更新文章前占短锁并确认快照仍是当前版本：抢不到锁或版本已变都直接拒绝，
+     * 不进入上传/写库/清理流程，避免旧快照覆盖或删除赢家的正文对象。
+     */
+    private String acquireArticleWriteLock(Article article, ArticleSnapshot snapshot) {
+        if (article.getId() == null) {
+            throw new BusinessException("error", "保存参数缺失，请刷新后重试");
+        }
+        int articleId = article.getId();
+        String token = articleWriteLock.tryAcquire(articleId);
+        if (token == null) {
+            throw new ArticleConcurrentEditException("文章正在保存中，请稍后重试");
+        }
+        try {
+            Article latest = articleMapper.selectById(articleId);
+            if (latest == null) {
+                throw new BusinessException("error", "文章已不存在，请刷新后重试");
+            }
+            if (!Objects.equals(latest.getVersion(), snapshot.version())) {
+                throw new ArticleConcurrentEditException("这篇文章刚被改过，请刷新页面后重新提交");
+            }
+            return token;
+        } catch (RuntimeException e) {
+            articleWriteLock.release(articleId, token);
+            throw e;
         }
     }
 
@@ -686,19 +735,31 @@ public class ArticleServiceImpl implements ArticleService {
         // 不能复用 canTransfer：它给站长放行 0→1 与 1→1，会让「通过」把作者刚撤回的草稿直接发布，
         // 重复点通过也会再成功一次
         int from = snapshot.state();
-        boolean legal = (from == ArticleState.PENDING && (state == ArticleState.PUBLISHED || state == ArticleState.REJECTED))
-                || (from == ArticleState.PUBLISHED && state == ArticleState.REJECTED);
+        boolean legal = from == ArticleState.PENDING || from == ArticleState.PUBLISHED && state == ArticleState.REJECTED;
         if (!legal) {
             log.warn("illegal article assess transfer rejected: id={}, {} -> {}", id, from, state);
             throw new BusinessException("error", "当前文章状态不允许该操作，请刷新后重试！");
         }
+        String lockToken = articleWriteLock.tryAcquire(id);
+        if (lockToken == null) {
+            throw new ArticleConcurrentEditException("文章正在保存或审核中，请稍后重试");
+        }
+        try {
+            doUpdateState(id, state, reason, snapshot);
+        } finally {
+            articleWriteLock.release(id, lockToken);
+        }
+    }
+
+    /** 审核写库；调用方已校验入参并持有文章写锁。 */
+    private void doUpdateState(int id, int state, String reason, ArticleSnapshot snapshot) {
         UpdateWrapper<Article> updateWrapper = new UpdateWrapper<>();
         updateWrapper.eq("id", id)
                 .eq("version", snapshot.version())
                 .setSql("version = version + 1")
                 .set("state", state)
                 // 驳回记理由；通过发布时清掉上一条，避免「已发布」还挂着旧理由
-                .set("reject_reason", state == ArticleState.REJECTED ? truncate(reason, ReasonLimits.MAX_REASON_LENGTH) : null);
+                .set("reject_reason", state == ArticleState.REJECTED ? truncate(reason) : null);
         if (state == ArticleState.PUBLISHED) {
             // 审核完毕的文章不再挂「命中违禁词」标记：当初已判无伤、或那个词早已从词表移除，
             // 再当敏感稿排在待审列表前面毫无意义。命中的词留在 sensitive_words 里，排查与调词表时还要看。
@@ -791,11 +852,11 @@ public class ArticleServiceImpl implements ArticleService {
     }
 
     /** 按字符数截断（列宽 200），避免超长理由在写库时抛 Data too long */
-    private String truncate(String text, int maxLength) {
-        if (text == null || text.length() <= maxLength) {
+    private String truncate(String text) {
+        if (text == null || text.length() <= ReasonLimits.MAX_REASON_LENGTH) {
             return text;
         }
-        return text.substring(0, maxLength);
+        return text.substring(0, ReasonLimits.MAX_REASON_LENGTH);
     }
 
     /** 入库/删除标记的换边合成一条：分两条命令时退出会让同一 id 同时挂在两个集合，或两边都不在。 */

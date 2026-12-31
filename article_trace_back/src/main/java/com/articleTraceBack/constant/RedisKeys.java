@@ -45,6 +45,9 @@ public final class RedisKeys {
     /** 单篇文章审核占用锁 */
     public static final String ARTICLE_REVIEW_LOCK_PREFIX = "article:review-lock:";
 
+    /** 单篇文章保存/审核写锁：短 TTL，防止并发写同一正文槽 */
+    public static final String ARTICLE_WRITE_LOCK_PREFIX = "article:write-lock:";
+
     /** 正文对象缓存：刻意避开桶名，预签名缓存键是桶名:对象名，用 content: 会撞键 */
     public static final String CONTENT_BODY_CACHE_PREFIX = "content-body:";
 
@@ -94,6 +97,10 @@ public final class RedisKeys {
 
     public static String articleReviewLockKey(int articleId) {
         return ARTICLE_REVIEW_LOCK_PREFIX + articleId;
+    }
+
+    public static String articleWriteLockKey(int articleId) {
+        return ARTICLE_WRITE_LOCK_PREFIX + articleId;
     }
 
     public static String contentBodyCacheKey(String fileKey) {

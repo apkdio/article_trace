@@ -80,7 +80,7 @@ public class AgentGhostCleanupTest {
         given(agentClient.listIds()).willReturn(ListIdsReply.newBuilder().setOk(true)
                 .addAllArticleIds(List.of((long) publishedId, (long) draftId, unknownId)).build());
         given(agentClient.deleteArticles(any())).willReturn(true);
-        given(rustFsUtil.getContent(anyString())).willReturn("<p>正文</p>");
+        given(rustFsUtil.getContentOrNull(anyString())).willReturn("<p>正文</p>");
 
         agentSyncTask.fullSync();
 
@@ -112,7 +112,7 @@ public class AgentGhostCleanupTest {
         given(agentClient.listIds()).willReturn(ListIdsReply.newBuilder().setOk(true)
                 .addAllArticleIds(List.of((long) publishedId, (long) soonPublishedId, unknownId)).build());
         given(agentClient.deleteArticles(any())).willReturn(true);
-        given(rustFsUtil.getContent(anyString())).willReturn("<p>正文</p>");
+        given(rustFsUtil.getContentOrNull(anyString())).willReturn("<p>正文</p>");
 
         agentSyncTask.fullSync();
 

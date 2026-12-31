@@ -170,8 +170,13 @@ public class AgentSyncTask {
             }
             List<Integer> ids = publishedIds();
             if (!ids.isEmpty()) {
-                ingestInBatches(ids);
-                log.info("full sync: pushed {} published article(s)", ids.size());
+                Set<Integer> failed = ingestInBatches(ids);
+                if (!failed.isEmpty()) {
+                    stringRedisTemplateArticle.opsForSet().add(ingestKey,
+                            failed.stream().map(String::valueOf).toArray(String[]::new));
+                    log.warn("full sync: {} published article(s) failed, queued for retry", failed.size());
+                }
+                log.info("full sync: processed {} published article(s)", ids.size());
             }
             // 就算一篇已发布都没有，也要走清理——库里清空而索引里全是幽灵正是这种情形
             if (indexed.getOk()) {
@@ -223,9 +228,11 @@ public class AgentSyncTask {
         int totalBatches = (ids.size() + size - 1) / size;
         for (int i = 0; i < ids.size(); i += size) {
             List<Integer> batch = ids.subList(i, Math.min(i + size, ids.size()));
-            List<com.articleTraceBack.rpc.gen.Article> protoArticles = buildProtoArticles(batch);
+            BuildResult built = buildProtoArticles(batch);
+            failed.addAll(built.failedIds());
+            List<com.articleTraceBack.rpc.gen.Article> protoArticles = built.articles();
             if (protoArticles.isEmpty()) {
-                // 整批都构建不出来（已删除 / 已不是已发布）：留在队列里也推不出去，直接视为完成
+                // 没有可推送文章：已删除/未发布的视为完成；读失败的 id 已记入 failed，保留重试
                 continue;
             }
             long start = System.currentTimeMillis();
@@ -253,13 +260,18 @@ public class AgentSyncTask {
         return failed;
     }
 
+    /** 构造结果：articles 可推送；failedIds 读取/构造失败，调用方保留重试。 */
+    private record BuildResult(List<com.articleTraceBack.rpc.gen.Article> articles, Set<Integer> failedIds) {
+    }
+
     /**
      * 批量读取文章并构造 proto 消息（只推已发布状态）。
      */
-    private List<com.articleTraceBack.rpc.gen.Article> buildProtoArticles(List<Integer> ids) {
+    private BuildResult buildProtoArticles(List<Integer> ids) {
         List<com.articleTraceBack.rpc.gen.Article> result = new ArrayList<>();
+        Set<Integer> failedIds = new HashSet<>();
         if (ids.isEmpty()) {
-            return result;
+            return new BuildResult(result, failedIds);
         }
         List<Article> articles = articleMapper.selectByIds(ids);
         for (Article a : articles) {
@@ -268,7 +280,13 @@ public class AgentSyncTask {
             }
             try {
                 // 与回显保持一致：正文出库先清洗，别把脚本混进知识库索引
-                String content = RichTextCleaner.cleanToSafeHtml(rustFsUtil.getContent(ArticleContentKeys.key(a)));
+                String content = rustFsUtil.getContentOrNull(ArticleContentKeys.key(a));
+                if (content == null) {
+                    log.warn("build proto article skipped: content read failed, articleId={}", a.getId());
+                    failedIds.add(a.getId());
+                    continue;
+                }
+                content = RichTextCleaner.cleanToSafeHtml(content);
                 String authorName = null;
                 User author = userService.findUserById(a.getCreateUser());
                 if (author != null) {
@@ -287,10 +305,11 @@ public class AgentSyncTask {
                 }
                 result.add(ArticleProtoMapper.toProto(a, content, authorName, categoryName, coverUrl));
             } catch (Exception e) {
+                failedIds.add(a.getId());
                 log.warn("build proto article failed: articleId={}", a.getId(), e);
             }
         }
-        return result;
+        return new BuildResult(result, failedIds);
     }
 
     private List<Long> toLongList(Set<String> ids) {

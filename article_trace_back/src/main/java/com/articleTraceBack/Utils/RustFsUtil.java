@@ -280,6 +280,19 @@ public class RustFsUtil {
      * 读失败不写缓存，免得把一次失败固定住一整天。
      */
     public String getContent(String fileKey) {
+        String content = readContent(fileKey);
+        return content == null ? "" : content;
+    }
+
+    /**
+     * 严格读取正文：返回 null 表示对象不存在、读取失败或解析失败；返回空串表示正文确实为空。
+     * 读失败不写缓存，调用方据此决定重试还是按空正文处理。
+     */
+    public String getContentOrNull(String fileKey) {
+        return readContent(fileKey);
+    }
+
+    private String readContent(String fileKey) {
         String cacheKey = RedisKeys.contentBodyCacheKey(fileKey);
         String cached = stringRedisTemplate.opsForValue().get(cacheKey);
         if (cached != null) {
@@ -287,11 +300,15 @@ public class RustFsUtil {
         }
         try {
             String content = extractFieldFromJson(s3Client, contentBucket, fileKey);
+            if (content == null) {
+                log.warn("content field missing: key={}", fileKey);
+                return null;
+            }
             stringRedisTemplate.opsForValue().set(cacheKey, content, CONTENT_CACHE_TTL_HOURS, TimeUnit.HOURS);
             return content;
         } catch (Exception e) {
             log.error("read content failed: key={}", fileKey, e);
-            return "";
+            return null;
         }
     }
 
@@ -480,7 +497,7 @@ public class RustFsUtil {
                 .build();
     }
 
-    /** 从对象存储的 JSON 中取出 content 字段 */
+    /** 从对象存储的 JSON 中取出 content 字段；缺少 content 字段返回 null，空正文返回空串 */
     public static String extractFieldFromJson(S3Client s3Client, String bucket,
                                               String key) throws IOException {
         GetObjectRequest request = GetObjectRequest.builder()
@@ -494,13 +511,8 @@ public class RustFsUtil {
             // 将整个JSON读取为Map
             Map<String, Object> data = objectMapper.readValue(s3Object, new TypeReference<>() {
             });
-            // 提取content
-            String content = data.get("content").toString();
-            if (!Objects.equals(content, "")) {
-                return content;
-            } else {
-                return "未找到！";
-            }
+            Object content = data.get("content");
+            return content == null ? null : content.toString();
         }
     }
 }
